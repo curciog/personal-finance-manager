@@ -109,6 +109,20 @@ describe('AuthService', () => {
     expect(auth.accessToken).toBe('fake-token');
   });
 
+  it('keeps the login user when an earlier session restore finishes later', () => {
+    auth.restoreSession().subscribe();
+    auth.login('test@example.com', 'password123').subscribe();
+    api.expectOne('/api/v1/auth/refresh').flush({ ...token, accessToken: 'old-token' });
+    const oldProfile = api.expectOne('/api/v1/users/me');
+
+    api.expectOne('/api/v1/auth/login').flush(token);
+    api.expectOne('/api/v1/users/me').flush(user);
+    oldProfile.flush({ id: '2', name: 'Old User', email: 'old@example.com' });
+
+    expect(auth.accessToken).toBe('fake-token');
+    expect(auth.user()).toEqual(user);
+  });
+
   it('drops the token when the profile cannot be loaded after login', () => {
     auth.login('test@example.com', 'password123').subscribe({ error: () => {} });
 
