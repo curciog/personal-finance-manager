@@ -13,12 +13,27 @@ export interface Account {
   active: boolean;
 }
 
+// The fields the user fills in. The API sets the id and changes active in its own endpoints.
+export type AccountData = Omit<Account, 'id' | 'active'>;
+
 @Injectable({ providedIn: 'root' })
 export class AccountService {
   private readonly http = inject(HttpClient);
 
   list(): Observable<Account[]> {
     return this.http.get<Account[]>('/api/v1/accounts');
+  }
+
+  get(id: string): Observable<Account> {
+    return this.http.get<Account>(`/api/v1/accounts/${id}`);
+  }
+
+  create(data: AccountData): Observable<Account> {
+    return this.http.post<Account>('/api/v1/accounts', data);
+  }
+
+  update(id: string, data: AccountData): Observable<Account> {
+    return this.http.put<Account>(`/api/v1/accounts/${id}`, data);
   }
 
   deactivate(id: string): Observable<Account> {
