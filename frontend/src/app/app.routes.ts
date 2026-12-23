@@ -39,6 +39,16 @@ export const routes: Routes = [
         loadComponent: () =>
           import('./features/categories/categories.page').then((m) => m.CategoriesPage),
       },
+      {
+        path: 'categories/new',
+        loadComponent: () =>
+          import('./features/categories/category-form.page').then((m) => m.CategoryFormPage),
+      },
+      {
+        path: 'categories/:id/edit',
+        loadComponent: () =>
+          import('./features/categories/category-form.page').then((m) => m.CategoryFormPage),
+      },
     ],
   },
   { path: '**', redirectTo: '' },

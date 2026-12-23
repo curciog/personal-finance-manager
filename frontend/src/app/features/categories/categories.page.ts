@@ -4,6 +4,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { MatTableModule } from '@angular/material/table';
+import { RouterLink } from '@angular/router';
 import { finalize } from 'rxjs';
 import { Category, CategoryService, CategoryType } from './category.service';
 
@@ -14,7 +15,7 @@ const SECTIONS: { type: CategoryType; title: string }[] = [
 
 @Component({
   selector: 'app-categories-page',
-  imports: [MatButtonModule, MatIconModule, MatProgressSpinnerModule, MatTableModule],
+  imports: [RouterLink, MatButtonModule, MatIconModule, MatProgressSpinnerModule, MatTableModule],
   templateUrl: './categories.page.html',
   styleUrl: './categories.page.scss',
 })

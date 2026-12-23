@@ -2,6 +2,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MatSnackBar } from '@angular/material/snack-bar';
+import { provideRouter } from '@angular/router';
 import { CategoriesPage } from './categories.page';
 import { Category } from './category.service';
 
@@ -39,6 +40,9 @@ describe('CategoriesPage', () => {
     ...fixture.nativeElement.querySelectorAll('tbody button'),
   ];
 
+  const links = (): string[] =>
+    [...fixture.nativeElement.querySelectorAll('a')].map((link) => link.getAttribute('href'));
+
   const receiveCategories = async (categories: Category[]): Promise<void> => {
     api.expectOne('/api/v1/categories').flush(categories);
     await fixture.whenStable();
@@ -46,7 +50,7 @@ describe('CategoriesPage', () => {
 
   beforeEach(() => {
     TestBed.configureTestingModule({
-      providers: [provideHttpClient(), provideHttpClientTesting()],
+      providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()],
     });
     fixture = TestBed.createComponent(CategoriesPage);
     api = TestBed.inject(HttpTestingController);
@@ -69,6 +73,21 @@ describe('CategoriesPage', () => {
     expect(text()).toContain('You do not have any categories yet.');
     expect(text()).not.toContain('Could not load your categories.');
     expect(sections()).toEqual([]);
+  });
+
+  it.each([
+    ['there are categories', [food]],
+    ['the list is empty', []],
+  ])('links to the new category page when %s', async (_, categories) => {
+    await receiveCategories(categories);
+
+    expect(links()).toContain('/categories/new');
+  });
+
+  it('links each row to its edit page', async () => {
+    await receiveCategories([food, salary]);
+
+    expect(links()).toEqual(['/categories/new', '/categories/1/edit', '/categories/4/edit']);
   });
 
   it('shows an error instead of the empty message when loading fails', async () => {
