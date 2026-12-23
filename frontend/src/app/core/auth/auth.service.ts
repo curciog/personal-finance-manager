@@ -1,6 +1,15 @@
 import { HttpClient } from '@angular/common/http';
 import { inject, Injectable, signal } from '@angular/core';
-import { finalize, map, Observable, shareReplay, switchMap, tap } from 'rxjs';
+import {
+  catchError,
+  finalize,
+  map,
+  Observable,
+  shareReplay,
+  switchMap,
+  tap,
+  throwError,
+} from 'rxjs';
 
 export interface User {
   id: string;
@@ -38,7 +47,14 @@ export class AuthService {
   login(email: string, password: string): Observable<User> {
     return this.http.post<TokenResponse>('/api/v1/auth/login', { email, password }).pipe(
       tap((response) => this.token.set(response.accessToken)),
-      switchMap(() => this.loadUser()),
+      switchMap(() =>
+        this.loadUser().pipe(
+          catchError((error) => {
+            this.clearSession();
+            return throwError(() => error);
+          }),
+        ),
+      ),
     );
   }
 

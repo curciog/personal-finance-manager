@@ -59,4 +59,15 @@ describe('AuthService', () => {
 
     expect(auth.accessToken).toBeNull();
   });
+
+  it('drops the token when the profile cannot be loaded after login', () => {
+    auth.login('test@example.com', 'password123').subscribe({ error: () => {} });
+
+    api.expectOne('/api/v1/auth/login').flush(token);
+    api
+      .expectOne('/api/v1/users/me')
+      .flush(null, { status: 500, statusText: 'Server Error' });
+
+    expect(auth.accessToken).toBeNull();
+  });
 });
