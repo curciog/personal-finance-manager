@@ -1,0 +1,71 @@
+<h1>{{ editing() ? 'Edit account' : 'New account' }}</h1>
+
+@if (status() === 'loading') {
+  <div class="message">
+    <mat-spinner diameter="40" aria-label="Loading account" />
+  </div>
+} @else if (status() === 'error') {
+  <div class="message" role="alert">
+    <p>Could not load the account.</p>
+    <button mat-flat-button type="button" (click)="load()">Try again</button>
+  </div>
+} @else if (status() === 'notFound') {
+  <div class="message" role="alert">
+    <p>Account not found.</p>
+    <a mat-button routerLink="/accounts">Back to accounts</a>
+  </div>
+} @else {
+  <form [formGroup]="form" (ngSubmit)="save()">
+    <mat-form-field>
+      <mat-label>Name</mat-label>
+      <input matInput formControlName="name" />
+      <mat-error>
+        @if (form.controls.name.hasError('maxlength')) {
+          Use at most 100 characters.
+        } @else {
+          Name is required.
+        }
+      </mat-error>
+    </mat-form-field>
+
+    <mat-form-field>
+      <mat-label>Description (optional)</mat-label>
+      <textarea matInput formControlName="description" rows="3"></textarea>
+      <mat-error>Use at most 255 characters.</mat-error>
+    </mat-form-field>
+
+    <mat-form-field>
+      <mat-label>Type</mat-label>
+      <mat-select formControlName="type">
+        @for (type of types; track type) {
+          <mat-option [value]="type">{{ typeLabels[type] }}</mat-option>
+        }
+      </mat-select>
+      <mat-error>Choose a type.</mat-error>
+    </mat-form-field>
+
+    <mat-form-field>
+      <mat-label>Initial balance</mat-label>
+      <span matTextPrefix>R$&nbsp;</span>
+      <input matInput type="number" step="0.01" formControlName="initialBalance" />
+      <mat-error>
+        @if (form.controls.initialBalance.hasError('required')) {
+          Initial balance is required.
+        } @else if (form.controls.initialBalance.hasError('decimals')) {
+          Use at most 2 decimal places.
+        } @else {
+          Use a value between -1 trillion and 1 trillion.
+        }
+      </mat-error>
+    </mat-form-field>
+
+    @if (errorMessage()) {
+      <p class="error" role="alert">{{ errorMessage() }}</p>
+    }
+
+    <button mat-flat-button type="submit" [disabled]="saving()">
+      {{ saving() ? 'Saving...' : 'Save' }}
+    </button>
+    <button mat-button type="button" routerLink="/accounts" [disabled]="saving()">Cancel</button>
+  </form>
+}

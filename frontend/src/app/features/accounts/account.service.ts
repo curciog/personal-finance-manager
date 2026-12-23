@@ -1,0 +1,54 @@
+import { HttpClient } from '@angular/common/http';
+import { inject, Injectable } from '@angular/core';
+import { Observable } from 'rxjs';
+
+export type AccountType = 'CHECKING' | 'SAVINGS' | 'CASH' | 'INVESTMENT' | 'OTHER';
+
+export const ACCOUNT_TYPE_LABELS: Record<AccountType, string> = {
+  CHECKING: 'Checking',
+  SAVINGS: 'Savings',
+  CASH: 'Cash',
+  INVESTMENT: 'Investment',
+  OTHER: 'Other',
+};
+
+export interface Account {
+  id: string;
+  name: string;
+  description: string | null;
+  type: AccountType;
+  initialBalance: number;
+  active: boolean;
+}
+
+// The fields the user fills in. The API sets the id and changes active in its own endpoints.
+export type AccountData = Omit<Account, 'id' | 'active'>;
+
+@Injectable({ providedIn: 'root' })
+export class AccountService {
+  private readonly http = inject(HttpClient);
+
+  list(): Observable<Account[]> {
+    return this.http.get<Account[]>('/api/v1/accounts');
+  }
+
+  get(id: string): Observable<Account> {
+    return this.http.get<Account>(`/api/v1/accounts/${id}`);
+  }
+
+  create(data: AccountData): Observable<Account> {
+    return this.http.post<Account>('/api/v1/accounts', data);
+  }
+
+  update(id: string, data: AccountData): Observable<Account> {
+    return this.http.put<Account>(`/api/v1/accounts/${id}`, data);
+  }
+
+  deactivate(id: string): Observable<Account> {
+    return this.http.patch<Account>(`/api/v1/accounts/${id}/deactivate`, {});
+  }
+
+  activate(id: string): Observable<Account> {
+    return this.http.patch<Account>(`/api/v1/accounts/${id}/activate`, {});
+  }
+}

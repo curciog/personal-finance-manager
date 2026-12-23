@@ -1,0 +1,191 @@
+import { Location } from '@angular/common';
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { ActivatedRoute, convertToParamMap, provideRouter, Router } from '@angular/router';
+import { of } from 'rxjs';
+import type { MockInstance } from 'vitest';
+import { AccountFormPage } from './account-form.page';
+import { Account } from './account.service';
+
+describe('AccountFormPage', () => {
+  let fixture: ComponentFixture<AccountFormPage>;
+  let page: AccountFormPage;
+  let api: HttpTestingController;
+  let navigate: MockInstance<Router['navigate']>;
+
+  const data = { name: 'Wallet', description: '', type: 'CASH' as const, initialBalance: 10.5 };
+  const sent = { ...data, description: null };
+  const saved: Account = { ...sent, id: '1', active: true };
+
+  const createPage = (id?: string): void => {
+    TestBed.overrideProvider(ActivatedRoute, {
+      useValue: { paramMap: of(convertToParamMap(id ? { id } : {})) },
+    });
+    navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    fixture = TestBed.createComponent(AccountFormPage);
+    page = fixture.componentInstance;
+    api = TestBed.inject(HttpTestingController);
+  };
+
+  const submitButton = (): HTMLButtonElement =>
+    fixture.nativeElement.querySelector('button[type=submit]');
+  const cancelButton = (): HTMLButtonElement =>
+    [...fixture.nativeElement.querySelectorAll('button')].find(
+      (button: HTMLButtonElement) => button.textContent?.trim() === 'Cancel',
+    );
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()],
+    });
+  });
+
+  afterEach(() => api.verify());
+
+  it('does not call the API when the form is invalid', () => {
+    createPage();
+    page.save();
+
+    api.expectNone('/api/v1/accounts');
+  });
+
+  it('sends only one request when saved twice', () => {
+    createPage();
+    page.form.setValue(data);
+    page.save();
+    page.save();
+
+    api.expectOne('/api/v1/accounts');
+  });
+
+  it('disables the button while saving', async () => {
+    createPage();
+    page.form.setValue(data);
+    await fixture.whenStable();
+    submitButton().click();
+    await fixture.whenStable();
+
+    expect(submitButton().disabled).toBe(true);
+    api.expectOne('/api/v1/accounts');
+  });
+
+  it('creates the account and returns to the list', () => {
+    createPage();
+    page.form.setValue(data);
+    page.save();
+
+    const request = api.expectOne({ method: 'POST', url: '/api/v1/accounts' });
+    expect(request.request.body).toEqual(sent);
+    request.flush(saved);
+
+    expect(navigate).toHaveBeenCalledWith(['/accounts']);
+  });
+
+  it('updates the account with the changed fields and returns to the list', () => {
+    createPage('1');
+    api.expectOne('/api/v1/accounts/1').flush(saved);
+    expect(page.form.getRawValue()).toEqual(data);
+
+    const changes = {
+      name: 'Trip fund',
+      description: 'Next summer',
+      type: 'SAVINGS' as const,
+      initialBalance: -7.25,
+    };
+    page.form.setValue(changes);
+    page.save();
+
+    const request = api.expectOne({ method: 'PUT', url: '/api/v1/accounts/1' });
+    expect(request.request.body).toEqual(changes);
+    request.flush({ ...saved, ...changes });
+
+    expect(navigate).toHaveBeenCalledWith(['/accounts']);
+  });
+
+  it.each([
+    [400, 'Could not save the account. Check the data and try again.'],
+    [0, 'Could not reach the service. Please try again later.'],
+    [500, 'Could not reach the service. Please try again later.'],
+  ])('releases the button and explains a %s response', async (status, message) => {
+    createPage();
+    page.form.setValue(data);
+    page.save();
+
+    api.expectOne('/api/v1/accounts').flush(null, { status, statusText: 'Error' });
+    await fixture.whenStable();
+
+    expect(submitButton().disabled).toBe(false);
+    expect(fixture.nativeElement.textContent).toContain(message);
+    expect(navigate).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['is cancelled', () => Promise.resolve(false)],
+    ['fails', () => Promise.reject(new Error('Navigation failed'))],
+  ])('releases the button when the navigation %s', async (_, result) => {
+    createPage();
+    navigate.mockImplementation(result);
+    page.form.setValue(data);
+    page.save();
+    api.expectOne('/api/v1/accounts').flush(saved);
+
+    await vi.waitFor(() => expect(page.saving()).toBe(false));
+    expect(page.errorMessage()).toBe(
+      'Account saved, but the list could not be opened. Please reload and open Accounts.',
+    );
+
+    // Saving again must change the account already created, not create another one.
+    page.save();
+    api.expectOne({ method: 'PUT', url: '/api/v1/accounts/1' });
+  });
+
+  it('goes back to the list on Cancel without saving', async () => {
+    createPage();
+    const navigateByUrl = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+    await fixture.whenStable();
+    cancelButton().click();
+
+    expect(String(navigateByUrl.mock.calls[0][0])).toBe('/accounts');
+    api.expectNone('/api/v1/accounts');
+  });
+
+  it('disables Cancel while saving', async () => {
+    createPage();
+    page.form.setValue(data);
+    page.save();
+    await fixture.whenStable();
+
+    expect(cancelButton().disabled).toBe(true);
+    api.expectOne('/api/v1/accounts');
+  });
+
+  it('reads as an existing account when the list cannot be opened after creating', async () => {
+    createPage();
+    // A real failed navigation, because the router rewrites the URL when one fails.
+    navigate.mockRestore();
+    const router = TestBed.inject(Router);
+    router.resetConfig([{ path: 'accounts/new', children: [] }]);
+    await router.navigateByUrl('/accounts/new');
+    page.form.setValue(data);
+    page.save();
+    api.expectOne('/api/v1/accounts').flush(saved);
+    await vi.waitFor(() => expect(page.saving()).toBe(false));
+    await fixture.whenStable();
+
+    expect(fixture.nativeElement.querySelector('h1').textContent).toContain('Edit account');
+    expect(TestBed.inject(Location).path()).toBe('/accounts/1/edit');
+  });
+
+  it('does not pull the user back when the save finishes after leaving the page', () => {
+    createPage();
+    page.form.setValue(data);
+    page.save();
+    const request = api.expectOne('/api/v1/accounts');
+
+    fixture.destroy();
+    request.flush(saved);
+
+    expect(navigate).not.toHaveBeenCalled();
+  });
+});
