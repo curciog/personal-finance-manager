@@ -1,0 +1,3 @@
+app:
+  jwt:
+    secret: test-only-secret-key-not-used-in-production

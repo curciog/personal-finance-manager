@@ -1,7 +1,9 @@
 package com.pfm.auth;
 
+import com.pfm.auth.dto.LoginRequest;
 import com.pfm.auth.dto.RegisterRequest;
-import com.pfm.auth.dto.UserResponse;
+import com.pfm.auth.dto.TokenResponse;
+import com.pfm.user.dto.UserResponse;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -24,5 +26,10 @@ public class AuthController {
     @ResponseStatus(HttpStatus.CREATED)
     public UserResponse register(@Valid @RequestBody RegisterRequest request) {
         return authService.register(request);
+    }
+
+    @PostMapping("/login")
+    public TokenResponse login(@Valid @RequestBody LoginRequest request) {
+        return authService.login(request);
     }
 }
