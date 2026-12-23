@@ -78,12 +78,44 @@ describe('CategoryFormPage', () => {
     request.flush(saved);
   });
 
-  it('keeps an icon that is not in the list', async () => {
+  it('offers the icons of the default categories and some extras', () => {
+    createPage();
+
+    expect(page.icons().map((icon) => icon.value)).toEqual(
+      expect.arrayContaining([
+        // Used by the default categories the API creates on registration.
+        'directions_bus',
+        'home',
+        'medical_services',
+        'more_horiz',
+        'payments',
+        'receipt_long',
+        'restaurant',
+        'school',
+        'shopping_bag',
+        'sports_esports',
+        'trending_up',
+        'work',
+        // Extras.
+        'pets',
+        'redeem',
+        'flight',
+        'savings',
+        'fitness_center',
+      ]),
+    );
+  });
+
+  it('shows an icon that is not in the list and saves it unchanged', async () => {
     createPage('1');
     api.expectOne('/api/v1/categories/1').flush({ ...saved, icon: 'anchor' });
     await fixture.whenStable();
 
-    expect(element('mat-select[formcontrolname=icon]').textContent).toContain('anchor');
+    expect(element('mat-select[formcontrolname=icon] mat-icon').textContent?.trim()).toBe('anchor');
+    page.save();
+
+    const request = api.expectOne({ method: 'PUT', url: '/api/v1/categories/1' });
+    expect(request.request.body).toEqual({ ...changes, icon: 'anchor' });
   });
 
   it('says when the category does not exist', async () => {
