@@ -12,9 +12,12 @@ import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -87,6 +90,106 @@ class AccountTest {
             .andExpect(status().isBadRequest())
             .andExpect(jsonPath("$.errors.length()").value(1))
             .andExpect(jsonPath("$.errors[0].field").value("name"));
+    }
+
+    @Test
+    void updateChangesTheAccount() throws Exception {
+        String token = registerAndLogin("ana@example.com");
+        String id = createAccountAndGetId(token, "Wallet");
+
+        sendToAccount(put("/api/v1/accounts/{id}", id), token, """
+            {"name": "Savings", "description": "Trip", "type": "SAVINGS", "initialBalance": -7.25}
+            """)
+            .andExpect(status().isOk());
+
+        sendToAccount(get("/api/v1/accounts/{id}", id), token)
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.name").value("Savings"))
+            .andExpect(jsonPath("$.description").value("Trip"))
+            .andExpect(jsonPath("$.type").value("SAVINGS"))
+            .andExpect(jsonPath("$.initialBalance").value(-7.25));
+    }
+
+    @Test
+    void deactivatesAndReactivatesAccount() throws Exception {
+        String token = registerAndLogin("ana@example.com");
+        String id = createAccountAndGetId(token, "Wallet");
+
+        sendToAccount(patch("/api/v1/accounts/{id}/deactivate", id), token)
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.active").value(false));
+        sendToAccount(get("/api/v1/accounts/{id}", id), token)
+            .andExpect(jsonPath("$.active").value(false));
+
+        sendToAccount(patch("/api/v1/accounts/{id}/activate", id), token)
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.active").value(true));
+        sendToAccount(get("/api/v1/accounts/{id}", id), token)
+            .andExpect(jsonPath("$.active").value(true));
+    }
+
+    @Test
+    void anotherUserGetsNotFoundAndChangesNothing() throws Exception {
+        String ana = registerAndLogin("ana@example.com");
+        String bia = registerAndLogin("bia@example.com");
+        String id = createAccountAndGetId(ana, "Wallet");
+
+        sendToAccount(get("/api/v1/accounts/{id}", id), bia)
+            .andExpect(status().isNotFound());
+        sendToAccount(put("/api/v1/accounts/{id}", id), bia, """
+            {"name": "Stolen", "type": "OTHER", "initialBalance": 0}
+            """)
+            .andExpect(status().isNotFound());
+        sendToAccount(patch("/api/v1/accounts/{id}/deactivate", id), bia)
+            .andExpect(status().isNotFound());
+
+        sendToAccount(get("/api/v1/accounts/{id}", id), ana)
+            .andExpect(jsonPath("$.name").value("Wallet"))
+            .andExpect(jsonPath("$.type").value("CASH"))
+            .andExpect(jsonPath("$.initialBalance").value(10.50))
+            .andExpect(jsonPath("$.active").value(true));
+
+        // activate only proves something on an inactive account
+        sendToAccount(patch("/api/v1/accounts/{id}/deactivate", id), ana)
+            .andExpect(status().isOk());
+        sendToAccount(patch("/api/v1/accounts/{id}/activate", id), bia)
+            .andExpect(status().isNotFound());
+        sendToAccount(get("/api/v1/accounts/{id}", id), ana)
+            .andExpect(jsonPath("$.active").value(false));
+    }
+
+    @Test
+    void rejectsUpdateWithoutInitialBalance() throws Exception {
+        String token = registerAndLogin("ana@example.com");
+        String id = createAccountAndGetId(token, "Wallet");
+
+        sendToAccount(put("/api/v1/accounts/{id}", id), token, """
+            {"name": "Savings", "type": "SAVINGS"}
+            """)
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.errors.length()").value(1))
+            .andExpect(jsonPath("$.errors[0].field").value("initialBalance"));
+
+        sendToAccount(get("/api/v1/accounts/{id}", id), token)
+            .andExpect(jsonPath("$.name").value("Wallet"))
+            .andExpect(jsonPath("$.initialBalance").value(10.50));
+    }
+
+    private String createAccountAndGetId(String token, String name) throws Exception {
+        String response = createAccount(token, name)
+            .andExpect(status().isCreated())
+            .andReturn().getResponse().getContentAsString();
+        return JsonPath.read(response, "$.id");
+    }
+
+    private ResultActions sendToAccount(MockHttpServletRequestBuilder request, String token)
+        throws Exception {
+        return mockMvc.perform(request.header("Authorization", "Bearer " + token));
+    }
+
+    private ResultActions sendToAccount(MockHttpServletRequestBuilder request, String token, String body)
+        throws Exception {
+        return sendToAccount(request.contentType(MediaType.APPLICATION_JSON).content(body), token);
     }
 
     private String registerAndLogin(String email) throws Exception {
