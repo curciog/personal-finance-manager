@@ -19,23 +19,57 @@ describe('AccountsPage', () => {
   };
   const savings: Account = { ...wallet, id: '2', name: 'Savings', type: 'SAVINGS', active: false };
 
+  const text = (): string => fixture.nativeElement.textContent;
+  const rows = (): string[] =>
+    [...fixture.nativeElement.querySelectorAll('tbody tr')].map((row) => row.textContent);
   const buttons = (): HTMLButtonElement[] => [
     ...fixture.nativeElement.querySelectorAll('tbody button'),
   ];
 
-  beforeEach(async () => {
+  const receiveAccounts = async (accounts: Account[]): Promise<void> => {
+    api.expectOne('/api/v1/accounts').flush(accounts);
+    await fixture.whenStable();
+  };
+
+  beforeEach(() => {
     TestBed.configureTestingModule({
       providers: [provideHttpClient(), provideHttpClientTesting()],
     });
     fixture = TestBed.createComponent(AccountsPage);
     api = TestBed.inject(HttpTestingController);
-    api.expectOne('/api/v1/accounts').flush([wallet, savings]);
-    await fixture.whenStable();
   });
 
   afterEach(() => api.verify());
 
-  it('sends only one request when the button is clicked twice', () => {
+  it('shows the accounts received from the API', async () => {
+    await receiveAccounts([wallet, savings]);
+
+    expect(rows().length).toBe(2);
+    expect(rows()[0]).toContain('Wallet');
+    expect(rows()[0]).toContain('Cash');
+    expect(rows()[0]).toContain('R$10.50');
+    expect(rows()[0]).toContain('Active');
+    expect(rows()[1]).toContain('Savings');
+    expect(rows()[1]).toContain('Inactive');
+  });
+
+  it('shows a message when there are no accounts', async () => {
+    await receiveAccounts([]);
+
+    expect(text()).toContain('You do not have any accounts yet.');
+    expect(text()).not.toContain('Could not load your accounts.');
+  });
+
+  it('shows an error instead of the empty message when loading fails', async () => {
+    api.expectOne('/api/v1/accounts').flush(null, { status: 500, statusText: 'Server Error' });
+    await fixture.whenStable();
+
+    expect(text()).toContain('Could not load your accounts.');
+    expect(text()).not.toContain('You do not have any accounts yet.');
+  });
+
+  it('sends only one request when the button is clicked twice', async () => {
+    await receiveAccounts([wallet, savings]);
     const [button] = buttons();
     button.click();
     button.click();
@@ -44,6 +78,7 @@ describe('AccountsPage', () => {
   });
 
   it('disables only the button of the account being updated', async () => {
+    await receiveAccounts([wallet, savings]);
     buttons()[0].click();
     await fixture.whenStable();
 
@@ -51,16 +86,21 @@ describe('AccountsPage', () => {
     api.expectOne('/api/v1/accounts/1/deactivate');
   });
 
-  it('updates only the changed account with the response', async () => {
+  it('updates only the row of the deactivated account', async () => {
+    await receiveAccounts([wallet, savings]);
+    const savingsRow = rows()[1];
     buttons()[0].click();
     api.expectOne('/api/v1/accounts/1/deactivate').flush({ ...wallet, active: false });
     await fixture.whenStable();
 
-    expect(fixture.componentInstance.accounts()).toEqual([{ ...wallet, active: false }, savings]);
+    expect(rows()[0]).toContain('Inactive');
+    expect(rows()[0]).toContain('Reactivate');
+    expect(rows()[1]).toBe(savingsRow);
     expect(buttons().map((button) => button.disabled)).toEqual([false, false]);
   });
 
   it('warns and releases the button when the update fails', async () => {
+    await receiveAccounts([wallet, savings]);
     const openSnackBar = vi.spyOn(TestBed.inject(MatSnackBar), 'open');
     buttons()[1].click();
     api
