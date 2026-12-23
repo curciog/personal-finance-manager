@@ -46,12 +46,14 @@ describe('CategoryFormPage', () => {
   afterEach(() => api.verify());
 
   it.each([
-    ['empty', ''],
-    ['made only of spaces', '   '],
-    ['longer than 60 characters', 'x'.repeat(61)],
-  ])('does not call the API when the name is %s', (_, name) => {
+    ['the name is empty', { name: '' }],
+    ['the name is only spaces', { name: '   ' }],
+    ['the name is longer than 60 characters', { name: 'x'.repeat(61) }],
+    ['no type was chosen', { type: '' as const }],
+    ['no icon was chosen', { icon: '' }],
+  ])('does not call the API when %s', (_, invalid) => {
     createPage();
-    page.form.setValue({ ...data, name });
+    page.form.setValue({ ...data, ...invalid });
     page.save();
 
     api.expectNone('/api/v1/categories');
