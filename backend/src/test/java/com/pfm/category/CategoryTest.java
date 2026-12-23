@@ -1,5 +1,6 @@
 package com.pfm.category;
 
+import com.jayway.jsonpath.JsonPath;
 import com.pfm.TestcontainersConfiguration;
 import com.pfm.user.UserRepository;
 import org.junit.jupiter.api.BeforeEach;
@@ -12,13 +13,18 @@ import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
 import java.util.List;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @SpringBootTest
@@ -82,6 +88,177 @@ class CategoryTest {
         assertEquals(1, userRepository.count());
         assertEquals(DEFAULTS.size(),
             jdbcTemplate.queryForObject("select count(*) from category", Integer.class));
+    }
+
+    @Test
+    void createsAndUpdatesCategory() throws Exception {
+        String token = registerAndLogin("ana@example.com");
+        String id = createAndGetId(token, "Pets", "EXPENSE");
+
+        send(put("/api/v1/categories/{id}", id), token, """
+            {"name": "Animals", "color": "#222222", "icon": "cruelty_free"}
+            """)
+            .andExpect(status().isOk());
+
+        send(get("/api/v1/categories/{id}", id), token)
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.name").value("Animals"))
+            .andExpect(jsonPath("$.color").value("#222222"))
+            .andExpect(jsonPath("$.icon").value("cruelty_free"))
+            .andExpect(jsonPath("$.isDefault").value(false));
+    }
+
+    @Test
+    void deactivatesAndReactivatesCategory() throws Exception {
+        String token = registerAndLogin("ana@example.com");
+        String id = createAndGetId(token, "Pets", "EXPENSE");
+
+        send(patch("/api/v1/categories/{id}/deactivate", id), token)
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.active").value(false));
+        send(get("/api/v1/categories/{id}", id), token)
+            .andExpect(jsonPath("$.active").value(false));
+
+        send(patch("/api/v1/categories/{id}/activate", id), token)
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.active").value(true));
+        send(get("/api/v1/categories/{id}", id), token)
+            .andExpect(jsonPath("$.active").value(true));
+    }
+
+    @Test
+    void rejectsRepeatedNameOfTheSameTypeIgnoringCase() throws Exception {
+        String token = registerAndLogin("ana@example.com");
+        createAndGetId(token, "Pets", "EXPENSE");
+        String other = createAndGetId(token, "Gifts", "EXPENSE");
+
+        create(token, "PETS", "EXPENSE").andExpect(status().isConflict());
+
+        send(put("/api/v1/categories/{id}", other), token, """
+            {"name": "pets", "color": "#111111", "icon": "pets"}
+            """)
+            .andExpect(status().isConflict());
+        send(get("/api/v1/categories/{id}", other), token)
+            .andExpect(jsonPath("$.name").value("Gifts"));
+    }
+
+    @Test
+    void acceptsTheSameNameInTheOtherType() throws Exception {
+        String token = registerAndLogin("ana@example.com");
+        createAndGetId(token, "Pets", "EXPENSE");
+
+        create(token, "Pets", "INCOME")
+            .andExpect(status().isCreated())
+            .andExpect(jsonPath("$.type").value("INCOME"));
+    }
+
+    @Test
+    void updateDoesNotChangeTheType() throws Exception {
+        String token = registerAndLogin("ana@example.com");
+        String id = createAndGetId(token, "Pets", "EXPENSE");
+
+        send(put("/api/v1/categories/{id}", id), token, """
+            {"name": "Pets", "type": "INCOME", "color": "#111111", "icon": "pets"}
+            """)
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.type").value("EXPENSE"));
+        send(get("/api/v1/categories/{id}", id), token)
+            .andExpect(jsonPath("$.type").value("EXPENSE"));
+    }
+
+    @Test
+    void rejectsInvalidColor() throws Exception {
+        String token = registerAndLogin("ana@example.com");
+        String id = createAndGetId(token, "Pets", "EXPENSE");
+
+        send(post("/api/v1/categories"), token, """
+            {"name": "Gifts", "type": "EXPENSE", "color": "red", "icon": "redeem"}
+            """)
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.errors[0].field").value("color"));
+        send(put("/api/v1/categories/{id}", id), token, """
+            {"name": "Pets", "color": "#F80", "icon": "pets"}
+            """)
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.errors[0].field").value("color"));
+    }
+
+    @Test
+    void rejectsRequestsWithoutToken() throws Exception {
+        String id = createAndGetId(registerAndLogin("ana@example.com"), "Pets", "EXPENSE");
+
+        for (MockHttpServletRequestBuilder request : List.of(
+            get("/api/v1/categories"),
+            get("/api/v1/categories/{id}", id),
+            post("/api/v1/categories"),
+            put("/api/v1/categories/{id}", id),
+            patch("/api/v1/categories/{id}/deactivate", id),
+            patch("/api/v1/categories/{id}/activate", id))) {
+            mockMvc.perform(request).andExpect(status().isUnauthorized());
+        }
+    }
+
+    @Test
+    void anotherUserGetsNotFoundAndChangesNothing() throws Exception {
+        String ana = registerAndLogin("ana@example.com");
+        String bia = registerAndLogin("bia@example.com");
+        String id = createAndGetId(ana, "Pets", "EXPENSE");
+
+        send(get("/api/v1/categories/{id}", id), bia)
+            .andExpect(status().isNotFound());
+        send(put("/api/v1/categories/{id}", id), bia, """
+            {"name": "Stolen", "color": "#000000", "icon": "lock"}
+            """)
+            .andExpect(status().isNotFound());
+        send(patch("/api/v1/categories/{id}/deactivate", id), bia)
+            .andExpect(status().isNotFound());
+
+        send(get("/api/v1/categories/{id}", id), ana)
+            .andExpect(jsonPath("$.name").value("Pets"))
+            .andExpect(jsonPath("$.active").value(true));
+
+        // activate only proves something on an inactive category
+        send(patch("/api/v1/categories/{id}/deactivate", id), ana)
+            .andExpect(status().isOk());
+        send(patch("/api/v1/categories/{id}/activate", id), bia)
+            .andExpect(status().isNotFound());
+        send(get("/api/v1/categories/{id}", id), ana)
+            .andExpect(jsonPath("$.active").value(false));
+    }
+
+    private String registerAndLogin(String email) throws Exception {
+        register(email).andExpect(status().isCreated());
+
+        String response = mockMvc.perform(post("/api/v1/auth/login")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {"email": "%s", "password": "Password123"}
+                    """.formatted(email)))
+            .andExpect(status().isOk())
+            .andReturn().getResponse().getContentAsString();
+        return JsonPath.read(response, "$.accessToken");
+    }
+
+    private ResultActions create(String token, String name, String type) throws Exception {
+        return send(post("/api/v1/categories"), token, """
+            {"name": "%s", "type": "%s", "color": "#111111", "icon": "pets"}
+            """.formatted(name, type));
+    }
+
+    private String createAndGetId(String token, String name, String type) throws Exception {
+        String response = create(token, name, type)
+            .andExpect(status().isCreated())
+            .andReturn().getResponse().getContentAsString();
+        return JsonPath.read(response, "$.id");
+    }
+
+    private ResultActions send(MockHttpServletRequestBuilder request, String token) throws Exception {
+        return mockMvc.perform(request.header("Authorization", "Bearer " + token));
+    }
+
+    private ResultActions send(MockHttpServletRequestBuilder request, String token, String body)
+        throws Exception {
+        return send(request.contentType(MediaType.APPLICATION_JSON).content(body), token);
     }
 
     private ResultActions register(String email) throws Exception {
