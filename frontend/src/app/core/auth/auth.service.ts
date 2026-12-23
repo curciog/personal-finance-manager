@@ -35,7 +35,7 @@ export class AuthService {
   private refreshInFlight: Observable<string> | null = null;
   // Changes on every sign-in and sign-out, so late responses from the old session are ignored.
   private sessionVersion = 0;
-  private readonly signInStarted = new Subject<void>();
+  private readonly cancelSignIn = new Subject<void>();
 
   readonly user = this.currentUser.asReadonly();
 
@@ -96,9 +96,10 @@ export class AuthService {
 
   logout(): Observable<void> {
     // Only the server can remove the refresh cookie, so a failed request keeps the session.
-    return this.http
-      .post<void>('/api/v1/auth/logout', {})
-      .pipe(tap(() => this.clearSession()));
+    return defer(() => {
+      this.cancelSignIn.next();
+      return this.http.post<void>('/api/v1/auth/logout', {});
+    }).pipe(tap(() => this.clearSession()));
   }
 
   clearSession(): void {
@@ -108,13 +109,13 @@ export class AuthService {
     this.currentUser.set(null);
   }
 
-  // Cancels the previous sign-in request, so its late response cannot replace the newer account.
+  // A newer sign-in or a logout cancels this request, so its late response cannot change the session.
   private startSignIn<T>(request: Observable<T>): Observable<T> {
     return defer(() => {
-      this.signInStarted.next();
+      this.cancelSignIn.next();
       return request.pipe(
-        takeUntil(this.signInStarted),
-        throwIfEmpty(() => new Error('Replaced by a newer sign-in.')),
+        takeUntil(this.cancelSignIn),
+        throwIfEmpty(() => new Error('Sign-in was cancelled.')),
       );
     });
   }

@@ -185,4 +185,21 @@ describe('AuthService', () => {
     expect(auth.user()).toEqual(user);
     expect(oldError).toHaveBeenCalledOnce();
   });
+
+  it('stays signed out when a login from before logout responds later', () => {
+    const loginError = vi.fn();
+    auth.login('test@example.com', 'password123').subscribe({ error: loginError });
+    const pendingLogin = api.expectOne('/api/v1/auth/login');
+
+    auth.logout().subscribe();
+    api.expectOne('/api/v1/auth/logout').flush(null);
+    // A cancelled request can no longer receive its response.
+    if (!pendingLogin.cancelled) {
+      pendingLogin.flush(token);
+    }
+
+    expect(auth.accessToken).toBeNull();
+    expect(loginError).toHaveBeenCalledOnce();
+    api.expectNone('/api/v1/users/me');
+  });
 });
