@@ -1,0 +1,91 @@
+package com.pfm.auth;
+
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
+
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.security.SecureRandom;
+import java.time.Instant;
+import java.util.Base64;
+import java.util.HexFormat;
+import java.util.UUID;
+
+@Service
+@EnableConfigurationProperties(RefreshTokenProperties.class)
+public class RefreshTokenService {
+
+    private final RefreshTokenRepository repository;
+    private final RefreshTokenProperties properties;
+    private final SecureRandom random = new SecureRandom();
+
+    public RefreshTokenService(RefreshTokenRepository repository,
+                               RefreshTokenProperties properties) {
+        this.repository = repository;
+        this.properties = properties;
+    }
+
+    @Transactional
+    public String create(UUID userId) {
+        return save(userId, UUID.randomUUID());
+    }
+
+    @Transactional(noRollbackFor = ResponseStatusException.class)
+    public Rotation rotate(String token) {
+        if (token == null) {
+            throw invalidToken();
+        }
+        Instant now = Instant.now();
+        RefreshToken current = repository.findByTokenHash(hash(token))
+            .orElseThrow(this::invalidToken);
+
+        if (current.isRevoked()) {
+            repository.revokeFamily(current.getFamilyId(), now);
+            throw invalidToken();
+        }
+        if (current.isExpired(now)) {
+            throw invalidToken();
+        }
+        current.revoke(now);
+        return new Rotation(current.getUserId(), save(current.getUserId(), current.getFamilyId()));
+    }
+
+    @Transactional
+    public void revoke(String token) {
+        if (token == null) {
+            return;
+        }
+        repository.findByTokenHash(hash(token))
+            .ifPresent(found -> repository.revokeFamily(found.getFamilyId(), Instant.now()));
+    }
+
+    private String save(UUID userId, UUID familyId) {
+        byte[] bytes = new byte[32];
+        random.nextBytes(bytes);
+        String token = Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
+
+        repository.save(new RefreshToken(
+            userId, hash(token), familyId, Instant.now().plus(properties.ttl())));
+        return token;
+    }
+
+    private String hash(String token) {
+        try {
+            MessageDigest digest = MessageDigest.getInstance("SHA-256");
+            return HexFormat.of().formatHex(digest.digest(token.getBytes(StandardCharsets.UTF_8)));
+        } catch (NoSuchAlgorithmException ex) {
+            throw new IllegalStateException("SHA-256 is not available", ex);
+        }
+    }
+
+    private ResponseStatusException invalidToken() {
+        return new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Invalid refresh token");
+    }
+
+    public record Rotation(UUID userId, String token) {
+    }
+}

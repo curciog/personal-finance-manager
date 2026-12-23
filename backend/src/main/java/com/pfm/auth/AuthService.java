@@ -2,7 +2,6 @@ package com.pfm.auth;
 
 import com.pfm.auth.dto.LoginRequest;
 import com.pfm.auth.dto.RegisterRequest;
-import com.pfm.auth.dto.TokenResponse;
 import com.pfm.user.User;
 import com.pfm.user.UserRepository;
 import com.pfm.user.dto.UserResponse;
@@ -21,13 +20,16 @@ public class AuthService {
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
     private final TokenService tokenService;
+    private final RefreshTokenService refreshTokenService;
 
     public AuthService(UserRepository userRepository,
                        PasswordEncoder passwordEncoder,
-                       TokenService tokenService) {
+                       TokenService tokenService,
+                       RefreshTokenService refreshTokenService) {
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
         this.tokenService = tokenService;
+        this.refreshTokenService = refreshTokenService;
     }
 
     @Transactional
@@ -49,12 +51,28 @@ public class AuthService {
         return new UserResponse(user.getId(), user.getName(), user.getEmail());
     }
 
-    @Transactional(readOnly = true)
-    public TokenResponse login(LoginRequest request) {
-        return userRepository.findByEmail(request.email().toLowerCase(Locale.ROOT))
-            .filter(user -> passwordEncoder.matches(request.password(), user.getPasswordHash()))
-            .map(tokenService::createAccessToken)
+    @Transactional
+    public AuthSession login(LoginRequest request) {
+        User user = userRepository.findByEmail(request.email().toLowerCase(Locale.ROOT))
+            .filter(found -> passwordEncoder.matches(request.password(), found.getPasswordHash()))
             .orElseThrow(() -> new ResponseStatusException(
                 HttpStatus.UNAUTHORIZED, "Invalid email or password"));
+
+        return new AuthSession(
+            tokenService.createAccessToken(user),
+            refreshTokenService.create(user.getId()));
+    }
+
+    public AuthSession refresh(String refreshToken) {
+        RefreshTokenService.Rotation rotation = refreshTokenService.rotate(refreshToken);
+        User user = userRepository.findById(rotation.userId())
+            .orElseThrow(() -> new ResponseStatusException(
+                HttpStatus.UNAUTHORIZED, "Invalid refresh token"));
+
+        return new AuthSession(tokenService.createAccessToken(user), rotation.token());
+    }
+
+    public void logout(String refreshToken) {
+        refreshTokenService.revoke(refreshToken);
     }
 }
