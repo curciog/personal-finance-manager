@@ -27,6 +27,11 @@ describe('AccountFormPage', () => {
     api = TestBed.inject(HttpTestingController);
   };
 
+  const cancelButton = (): HTMLButtonElement =>
+    [...fixture.nativeElement.querySelectorAll('button')].find(
+      (button: HTMLButtonElement) => button.textContent?.trim() === 'Cancel',
+    );
+
   beforeEach(() => {
     TestBed.configureTestingModule({
       providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()],
@@ -121,6 +126,26 @@ describe('AccountFormPage', () => {
     // Saving again must change the account already created, not create another one.
     page.save();
     api.expectOne({ method: 'PUT', url: '/api/v1/accounts/1' });
+  });
+
+  it('goes back to the list on Cancel without saving', async () => {
+    createPage();
+    const navigateByUrl = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+    await fixture.whenStable();
+    cancelButton().click();
+
+    expect(String(navigateByUrl.mock.calls[0][0])).toBe('/accounts');
+    api.expectNone('/api/v1/accounts');
+  });
+
+  it('disables Cancel while saving', async () => {
+    createPage();
+    page.form.setValue(data);
+    page.save();
+    await fixture.whenStable();
+
+    expect(cancelButton().disabled).toBe(true);
+    api.expectOne('/api/v1/accounts');
   });
 
   it('does not pull the user back when the save finishes after leaving the page', () => {

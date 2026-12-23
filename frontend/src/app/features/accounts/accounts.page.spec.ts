@@ -2,6 +2,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MatSnackBar } from '@angular/material/snack-bar';
+import { provideRouter } from '@angular/router';
 import { Account } from './account.service';
 import { AccountsPage } from './accounts.page';
 
@@ -26,6 +27,9 @@ describe('AccountsPage', () => {
     ...fixture.nativeElement.querySelectorAll('tbody button'),
   ];
 
+  const links = (): string[] =>
+    [...fixture.nativeElement.querySelectorAll('a')].map((link) => link.getAttribute('href'));
+
   const receiveAccounts = async (accounts: Account[]): Promise<void> => {
     api.expectOne('/api/v1/accounts').flush(accounts);
     await fixture.whenStable();
@@ -33,7 +37,7 @@ describe('AccountsPage', () => {
 
   beforeEach(() => {
     TestBed.configureTestingModule({
-      providers: [provideHttpClient(), provideHttpClientTesting()],
+      providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()],
     });
     fixture = TestBed.createComponent(AccountsPage);
     api = TestBed.inject(HttpTestingController);
@@ -58,6 +62,21 @@ describe('AccountsPage', () => {
 
     expect(text()).toContain('You do not have any accounts yet.');
     expect(text()).not.toContain('Could not load your accounts.');
+  });
+
+  it.each([
+    ['there are accounts', [wallet, savings]],
+    ['the list is empty', []],
+  ])('links to the new account page when %s', async (_, accounts) => {
+    await receiveAccounts(accounts);
+
+    expect(links()).toContain('/accounts/new');
+  });
+
+  it('links each row to its edit page', async () => {
+    await receiveAccounts([wallet, savings]);
+
+    expect(links()).toEqual(['/accounts/new', '/accounts/1/edit', '/accounts/2/edit']);
   });
 
   it('shows an error instead of the empty message when loading fails', async () => {

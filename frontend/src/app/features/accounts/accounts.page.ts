@@ -4,12 +4,13 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { MatTableModule } from '@angular/material/table';
+import { RouterLink } from '@angular/router';
 import { finalize } from 'rxjs';
 import { Account, ACCOUNT_TYPE_LABELS, AccountService, AccountType } from './account.service';
 
 @Component({
   selector: 'app-accounts-page',
-  imports: [CurrencyPipe, MatButtonModule, MatProgressSpinnerModule, MatTableModule],
+  imports: [CurrencyPipe, RouterLink, MatButtonModule, MatProgressSpinnerModule, MatTableModule],
   templateUrl: './accounts.page.html',
   styleUrl: './accounts.page.scss',
 })
