@@ -2,8 +2,14 @@ import { Location } from '@angular/common';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { ActivatedRoute, convertToParamMap, provideRouter, Router } from '@angular/router';
-import { of } from 'rxjs';
+import {
+  ActivatedRoute,
+  convertToParamMap,
+  ParamMap,
+  provideRouter,
+  Router,
+} from '@angular/router';
+import { BehaviorSubject } from 'rxjs';
 import type { MockInstance } from 'vitest';
 import { CategoryFormPage } from './category-form.page';
 import { Category } from './category.service';
@@ -13,15 +19,15 @@ describe('CategoryFormPage', () => {
   let page: CategoryFormPage;
   let api: HttpTestingController;
   let navigate: MockInstance<Router['navigate']>;
+  let params: BehaviorSubject<ParamMap>;
 
   const changes = { name: 'Pets', color: '#8e24aa', icon: 'pets' };
   const data = { ...changes, type: 'EXPENSE' as const };
   const saved: Category = { ...data, id: '1', isDefault: false, active: true };
 
   const createPage = (id?: string): void => {
-    TestBed.overrideProvider(ActivatedRoute, {
-      useValue: { paramMap: of(convertToParamMap(id ? { id } : {})) },
-    });
+    params = new BehaviorSubject(convertToParamMap(id ? { id } : {}));
+    TestBed.overrideProvider(ActivatedRoute, { useValue: { paramMap: params } });
     navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
     fixture = TestBed.createComponent(CategoryFormPage);
     page = fixture.componentInstance;
@@ -197,6 +203,32 @@ describe('CategoryFormPage', () => {
     page.save();
     const request = api.expectOne({ method: 'PUT', url: '/api/v1/categories/1' });
     expect(request.request.body).toEqual(changes);
+  });
+
+  it('ignores a category that arrives after another one was opened', async () => {
+    createPage('1');
+    const first = api.expectOne('/api/v1/categories/1');
+
+    params.next(convertToParamMap({ id: '2' }));
+    api.expectOne('/api/v1/categories/2').flush({ ...saved, id: '2', name: 'Salary' });
+    await fixture.whenStable();
+
+    expect(first.cancelled).toBe(true);
+    expect(page.form.controls.name.value).toBe('Salary');
+  });
+
+  it('ignores a save that finishes after another category was opened', () => {
+    createPage('1');
+    api.expectOne('/api/v1/categories/1').flush(saved);
+    page.save();
+    const lateSave = api.expectOne({ method: 'PUT', url: '/api/v1/categories/1' });
+
+    params.next(convertToParamMap({ id: '2' }));
+    api.expectOne('/api/v1/categories/2').flush({ ...saved, id: '2' });
+    lateSave.flush(saved);
+
+    expect(navigate).not.toHaveBeenCalled();
+    expect(page.saving()).toBe(false);
   });
 
   it('does not pull the user back when the save finishes after leaving the page', () => {
