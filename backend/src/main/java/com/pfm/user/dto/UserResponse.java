@@ -1,4 +1,4 @@
-package com.pfm.auth.dto;
+package com.pfm.user.dto;
 
 import java.util.UUID;
 
