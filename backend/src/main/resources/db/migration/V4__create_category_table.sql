@@ -11,5 +11,5 @@ CREATE TABLE category (
                         updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
-CREATE UNIQUE INDEX uk_category_id_user ON category (id, user_id);
-CREATE INDEX idx_category_user ON category (user_id);
+CREATE UNIQUE INDEX uk_category_user_type_name ON category (user_id, type, lower(name));
+CREATE UNIQUE INDEX uk_category_id_user_type ON category (id, user_id, type);
