@@ -1,7 +1,7 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { provideRouter, Router } from '@angular/router';
 import { LoginPage } from './login.page';
 
 describe('LoginPage', () => {
@@ -41,5 +41,23 @@ describe('LoginPage', () => {
       .flush(null, { status: 401, statusText: 'Unauthorized' });
 
     expect(page.errorMessage()).toBe('Invalid email or password.');
+  });
+
+  it('releases the button when the dashboard cannot be opened', async () => {
+    vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(false);
+    page.form.setValue({ email: 'test@example.com', password: 'password123' });
+    page.submit();
+
+    api
+      .expectOne('/api/v1/auth/login')
+      .flush({ accessToken: 'fake-token', tokenType: 'Bearer', expiresIn: 900 });
+    api
+      .expectOne('/api/v1/users/me')
+      .flush({ id: '1', name: 'Test User', email: 'test@example.com' });
+
+    await vi.waitFor(() => expect(page.loading()).toBe(false));
+    expect(page.errorMessage()).toBe(
+      'Signed in, but the page could not be opened. Please reload.',
+    );
   });
 });

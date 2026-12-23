@@ -42,7 +42,7 @@ export class LoginPage {
 
     const { email, password } = this.form.getRawValue();
     this.auth.login(email, password).subscribe({
-      next: () => this.router.navigate(['/']),
+      next: () => this.openDashboard(),
       error: (error: HttpErrorResponse) => {
         this.loading.set(false);
         this.errorMessage.set(
@@ -52,5 +52,13 @@ export class LoginPage {
         );
       },
     });
+  }
+
+  private async openDashboard(): Promise<void> {
+    const opened = await this.router.navigate(['/']).catch(() => false);
+    if (!opened) {
+      this.loading.set(false);
+      this.errorMessage.set('Signed in, but the page could not be opened. Please reload.');
+    }
   }
 }
