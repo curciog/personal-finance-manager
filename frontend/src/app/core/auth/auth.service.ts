@@ -1,0 +1,67 @@
+import { HttpClient } from '@angular/common/http';
+import { inject, Injectable, signal } from '@angular/core';
+import { finalize, map, Observable, shareReplay, switchMap, tap } from 'rxjs';
+
+export interface User {
+  id: string;
+  name: string;
+  email: string;
+}
+
+interface TokenResponse {
+  accessToken: string;
+  tokenType: string;
+  expiresIn: number;
+}
+
+@Injectable({ providedIn: 'root' })
+export class AuthService {
+  private readonly http = inject(HttpClient);
+  private readonly token = signal<string | null>(null);
+  private readonly currentUser = signal<User | null>(null);
+  private refreshInFlight: Observable<string> | null = null;
+
+  readonly user = this.currentUser.asReadonly();
+
+  get accessToken(): string | null {
+    return this.token();
+  }
+
+  login(email: string, password: string): Observable<User> {
+    return this.http.post<TokenResponse>('/api/v1/auth/login', { email, password }).pipe(
+      tap((response) => this.token.set(response.accessToken)),
+      switchMap(() => this.loadUser()),
+    );
+  }
+
+  refresh(): Observable<string> {
+    this.refreshInFlight ??= this.http.post<TokenResponse>('/api/v1/auth/refresh', {}).pipe(
+      map((response) => response.accessToken),
+      tap((token) => this.token.set(token)),
+      finalize(() => (this.refreshInFlight = null)),
+      shareReplay(1),
+    );
+    return this.refreshInFlight;
+  }
+
+  restoreSession(): Observable<User> {
+    return this.refresh().pipe(switchMap(() => this.loadUser()));
+  }
+
+  logout(): Observable<void> {
+    return this.http
+      .post<void>('/api/v1/auth/logout', {})
+      .pipe(finalize(() => this.clearSession()));
+  }
+
+  clearSession(): void {
+    this.token.set(null);
+    this.currentUser.set(null);
+  }
+
+  private loadUser(): Observable<User> {
+    return this.http
+      .get<User>('/api/v1/users/me')
+      .pipe(tap((user) => this.currentUser.set(user)));
+  }
+}
