@@ -34,7 +34,7 @@ export class RegisterPage {
   readonly errorMessage = signal('');
 
   submit(): void {
-    if (this.form.invalid) {
+    if (this.form.invalid || this.loading()) {
       this.form.markAllAsTouched();
       return;
     }
