@@ -10,3 +10,12 @@
 .table {
   overflow-x: auto;
 }
+
+section + section {
+  margin-top: 32px;
+}
+
+// Same width in both tables, so their columns line up.
+.status {
+  width: 120px;
+}

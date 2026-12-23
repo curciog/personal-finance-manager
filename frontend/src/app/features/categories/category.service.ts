@@ -4,11 +4,6 @@ import { Observable } from 'rxjs';
 
 export type CategoryType = 'INCOME' | 'EXPENSE';
 
-export const CATEGORY_TYPE_LABELS: Record<CategoryType, string> = {
-  INCOME: 'Income',
-  EXPENSE: 'Expense',
-};
-
 export interface Category {
   id: string;
   name: string;
