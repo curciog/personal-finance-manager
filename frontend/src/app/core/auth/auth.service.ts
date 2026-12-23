@@ -50,14 +50,17 @@ export class AuthService {
         this.clearSession();
         this.token.set(response.accessToken);
       }),
-      switchMap(() =>
-        this.loadUser().pipe(
+      switchMap(() => {
+        const version = this.sessionVersion;
+        return this.loadUser().pipe(
           catchError((error) => {
-            this.clearSession();
+            if (version === this.sessionVersion) {
+              this.clearSession();
+            }
             return throwError(() => error);
           }),
-        ),
-      ),
+        );
+      }),
     );
   }
 

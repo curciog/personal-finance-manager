@@ -133,4 +133,18 @@ describe('AuthService', () => {
 
     expect(auth.accessToken).toBeNull();
   });
+
+  it('keeps the new session when the profile of an earlier login fails', () => {
+    auth.login('old@example.com', 'password123').subscribe({ error: () => {} });
+    api.expectOne('/api/v1/auth/login').flush({ ...token, accessToken: 'old-token' });
+    const oldProfile = api.expectOne('/api/v1/users/me');
+
+    auth.login('test@example.com', 'password123').subscribe();
+    api.expectOne('/api/v1/auth/login').flush(token);
+    api.expectOne('/api/v1/users/me').flush(user);
+    oldProfile.flush(null, { status: 500, statusText: 'Server Error' });
+
+    expect(auth.accessToken).toBe('fake-token');
+    expect(auth.user()).toEqual(user);
+  });
 });
