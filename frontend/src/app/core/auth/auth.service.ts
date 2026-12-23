@@ -29,7 +29,7 @@ export class AuthService {
   private readonly token = signal<string | null>(null);
   private readonly currentUser = signal<User | null>(null);
   private refreshInFlight: Observable<string> | null = null;
-  // Changes on every sign-out, so late responses from the old session are ignored.
+  // Changes on every sign-in and sign-out, so late responses from the old session are ignored.
   private sessionVersion = 0;
 
   readonly user = this.currentUser.asReadonly();
@@ -46,7 +46,10 @@ export class AuthService {
 
   login(email: string, password: string): Observable<User> {
     return this.http.post<TokenResponse>('/api/v1/auth/login', { email, password }).pipe(
-      tap((response) => this.token.set(response.accessToken)),
+      tap((response) => {
+        this.clearSession();
+        this.token.set(response.accessToken);
+      }),
       switchMap(() =>
         this.loadUser().pipe(
           catchError((error) => {
@@ -67,7 +70,11 @@ export class AuthService {
           this.token.set(token);
         }
       }),
-      finalize(() => (this.refreshInFlight = null)),
+      finalize(() => {
+        if (version === this.sessionVersion) {
+          this.refreshInFlight = null;
+        }
+      }),
       shareReplay(1),
     );
     return this.refreshInFlight;
@@ -86,6 +93,7 @@ export class AuthService {
 
   clearSession(): void {
     this.sessionVersion++;
+    this.refreshInFlight = null;
     this.token.set(null);
     this.currentUser.set(null);
   }

@@ -73,6 +73,42 @@ describe('AuthService', () => {
     expect(auth.accessToken).toBeNull();
   });
 
+  it('does not reuse a refresh from before logout in the next session', () => {
+    const received: string[] = [];
+    auth.refresh().subscribe();
+    const oldRefresh = api.expectOne('/api/v1/auth/refresh');
+
+    auth.logout().subscribe();
+    api.expectOne('/api/v1/auth/logout').flush(null);
+    auth.login('test@example.com', 'password123').subscribe();
+    api.expectOne('/api/v1/auth/login').flush(token);
+    api.expectOne('/api/v1/users/me').flush(user);
+
+    auth.refresh().subscribe((value) => received.push(value));
+    const newRefresh = api.expectOne('/api/v1/auth/refresh');
+
+    // The old refresh finishing must not stop callers from sharing the new one.
+    oldRefresh.flush({ ...token, accessToken: 'old-token' });
+    auth.refresh().subscribe((value) => received.push(value));
+    api.expectNone('/api/v1/auth/refresh');
+    newRefresh.flush({ ...token, accessToken: 'new-token' });
+
+    expect(received).toEqual(['new-token', 'new-token']);
+    expect(auth.accessToken).toBe('new-token');
+  });
+
+  it('keeps the login token when an earlier refresh finishes later', () => {
+    auth.refresh().subscribe();
+    const oldRefresh = api.expectOne('/api/v1/auth/refresh');
+
+    auth.login('test@example.com', 'password123').subscribe();
+    api.expectOne('/api/v1/auth/login').flush(token);
+    api.expectOne('/api/v1/users/me').flush(user);
+    oldRefresh.flush({ ...token, accessToken: 'old-token' });
+
+    expect(auth.accessToken).toBe('fake-token');
+  });
+
   it('drops the token when the profile cannot be loaded after login', () => {
     auth.login('test@example.com', 'password123').subscribe({ error: () => {} });
 
