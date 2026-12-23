@@ -49,6 +49,19 @@ describe('AuthService', () => {
     expect(auth.user()).toBeNull();
   });
 
+  it('keeps the session when logout fails', () => {
+    auth.login('test@example.com', 'password123').subscribe();
+    api.expectOne('/api/v1/auth/login').flush(token);
+    api.expectOne('/api/v1/users/me').flush(user);
+
+    auth.logout().subscribe({ error: () => {} });
+    api
+      .expectOne('/api/v1/auth/logout')
+      .flush(null, { status: 500, statusText: 'Server Error' });
+
+    expect(auth.user()).toEqual(user);
+  });
+
   it('ignores a refresh that finishes after logout', () => {
     auth.refresh().subscribe();
     const pendingRefresh = api.expectOne('/api/v1/auth/refresh');

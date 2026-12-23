@@ -78,9 +78,10 @@ export class AuthService {
   }
 
   logout(): Observable<void> {
+    // Only the server can remove the refresh cookie, so a failed request keeps the session.
     return this.http
       .post<void>('/api/v1/auth/logout', {})
-      .pipe(finalize(() => this.clearSession()));
+      .pipe(tap(() => this.clearSession()));
   }
 
   clearSession(): void {
