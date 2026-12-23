@@ -1,0 +1,57 @@
+import { HttpErrorResponse } from '@angular/common/http';
+import { Component, inject, signal } from '@angular/core';
+import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { MatButtonModule } from '@angular/material/button';
+import { MatCardModule } from '@angular/material/card';
+import { MatFormFieldModule } from '@angular/material/form-field';
+import { MatInputModule } from '@angular/material/input';
+import { Router, RouterLink } from '@angular/router';
+import { AuthService } from '../../core/auth/auth.service';
+
+@Component({
+  selector: 'app-register-page',
+  imports: [
+    ReactiveFormsModule,
+    RouterLink,
+    MatButtonModule,
+    MatCardModule,
+    MatFormFieldModule,
+    MatInputModule,
+  ],
+  templateUrl: './register.page.html',
+  styleUrl: './login.page.scss',
+})
+export class RegisterPage {
+  private readonly auth = inject(AuthService);
+  private readonly router = inject(Router);
+
+  readonly form = inject(NonNullableFormBuilder).group({
+    name: ['', Validators.required],
+    email: ['', [Validators.required, Validators.email]],
+    password: ['', [Validators.required, Validators.minLength(8)]],
+  });
+  readonly loading = signal(false);
+  readonly errorMessage = signal('');
+
+  submit(): void {
+    if (this.form.invalid) {
+      this.form.markAllAsTouched();
+      return;
+    }
+    this.loading.set(true);
+    this.errorMessage.set('');
+
+    const { name, email, password } = this.form.getRawValue();
+    this.auth.register(name, email, password).subscribe({
+      next: () => this.router.navigate(['/']),
+      error: (error: HttpErrorResponse) => {
+        this.loading.set(false);
+        this.errorMessage.set(
+          error.status === 409
+            ? 'This email is already registered.'
+            : 'Could not create your account. Check the data and try again.',
+        );
+      },
+    });
+  }
+}

@@ -27,6 +27,12 @@ export class AuthService {
     return this.token();
   }
 
+  register(name: string, email: string, password: string): Observable<User> {
+    return this.http
+      .post('/api/v1/auth/register', { name, email, password })
+      .pipe(switchMap(() => this.login(email, password)));
+  }
+
   login(email: string, password: string): Observable<User> {
     return this.http.post<TokenResponse>('/api/v1/auth/login', { email, password }).pipe(
       tap((response) => this.token.set(response.accessToken)),
