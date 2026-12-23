@@ -14,7 +14,9 @@ import org.springframework.security.web.SecurityFilterChain;
 public class SecurityConfig {
 
     @Bean
-    SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
+    SecurityFilterChain securityFilterChain(HttpSecurity http,
+                                            ProblemAuthenticationEntryPoint entryPoint)
+        throws Exception {
         return http
             .csrf(csrf -> csrf.disable())
             .sessionManagement(session ->
@@ -25,7 +27,10 @@ public class SecurityConfig {
                     "/api/v1/auth/refresh", "/api/v1/auth/logout").permitAll()
                 .requestMatchers("/error").permitAll()
                 .anyRequest().authenticated())
-            .oauth2ResourceServer(oauth2 -> oauth2.jwt(Customizer.withDefaults()))
+            .oauth2ResourceServer(oauth2 -> oauth2
+                .jwt(Customizer.withDefaults())
+                .authenticationEntryPoint(entryPoint))
+            .exceptionHandling(errors -> errors.authenticationEntryPoint(entryPoint))
             .build();
     }
 
