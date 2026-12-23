@@ -38,6 +38,17 @@
         <mat-icon matListItemIcon>account_balance</mat-icon>
         <span matListItemTitle>Accounts</span>
       </a>
+      <a
+        mat-list-item
+        routerLink="/categories"
+        routerLinkActive
+        #categories="routerLinkActive"
+        [activated]="categories.isActive"
+        (click)="isMobile() && drawer.close()"
+      >
+        <mat-icon matListItemIcon>category</mat-icon>
+        <span matListItemTitle>Categories</span>
+      </a>
     </mat-nav-list>
   </mat-sidenav>
 
