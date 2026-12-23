@@ -49,7 +49,9 @@ export class RegisterPage {
         this.errorMessage.set(
           error.status === 409
             ? 'This email is already registered.'
-            : 'Could not create your account. Check the data and try again.',
+            : error.status === 0 || error.status >= 500
+              ? 'Could not reach the service. Please try again later.'
+              : 'Could not create your account. Check the data and try again.',
         );
       },
     });

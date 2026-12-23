@@ -8,6 +8,8 @@ describe('RegisterPage', () => {
   let page: RegisterPage;
   let api: HttpTestingController;
 
+  const data = { name: 'Test User', email: 'test@example.com', password: 'password123' };
+
   beforeEach(() => {
     TestBed.configureTestingModule({
       providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()],
@@ -19,10 +21,21 @@ describe('RegisterPage', () => {
   afterEach(() => api.verify());
 
   it('sends only one request when submitted twice', () => {
-    page.form.setValue({ name: 'Test User', email: 'test@example.com', password: 'password123' });
+    page.form.setValue(data);
     page.submit();
     page.submit();
 
     api.expectOne('/api/v1/auth/register');
+  });
+
+  it('shows a service message when the server fails', () => {
+    page.form.setValue(data);
+    page.submit();
+
+    api
+      .expectOne('/api/v1/auth/register')
+      .flush(null, { status: 500, statusText: 'Server Error' });
+
+    expect(page.errorMessage()).toBe('Could not reach the service. Please try again later.');
   });
 });
