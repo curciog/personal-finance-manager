@@ -5,15 +5,7 @@ import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { MatTableModule } from '@angular/material/table';
 import { finalize } from 'rxjs';
-import { Account, AccountService, AccountType } from './account.service';
-
-const TYPE_LABELS: Record<AccountType, string> = {
-  CHECKING: 'Checking',
-  SAVINGS: 'Savings',
-  CASH: 'Cash',
-  INVESTMENT: 'Investment',
-  OTHER: 'Other',
-};
+import { Account, ACCOUNT_TYPE_LABELS, AccountService, AccountType } from './account.service';
 
 @Component({
   selector: 'app-accounts-page',
@@ -71,7 +63,7 @@ export class AccountsPage {
   }
 
   typeLabel(type: AccountType): string {
-    return TYPE_LABELS[type];
+    return ACCOUNT_TYPE_LABELS[type];
   }
 
   private finishUpdate(id: string): void {
