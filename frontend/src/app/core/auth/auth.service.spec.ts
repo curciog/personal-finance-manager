@@ -147,4 +147,42 @@ describe('AuthService', () => {
     expect(auth.accessToken).toBe('fake-token');
     expect(auth.user()).toEqual(user);
   });
+
+  it('keeps the latest login when an earlier login responds later', () => {
+    const oldError = vi.fn();
+    auth.login('old@example.com', 'password123').subscribe({ error: oldError });
+    const oldRequest = api.expectOne('/api/v1/auth/login');
+
+    auth.login('test@example.com', 'password123').subscribe();
+    api.expectOne('/api/v1/auth/login').flush(token);
+    api.expectOne('/api/v1/users/me').flush(user);
+    // A cancelled request can no longer receive its response.
+    if (!oldRequest.cancelled) {
+      oldRequest.flush({ ...token, accessToken: 'old-token' });
+    }
+
+    api.expectNone('/api/v1/auth/login');
+    expect(auth.accessToken).toBe('fake-token');
+    expect(auth.user()).toEqual(user);
+    expect(oldError).toHaveBeenCalledOnce();
+  });
+
+  it('keeps the latest login when an earlier registration responds later', () => {
+    const oldError = vi.fn();
+    auth.register('Old User', 'old@example.com', 'password123').subscribe({ error: oldError });
+    const oldRequest = api.expectOne('/api/v1/auth/register');
+
+    auth.login('test@example.com', 'password123').subscribe();
+    api.expectOne('/api/v1/auth/login').flush(token);
+    api.expectOne('/api/v1/users/me').flush(user);
+    // A cancelled request can no longer receive its response.
+    if (!oldRequest.cancelled) {
+      oldRequest.flush(null);
+    }
+
+    api.expectNone('/api/v1/auth/login');
+    expect(auth.accessToken).toBe('fake-token');
+    expect(auth.user()).toEqual(user);
+    expect(oldError).toHaveBeenCalledOnce();
+  });
 });

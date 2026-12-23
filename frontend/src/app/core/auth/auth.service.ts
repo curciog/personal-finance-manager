@@ -2,13 +2,17 @@ import { HttpClient } from '@angular/common/http';
 import { inject, Injectable, signal } from '@angular/core';
 import {
   catchError,
+  defer,
   finalize,
   map,
   Observable,
   shareReplay,
+  Subject,
   switchMap,
+  takeUntil,
   tap,
   throwError,
+  throwIfEmpty,
 } from 'rxjs';
 
 export interface User {
@@ -31,6 +35,7 @@ export class AuthService {
   private refreshInFlight: Observable<string> | null = null;
   // Changes on every sign-in and sign-out, so late responses from the old session are ignored.
   private sessionVersion = 0;
+  private readonly signInStarted = new Subject<void>();
 
   readonly user = this.currentUser.asReadonly();
 
@@ -39,13 +44,15 @@ export class AuthService {
   }
 
   register(name: string, email: string, password: string): Observable<User> {
-    return this.http
-      .post('/api/v1/auth/register', { name, email, password })
-      .pipe(switchMap(() => this.login(email, password)));
+    return this.startSignIn(
+      this.http.post('/api/v1/auth/register', { name, email, password }),
+    ).pipe(switchMap(() => this.login(email, password)));
   }
 
   login(email: string, password: string): Observable<User> {
-    return this.http.post<TokenResponse>('/api/v1/auth/login', { email, password }).pipe(
+    return this.startSignIn(
+      this.http.post<TokenResponse>('/api/v1/auth/login', { email, password }),
+    ).pipe(
       tap((response) => {
         this.clearSession();
         this.token.set(response.accessToken);
@@ -99,6 +106,17 @@ export class AuthService {
     this.refreshInFlight = null;
     this.token.set(null);
     this.currentUser.set(null);
+  }
+
+  // Cancels the previous sign-in request, so its late response cannot replace the newer account.
+  private startSignIn<T>(request: Observable<T>): Observable<T> {
+    return defer(() => {
+      this.signInStarted.next();
+      return request.pipe(
+        takeUntil(this.signInStarted),
+        throwIfEmpty(() => new Error('Replaced by a newer sign-in.')),
+      );
+    });
   }
 
   private loadUser(): Observable<User> {
