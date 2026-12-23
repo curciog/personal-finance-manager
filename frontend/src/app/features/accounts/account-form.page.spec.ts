@@ -27,6 +27,8 @@ describe('AccountFormPage', () => {
     api = TestBed.inject(HttpTestingController);
   };
 
+  const submitButton = (): HTMLButtonElement =>
+    fixture.nativeElement.querySelector('button[type=submit]');
   const cancelButton = (): HTMLButtonElement =>
     [...fixture.nativeElement.querySelectorAll('button')].find(
       (button: HTMLButtonElement) => button.textContent?.trim() === 'Cancel',
@@ -60,11 +62,10 @@ describe('AccountFormPage', () => {
     createPage();
     page.form.setValue(data);
     await fixture.whenStable();
-    const button: HTMLButtonElement = fixture.nativeElement.querySelector('button[type=submit]');
-    button.click();
+    submitButton().click();
     await fixture.whenStable();
 
-    expect(button.disabled).toBe(true);
+    expect(submitButton().disabled).toBe(true);
     api.expectOne('/api/v1/accounts');
   });
 
@@ -80,14 +81,23 @@ describe('AccountFormPage', () => {
     expect(navigate).toHaveBeenCalledWith(['/accounts']);
   });
 
-  it('updates the account being edited and returns to the list', () => {
+  it('updates the account with the changed fields and returns to the list', () => {
     createPage('1');
     api.expectOne('/api/v1/accounts/1').flush(saved);
+    expect(page.form.getRawValue()).toEqual(data);
+
+    const changes = {
+      name: 'Trip fund',
+      description: 'Next summer',
+      type: 'SAVINGS' as const,
+      initialBalance: -7.25,
+    };
+    page.form.setValue(changes);
     page.save();
 
     const request = api.expectOne({ method: 'PUT', url: '/api/v1/accounts/1' });
-    expect(request.request.body).toEqual(sent);
-    request.flush(saved);
+    expect(request.request.body).toEqual(changes);
+    request.flush({ ...saved, ...changes });
 
     expect(navigate).toHaveBeenCalledWith(['/accounts']);
   });
@@ -96,15 +106,16 @@ describe('AccountFormPage', () => {
     [400, 'Could not save the account. Check the data and try again.'],
     [0, 'Could not reach the service. Please try again later.'],
     [500, 'Could not reach the service. Please try again later.'],
-  ])('releases the button and explains a %s response', (status, message) => {
+  ])('releases the button and explains a %s response', async (status, message) => {
     createPage();
     page.form.setValue(data);
     page.save();
 
     api.expectOne('/api/v1/accounts').flush(null, { status, statusText: 'Error' });
+    await fixture.whenStable();
 
-    expect(page.saving()).toBe(false);
-    expect(page.errorMessage()).toBe(message);
+    expect(submitButton().disabled).toBe(false);
+    expect(fixture.nativeElement.textContent).toContain(message);
     expect(navigate).not.toHaveBeenCalled();
   });
 
