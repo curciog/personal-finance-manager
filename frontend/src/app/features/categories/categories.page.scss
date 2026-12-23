@@ -15,7 +15,34 @@ section + section {
   margin-top: 32px;
 }
 
-// Same width in both tables, so their columns line up.
+// Same widths in both tables, so their columns line up.
+.icon {
+  width: 40px;
+}
+
 .status {
   width: 120px;
+}
+
+.actions {
+  width: 140px;
+}
+
+.circle {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  color: #fff;
+}
+
+.badge {
+  margin-left: 8px;
+  padding: 2px 8px;
+  border-radius: 8px;
+  background: var(--mat-sys-secondary-container);
+  color: var(--mat-sys-on-secondary-container);
+  font: var(--mat-sys-label-small);
+  white-space: nowrap;
 }
