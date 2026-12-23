@@ -11,6 +11,11 @@
   overflow-x: auto;
 }
 
+// Keeps the columns readable on small screens, where the wrapper scrolls instead.
+table {
+  min-width: 700px;
+}
+
 .description {
   color: var(--mat-sys-on-surface-variant);
   font: var(--mat-sys-body-small);
