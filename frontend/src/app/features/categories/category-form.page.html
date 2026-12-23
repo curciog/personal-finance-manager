@@ -1,0 +1,73 @@
+<h1>{{ editing() ? 'Edit category' : 'New category' }}</h1>
+
+@if (status() === 'loading') {
+  <div class="message">
+    <mat-spinner diameter="40" aria-label="Loading category" />
+  </div>
+} @else if (status() === 'error') {
+  <div class="message" role="alert">
+    <p>Could not load the category.</p>
+    <button mat-flat-button type="button" (click)="load()">Try again</button>
+  </div>
+} @else if (status() === 'notFound') {
+  <div class="message" role="alert">
+    <p>Category not found.</p>
+    <a mat-button routerLink="/categories">Back to categories</a>
+  </div>
+} @else {
+  <form [formGroup]="form" (ngSubmit)="save()">
+    <mat-form-field>
+      <mat-label>Name</mat-label>
+      <input matInput formControlName="name" />
+      <mat-error>
+        @if (form.controls.name.hasError('maxlength')) {
+          Use at most 60 characters.
+        } @else {
+          Name is required.
+        }
+      </mat-error>
+    </mat-form-field>
+
+    <mat-form-field>
+      <mat-label>Type</mat-label>
+      <mat-select formControlName="type">
+        <mat-option value="EXPENSE">Expense</mat-option>
+        <mat-option value="INCOME">Income</mat-option>
+      </mat-select>
+      <mat-error>Choose a type.</mat-error>
+    </mat-form-field>
+
+    <label class="color">
+      Color
+      <input type="color" formControlName="color" />
+    </label>
+
+    <mat-form-field>
+      <mat-label>Icon</mat-label>
+      <mat-select formControlName="icon">
+        <mat-select-trigger>
+          <span class="chosen">
+            <mat-icon>{{ form.controls.icon.value }}</mat-icon>
+            {{ iconLabel(form.controls.icon.value) }}
+          </span>
+        </mat-select-trigger>
+        @for (icon of icons(); track icon.value) {
+          <mat-option [value]="icon.value">
+            <mat-icon>{{ icon.value }}</mat-icon>
+            {{ icon.label }}
+          </mat-option>
+        }
+      </mat-select>
+      <mat-error>Choose an icon.</mat-error>
+    </mat-form-field>
+
+    @if (errorMessage()) {
+      <p class="error" role="alert">{{ errorMessage() }}</p>
+    }
+
+    <button mat-flat-button type="submit" [disabled]="saving()">
+      {{ saving() ? 'Saving...' : 'Save' }}
+    </button>
+    <button mat-button type="button" routerLink="/categories" [disabled]="saving()">Cancel</button>
+  </form>
+}
