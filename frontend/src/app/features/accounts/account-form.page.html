@@ -15,7 +15,7 @@
     <a mat-button routerLink="/accounts">Back to accounts</a>
   </div>
 } @else {
-  <form [formGroup]="form">
+  <form [formGroup]="form" (ngSubmit)="save()">
     <mat-form-field>
       <mat-label>Name</mat-label>
       <input matInput formControlName="name" />
@@ -58,5 +58,13 @@
         }
       </mat-error>
     </mat-form-field>
+
+    @if (errorMessage()) {
+      <p class="error" role="alert">{{ errorMessage() }}</p>
+    }
+
+    <button mat-flat-button type="submit" [disabled]="saving()">
+      {{ saving() ? 'Saving...' : 'Save' }}
+    </button>
   </form>
 }
