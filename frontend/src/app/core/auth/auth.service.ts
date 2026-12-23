@@ -20,6 +20,8 @@ export class AuthService {
   private readonly token = signal<string | null>(null);
   private readonly currentUser = signal<User | null>(null);
   private refreshInFlight: Observable<string> | null = null;
+  // Changes on every sign-out, so late responses from the old session are ignored.
+  private sessionVersion = 0;
 
   readonly user = this.currentUser.asReadonly();
 
@@ -41,9 +43,14 @@ export class AuthService {
   }
 
   refresh(): Observable<string> {
+    const version = this.sessionVersion;
     this.refreshInFlight ??= this.http.post<TokenResponse>('/api/v1/auth/refresh', {}).pipe(
       map((response) => response.accessToken),
-      tap((token) => this.token.set(token)),
+      tap((token) => {
+        if (version === this.sessionVersion) {
+          this.token.set(token);
+        }
+      }),
       finalize(() => (this.refreshInFlight = null)),
       shareReplay(1),
     );
@@ -61,13 +68,19 @@ export class AuthService {
   }
 
   clearSession(): void {
+    this.sessionVersion++;
     this.token.set(null);
     this.currentUser.set(null);
   }
 
   private loadUser(): Observable<User> {
-    return this.http
-      .get<User>('/api/v1/users/me')
-      .pipe(tap((user) => this.currentUser.set(user)));
+    const version = this.sessionVersion;
+    return this.http.get<User>('/api/v1/users/me').pipe(
+      tap((user) => {
+        if (version === this.sessionVersion) {
+          this.currentUser.set(user);
+        }
+      }),
+    );
   }
 }

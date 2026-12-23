@@ -48,4 +48,15 @@ describe('AuthService', () => {
     expect(auth.accessToken).toBeNull();
     expect(auth.user()).toBeNull();
   });
+
+  it('ignores a refresh that finishes after logout', () => {
+    auth.refresh().subscribe();
+    const pendingRefresh = api.expectOne('/api/v1/auth/refresh');
+
+    auth.logout().subscribe();
+    api.expectOne('/api/v1/auth/logout').flush(null);
+    pendingRefresh.flush(token);
+
+    expect(auth.accessToken).toBeNull();
+  });
 });
