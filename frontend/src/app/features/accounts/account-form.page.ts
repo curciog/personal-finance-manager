@@ -1,5 +1,6 @@
+import { Location } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, DestroyRef, inject, signal } from '@angular/core';
+import { Component, computed, DestroyRef, inject, signal } from '@angular/core';
 import {
   AbstractControl,
   NonNullableFormBuilder,
@@ -41,13 +42,14 @@ function atMostTwoDecimals(control: AbstractControl<number | null>): ValidationE
 export class AccountFormPage {
   private readonly accountService = inject(AccountService);
   private readonly router = inject(Router);
+  private readonly location = inject(Location);
   private request?: Subscription;
   // Changes when the page moves to another account or is closed, so a late save does not act on it.
   private view = 0;
-  // Null when creating an account.
-  private id: string | null = null;
+  // Null until the account exists.
+  private readonly id = signal<string | null>(null);
 
-  readonly editing = signal(false);
+  readonly editing = computed(() => this.id() !== null);
   readonly status = signal<'loading' | 'error' | 'notFound' | 'ready'>('ready');
   readonly saving = signal(false);
   readonly errorMessage = signal('');
@@ -75,8 +77,7 @@ export class AccountFormPage {
     inject(DestroyRef).onDestroy(() => this.view++);
     // Subscribes because the router reuses the page when only the id changes.
     inject(ActivatedRoute).paramMap.subscribe((params) => {
-      this.id = params.get('id');
-      this.editing.set(this.id !== null);
+      this.id.set(params.get('id'));
       this.load();
     });
   }
@@ -88,12 +89,13 @@ export class AccountFormPage {
     this.saving.set(false);
     this.errorMessage.set('');
     this.form.reset();
-    if (this.id === null) {
+    const id = this.id();
+    if (id === null) {
       this.status.set('ready');
       return;
     }
     this.status.set('loading');
-    this.request = this.accountService.get(this.id).subscribe({
+    this.request = this.accountService.get(id).subscribe({
       next: ({ name, description, type, initialBalance }) => {
         this.form.reset({ name, description: description ?? '', type, initialBalance });
         this.status.set('ready');
@@ -115,15 +117,14 @@ export class AccountFormPage {
     // The validators guarantee a chosen type and a number.
     const data = { name, description: description || null, type, initialBalance } as AccountData;
     const view = this.view;
+    const id = this.id();
     const request =
-      this.id === null
-        ? this.accountService.create(data)
-        : this.accountService.update(this.id, data);
+      id === null ? this.accountService.create(data) : this.accountService.update(id, data);
     request.subscribe({
       next: (account) => {
         if (view === this.view) {
           // Saving again after a failed navigation must not create a second account.
-          this.id = account.id;
+          this.id.set(account.id);
           this.openList();
         }
       },
@@ -141,8 +142,12 @@ export class AccountFormPage {
   }
 
   private async openList(): Promise<void> {
+    const view = this.view;
     const opened = await this.router.navigate(['/accounts']).catch(() => false);
-    if (!opened) {
+    if (!opened && view === this.view) {
+      // Reloading must reopen the saved account, not an empty form. This has to run after the
+      // failed navigation, because the router restores the previous URL when one fails.
+      this.location.replaceState(`/accounts/${this.id()}/edit`);
       this.saving.set(false);
       this.errorMessage.set(
         'Account saved, but the list could not be opened. Please reload and open Accounts.',

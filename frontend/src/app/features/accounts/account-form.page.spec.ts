@@ -1,3 +1,4 @@
+import { Location } from '@angular/common';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
@@ -157,6 +158,23 @@ describe('AccountFormPage', () => {
 
     expect(cancelButton().disabled).toBe(true);
     api.expectOne('/api/v1/accounts');
+  });
+
+  it('reads as an existing account when the list cannot be opened after creating', async () => {
+    createPage();
+    // A real failed navigation, because the router rewrites the URL when one fails.
+    navigate.mockRestore();
+    const router = TestBed.inject(Router);
+    router.resetConfig([{ path: 'accounts/new', children: [] }]);
+    await router.navigateByUrl('/accounts/new');
+    page.form.setValue(data);
+    page.save();
+    api.expectOne('/api/v1/accounts').flush(saved);
+    await vi.waitFor(() => expect(page.saving()).toBe(false));
+    await fixture.whenStable();
+
+    expect(fixture.nativeElement.querySelector('h1').textContent).toContain('Edit account');
+    expect(TestBed.inject(Location).path()).toBe('/accounts/1/edit');
   });
 
   it('does not pull the user back when the save finishes after leaving the page', () => {
