@@ -22,25 +22,65 @@ describe('CategoriesPage', () => {
   // A second active one, to notice a change that leaks into other rows.
   const bills: Category = { ...food, id: '3', name: 'Bills' };
 
+  const salary: Category = { ...food, id: '4', name: 'Salary', type: 'INCOME' };
+
+  const text = (): string => fixture.nativeElement.textContent;
+  // Each section with its heading and the names listed under it.
+  const sections = () =>
+    [...fixture.nativeElement.querySelectorAll('section')].map((section: HTMLElement) => ({
+      title: section.querySelector('h2')!.textContent!.trim(),
+      names: [...section.querySelectorAll('tbody .mat-column-name')].map((cell) =>
+        cell.textContent!.replace('Default', '').trim(),
+      ),
+    }));
   const rows = (): string[] =>
     [...fixture.nativeElement.querySelectorAll('tbody tr')].map((row) => row.textContent);
   const buttons = (): HTMLButtonElement[] => [
     ...fixture.nativeElement.querySelectorAll('tbody button'),
   ];
 
-  beforeEach(async () => {
+  const receiveCategories = async (categories: Category[]): Promise<void> => {
+    api.expectOne('/api/v1/categories').flush(categories);
+    await fixture.whenStable();
+  };
+
+  beforeEach(() => {
     TestBed.configureTestingModule({
       providers: [provideHttpClient(), provideHttpClientTesting()],
     });
     fixture = TestBed.createComponent(CategoriesPage);
     api = TestBed.inject(HttpTestingController);
-    api.expectOne('/api/v1/categories').flush([food, pets, bills]);
-    await fixture.whenStable();
   });
 
   afterEach(() => api.verify());
 
-  it('sends only one request when the button is clicked twice', () => {
+  it('lists each category in the section of its type', async () => {
+    await receiveCategories([food, salary, pets]);
+
+    expect(sections()).toEqual([
+      { title: 'Expenses', names: ['Food', 'Pets'] },
+      { title: 'Income', names: ['Salary'] },
+    ]);
+  });
+
+  it('shows a message when there are no categories', async () => {
+    await receiveCategories([]);
+
+    expect(text()).toContain('You do not have any categories yet.');
+    expect(text()).not.toContain('Could not load your categories.');
+    expect(sections()).toEqual([]);
+  });
+
+  it('shows an error instead of the empty message when loading fails', async () => {
+    api.expectOne('/api/v1/categories').flush(null, { status: 500, statusText: 'Server Error' });
+    await fixture.whenStable();
+
+    expect(text()).toContain('Could not load your categories.');
+    expect(text()).not.toContain('You do not have any categories yet.');
+  });
+
+  it('sends only one request when the button is clicked twice', async () => {
+    await receiveCategories([food, pets, bills]);
     const [button] = buttons();
     button.click();
     button.click();
@@ -49,6 +89,7 @@ describe('CategoriesPage', () => {
   });
 
   it('disables only the button of the category being updated', async () => {
+    await receiveCategories([food, pets, bills]);
     buttons()[0].click();
     await fixture.whenStable();
 
@@ -57,6 +98,7 @@ describe('CategoriesPage', () => {
   });
 
   it('updates only the row of the deactivated category', async () => {
+    await receiveCategories([food, pets, bills]);
     const otherRows = rows().slice(1);
     buttons()[0].click();
     api.expectOne('/api/v1/categories/1/deactivate').flush({ ...food, active: false });
@@ -69,6 +111,7 @@ describe('CategoriesPage', () => {
   });
 
   it('warns and releases the button when the update fails', async () => {
+    await receiveCategories([food, pets, bills]);
     const openSnackBar = vi.spyOn(TestBed.inject(MatSnackBar), 'open');
     const petsRow = rows()[1];
     buttons()[1].click();
