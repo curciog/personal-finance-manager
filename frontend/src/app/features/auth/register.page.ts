@@ -43,7 +43,7 @@ export class RegisterPage {
 
     const { name, email, password } = this.form.getRawValue();
     this.auth.register(name, email, password).subscribe({
-      next: () => this.router.navigate(['/']),
+      next: () => this.openDashboard(),
       error: (error: HttpErrorResponse) => {
         this.loading.set(false);
         this.errorMessage.set(
@@ -55,5 +55,15 @@ export class RegisterPage {
         );
       },
     });
+  }
+
+  private async openDashboard(): Promise<void> {
+    const opened = await this.router.navigate(['/']).catch(() => false);
+    if (!opened) {
+      this.loading.set(false);
+      this.errorMessage.set(
+        'Account created, but the page could not be opened. Please reload and sign in.',
+      );
+    }
   }
 }
