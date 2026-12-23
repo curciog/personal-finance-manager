@@ -24,6 +24,14 @@ describe('LoginPage', () => {
     api.expectNone('/api/v1/auth/login');
   });
 
+  it('sends only one request when submitted twice', () => {
+    page.form.setValue({ email: 'test@example.com', password: 'password123' });
+    page.submit();
+    page.submit();
+
+    api.expectOne('/api/v1/auth/login');
+  });
+
   it('shows a message when the credentials are wrong', () => {
     page.form.setValue({ email: 'test@example.com', password: 'wrong-password' });
     page.submit();
