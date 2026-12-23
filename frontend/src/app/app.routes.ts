@@ -19,6 +19,11 @@ export const routes: Routes = [
         path: '',
         loadComponent: () => import('./features/dashboard/home.page').then((m) => m.HomePage),
       },
+      {
+        path: 'accounts',
+        loadComponent: () =>
+          import('./features/accounts/accounts.page').then((m) => m.AccountsPage),
+      },
     ],
   },
   { path: '**', redirectTo: '' },
