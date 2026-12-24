@@ -10,6 +10,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
@@ -24,6 +25,7 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
@@ -281,6 +283,18 @@ class CategoryTest {
             Thread.onSpinWait();
         }
         throw new AssertionError("The second edit never waited for the first one");
+    }
+
+    @Test
+    void databaseRefusesBlankName() throws Exception {
+        register("ana@example.com").andExpect(status().isCreated());
+        UUID userId = userRepository.findByEmail("ana@example.com").orElseThrow().getId();
+
+        // Saved straight through the repository, so the request validation does not hide the database rule
+        for (String name : List.of("", "   ", "\t\n")) {
+            assertThrows(DataIntegrityViolationException.class, () -> categoryRepository.save(
+                new Category(userId, name, CategoryType.EXPENSE, "#111111", "pets", false)));
+        }
     }
 
     private String registerAndLogin(String email) throws Exception {
