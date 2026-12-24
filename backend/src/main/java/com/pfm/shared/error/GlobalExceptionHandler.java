@@ -51,9 +51,12 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     // as the same kind of exception, but they are server errors and are thrown on.
     @ExceptionHandler(PessimisticLockingFailureException.class)
     ProblemDetail handleLockFailure(PessimisticLockingFailureException ex) {
-        if (ex.getMostSpecificCause() instanceof SQLException cause
-            && SERIALIZATION_FAILURE.equals(cause.getSQLState())) {
-            return changedByAnotherRequest();
+        // The state is looked for in the whole chain: nothing guarantees that the driver's
+        // exception is the deepest one
+        for (Throwable cause = ex.getCause(); cause != null; cause = cause.getCause()) {
+            if (cause instanceof SQLException sql && SERIALIZATION_FAILURE.equals(sql.getSQLState())) {
+                return changedByAnotherRequest();
+            }
         }
         throw ex;
     }

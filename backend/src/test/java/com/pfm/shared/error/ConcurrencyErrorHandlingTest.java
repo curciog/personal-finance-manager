@@ -1,6 +1,7 @@
 package com.pfm.shared.error;
 
 import jakarta.servlet.ServletException;
+import org.hibernate.exception.LockAcquisitionException;
 import org.junit.jupiter.api.Test;
 import org.springframework.dao.CannotAcquireLockException;
 import org.springframework.dao.ConcurrencyFailureException;
@@ -35,6 +36,16 @@ class ConcurrencyErrorHandlingTest {
     }
 
     @Test
+    void serializationFailureWithADeeperCauseAnswers409() throws Exception {
+        SQLException fromDatabase = new SQLException("from the database", "40001");
+        fromDatabase.initCause(new IllegalStateException("whatever the driver wraps"));
+
+        mockMvcThrowing(lockFailure(fromDatabase))
+            .perform(get("/fail"))
+            .andExpect(status().isConflict());
+    }
+
+    @Test
     void deadlockStaysAServerError() {
         assertNotHandled(lockFailure("40P01"));
     }
@@ -45,7 +56,13 @@ class ConcurrencyErrorHandlingTest {
     }
 
     private static CannotAcquireLockException lockFailure(String sqlState) {
-        return new CannotAcquireLockException("lock failure", new SQLException("from the database", sqlState));
+        return lockFailure(new SQLException("from the database", sqlState));
+    }
+
+    // The same layers as in the application: Spring, then Hibernate, then the driver
+    private static CannotAcquireLockException lockFailure(SQLException fromDatabase) {
+        return new CannotAcquireLockException("lock failure",
+            new LockAcquisitionException("could not execute statement", fromDatabase));
     }
 
     /** Unhandled by the advice, so the servlet container turns it into a 500. */
