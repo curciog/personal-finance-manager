@@ -8,16 +8,25 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.math.BigDecimal;
+import java.time.Clock;
+import java.time.LocalDate;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 @Service
 public class AccountService {
 
     private final AccountRepository accountRepository;
+    private final AccountMovements accountMovements;
+    private final Clock clock;
 
-    public AccountService(AccountRepository accountRepository) {
+    public AccountService(AccountRepository accountRepository, AccountMovements accountMovements,
+                          Clock clock) {
         this.accountRepository = accountRepository;
+        this.accountMovements = accountMovements;
+        this.clock = clock;
     }
 
     @Transactional
@@ -29,19 +38,20 @@ public class AccountService {
             request.type(),
             request.initialBalance()));
 
-        return toResponse(account);
+        return toResponse(account, BigDecimal.ZERO);
     }
 
     @Transactional(readOnly = true)
     public List<AccountResponse> list(UUID userId) {
+        Map<UUID, BigDecimal> totals = totalsUntilToday(userId);
         return accountRepository.findAllByUserIdOrderByName(userId).stream()
-            .map(AccountService::toResponse)
+            .map(account -> toResponse(account, totals.getOrDefault(account.getId(), BigDecimal.ZERO)))
             .toList();
     }
 
     @Transactional(readOnly = true)
     public AccountResponse get(UUID userId, UUID id) {
-        return toResponse(findOwned(userId, id));
+        return toCurrentResponse(findOwned(userId, id));
     }
 
     @Transactional
@@ -53,7 +63,7 @@ public class AccountService {
             request.type(),
             request.initialBalance());
 
-        return toResponse(account);
+        return toCurrentResponse(account);
     }
 
     @Transactional
@@ -61,7 +71,7 @@ public class AccountService {
         Account account = findOwned(userId, id);
         account.deactivate();
 
-        return toResponse(account);
+        return toCurrentResponse(account);
     }
 
     @Transactional
@@ -69,7 +79,7 @@ public class AccountService {
         Account account = findOwned(userId, id);
         account.activate();
 
-        return toResponse(account);
+        return toCurrentResponse(account);
     }
 
     private Account findOwned(UUID userId, UUID id) {
@@ -81,13 +91,24 @@ public class AccountService {
         return value == null || value.isBlank() ? null : value;
     }
 
-    private static AccountResponse toResponse(Account account) {
+    private AccountResponse toCurrentResponse(Account account) {
+        BigDecimal total = totalsUntilToday(account.getUserId()).getOrDefault(account.getId(), BigDecimal.ZERO);
+        return toResponse(account, total);
+    }
+
+    // Transactions dated in the future only count when their day arrives
+    private Map<UUID, BigDecimal> totalsUntilToday(UUID userId) {
+        return accountMovements.totalsByAccount(userId, LocalDate.now(clock));
+    }
+
+    private static AccountResponse toResponse(Account account, BigDecimal total) {
         return new AccountResponse(
             account.getId(),
             account.getName(),
             account.getDescription(),
             account.getType(),
             account.getInitialBalance(),
+            account.getInitialBalance().add(total),
             account.isActive());
     }
 }

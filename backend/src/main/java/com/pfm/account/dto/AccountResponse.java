@@ -11,6 +11,7 @@ public record AccountResponse(
     String description,
     AccountType type,
     BigDecimal initialBalance,
+    BigDecimal currentBalance,
     boolean active
 ) {
 }
