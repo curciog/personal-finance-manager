@@ -264,6 +264,98 @@ class TransactionApiTest {
         assertUnchanged(ana, id);
     }
 
+    @Test
+    void listsFromNewestToOldest() throws Exception {
+        Owner ana = registerOwner("ana@example.com");
+        // Saved out of date order; the two of the same day come back with the last saved first
+        record(ana, "february", "2026-02-01", ana.accountId(), ana.expenseId());
+        record(ana, "march first", "2026-03-01", ana.accountId(), ana.expenseId());
+        record(ana, "january", "2026-01-01", ana.accountId(), ana.expenseId());
+        record(ana, "march second", "2026-03-01", ana.accountId(), ana.expenseId());
+
+        assertEquals(List.of("march second", "march first", "february", "january"), descriptions(ana.token(), ""));
+    }
+
+    @Test
+    void filtersByEachParameterAndByACombination() throws Exception {
+        Owner ana = registerOwner("ana@example.com");
+        String savings = createAccount(ana.token());
+        record(ana, "january", "2026-01-01", ana.accountId(), ana.expenseId());
+        record(ana, "february", "2026-02-01", savings, ana.expenseId());
+        record(ana, "march", "2026-03-01", ana.accountId(), ana.incomeId());
+        record(ana, "april", "2026-04-01", savings, ana.incomeId());
+
+        assertEquals(List.of("april", "march"), descriptions(ana.token(), "from=2026-02-15"));
+        assertEquals(List.of("february", "january"), descriptions(ana.token(), "to=2026-02-15"));
+        assertEquals(List.of("april", "february"), descriptions(ana.token(), "accountId=" + savings));
+        assertEquals(List.of("february", "january"), descriptions(ana.token(), "categoryId=" + ana.expenseId()));
+        assertEquals(List.of("april", "march"), descriptions(ana.token(), "type=INCOME"));
+        // Each of these five conditions removes something that the other four would keep
+        assertEquals(List.of("february"), descriptions(ana.token(), "from=2026-01-15&to=2026-03-15&accountId="
+            + savings + "&categoryId=" + ana.expenseId() + "&type=EXPENSE"));
+    }
+
+    @Test
+    void includesTheBoundaryDates() throws Exception {
+        Owner ana = registerOwner("ana@example.com");
+        for (String date : List.of("2026-01-31", "2026-02-01", "2026-02-28", "2026-03-01")) {
+            record(ana, date, date, ana.accountId(), ana.expenseId());
+        }
+
+        assertEquals(List.of("2026-02-28", "2026-02-01"),
+            descriptions(ana.token(), "from=2026-02-01&to=2026-02-28"));
+        assertEquals(List.of("2026-02-01"), descriptions(ana.token(), "from=2026-02-01&to=2026-02-01"));
+    }
+
+    @Test
+    void paginatesWithTheTotals() throws Exception {
+        Owner ana = registerOwner("ana@example.com");
+        for (int day = 1; day <= 5; day++) {
+            record(ana, "day " + day, "2026-01-0" + day, ana.accountId(), ana.expenseId());
+        }
+
+        send(get("/api/v1/transactions"), ana.token())
+            .andExpect(jsonPath("$.page").value(0))
+            .andExpect(jsonPath("$.size").value(20))
+            .andExpect(jsonPath("$.totalElements").value(5))
+            .andExpect(jsonPath("$.totalPages").value(1));
+        send(get("/api/v1/transactions?page=2&size=2"), ana.token())
+            .andExpect(jsonPath("$.page").value(2))
+            .andExpect(jsonPath("$.size").value(2))
+            .andExpect(jsonPath("$.totalElements").value(5))
+            .andExpect(jsonPath("$.totalPages").value(3))
+            .andExpect(jsonPath("$.items.length()").value(1))
+            .andExpect(jsonPath("$.items[0].description").value("day 1"));
+    }
+
+    @Test
+    void anotherUserListsNothingEvenFilteringByTheOwnersIds() throws Exception {
+        Owner ana = registerOwner("ana@example.com");
+        Owner bia = registerOwner("bia@example.com");
+        record(ana, "private", "2026-01-01", ana.accountId(), ana.expenseId());
+
+        assertEquals(List.of(), descriptions(bia.token(), ""));
+        assertEquals(List.of(), descriptions(bia.token(), "accountId=" + ana.accountId()));
+        assertEquals(List.of(), descriptions(bia.token(), "categoryId=" + ana.expenseId()));
+    }
+
+    @Test
+    void rejectsInvalidPageSizeAndPeriod() throws Exception {
+        Owner ana = registerOwner("ana@example.com");
+
+        for (String query : List.of("page=-1", "page=2147483647", "size=0", "size=101",
+            "from=2026-02-01&to=2026-01-31", "from=2026-02-30")) {
+            send(get("/api/v1/transactions?" + query), ana.token())
+                .andExpect(status().isBadRequest());
+        }
+    }
+
+    @Test
+    void rejectsListingWithoutToken() throws Exception {
+        mockMvc.perform(get("/api/v1/transactions"))
+            .andExpect(status().isUnauthorized());
+    }
+
     private Owner registerOwner(String email) throws Exception {
         mockMvc.perform(post("/api/v1/auth/register")
                 .contentType(MediaType.APPLICATION_JSON)
@@ -322,6 +414,24 @@ class TransactionApiTest {
             .andExpect(jsonPath("$.accountId").value(owner.accountId()))
             .andExpect(jsonPath("$.categoryId").value(owner.expenseId()))
             .andExpect(jsonPath("$.amount").value(1.0));
+    }
+
+    private void record(Owner owner, String description, String date, String accountId, String categoryId)
+        throws Exception {
+        send(post("/api/v1/transactions")
+            .contentType(MediaType.APPLICATION_JSON)
+            .content("""
+                {"accountId": "%s", "categoryId": "%s", "description": "%s",
+                 "amount": 1.00, "transactionDate": "%s"}
+                """.formatted(accountId, categoryId, description, date)), owner.token())
+            .andExpect(status().isCreated());
+    }
+
+    private List<String> descriptions(String token, String query) throws Exception {
+        String response = send(get("/api/v1/transactions?" + query), token)
+            .andExpect(status().isOk())
+            .andReturn().getResponse().getContentAsString();
+        return JsonPath.read(response, "$.items[*].description");
     }
 
     private static String firstCategory(String categories, String type) {
