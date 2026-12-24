@@ -112,4 +112,15 @@ public class Transaction {
     public String getNotes() {
         return notes;
     }
+
+    public void update(UUID accountId, UUID categoryId, CategoryType type, String description,
+                       BigDecimal amount, LocalDate transactionDate, String notes) {
+        this.accountId = accountId;
+        this.categoryId = categoryId;
+        this.type = type;
+        this.description = description;
+        this.amount = amount;
+        this.transactionDate = transactionDate;
+        this.notes = notes;
+    }
 }
