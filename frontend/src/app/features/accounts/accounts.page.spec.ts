@@ -16,6 +16,7 @@ describe('AccountsPage', () => {
     description: null,
     type: 'CASH',
     initialBalance: 10.5,
+    currentBalance: 1234.56,
     active: true,
   };
   const savings: Account = { ...wallet, id: '2', name: 'Savings', type: 'SAVINGS', active: false };
@@ -55,6 +56,16 @@ describe('AccountsPage', () => {
     expect(rows()[0]).toContain('Active');
     expect(rows()[1]).toContain('Savings');
     expect(rows()[1]).toContain('Inactive');
+  });
+
+  it('shows the current balance in the column after the initial balance', async () => {
+    await receiveAccounts([wallet, { ...savings, currentBalance: -20 }]);
+    const cells = (selector: string): string[] =>
+      [...fixture.nativeElement.querySelectorAll(selector)].map((cell) => cell.textContent.trim());
+
+    expect(cells('th').slice(2, 4)).toEqual(['Initial balance', 'Current balance']);
+    expect(cells('tbody tr:nth-child(1) td').slice(2, 4)).toEqual(['R$10.50', 'R$1,234.56']);
+    expect(cells('tbody tr:nth-child(2) td').slice(2, 4)).toEqual(['R$10.50', '-R$20.00']);
   });
 
   it('shows a message when there are no accounts', async () => {

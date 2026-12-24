@@ -16,7 +16,7 @@ describe('AccountFormPage', () => {
 
   const data = { name: 'Wallet', description: '', type: 'CASH' as const, initialBalance: 10.5 };
   const sent = { ...data, description: null };
-  const saved: Account = { ...sent, id: '1', active: true };
+  const saved: Account = { ...sent, id: '1', currentBalance: 99, active: true };
 
   const createPage = (id?: string): void => {
     TestBed.overrideProvider(ActivatedRoute, {
