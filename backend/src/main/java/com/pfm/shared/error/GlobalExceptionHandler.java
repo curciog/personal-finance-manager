@@ -1,7 +1,7 @@
 package com.pfm.shared.error;
 
+import org.springframework.dao.ConcurrencyFailureException;
 import org.springframework.dao.DataIntegrityViolationException;
-import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
@@ -35,8 +35,9 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
             HttpStatus.CONFLICT, "The request conflicts with existing data");
     }
 
-    @ExceptionHandler(OptimisticLockingFailureException.class)
-    ProblemDetail handleOptimisticLocking(OptimisticLockingFailureException ex) {
+    // Covers both a stale @Version and a serialization failure under repeatable read
+    @ExceptionHandler(ConcurrencyFailureException.class)
+    ProblemDetail handleConcurrentChange(ConcurrencyFailureException ex) {
         return ProblemDetail.forStatusAndDetail(
             HttpStatus.CONFLICT, "The data was changed by another request");
     }

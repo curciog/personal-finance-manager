@@ -44,7 +44,8 @@ public class AccountService {
         return toResponse(account, BigDecimal.ZERO);
     }
 
-    // Repeatable read: the balance combines two queries, which must see the same committed state
+    // Every method that returns a balance uses repeatable read: it combines two queries, which must
+    // see the same committed state
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public List<AccountResponse> list(UUID userId) {
         Map<UUID, BigDecimal> totals = totalsUntilToday(userId);
@@ -70,7 +71,7 @@ public class AccountService {
         return new AccountStatus(account.getId(), account.isActive());
     }
 
-    @Transactional
+    @Transactional(isolation = Isolation.REPEATABLE_READ)
     public AccountResponse update(UUID userId, UUID id, UpdateAccountRequest request) {
         Account account = findOwned(userId, id);
         account.update(
@@ -82,7 +83,7 @@ public class AccountService {
         return toCurrentResponse(account);
     }
 
-    @Transactional
+    @Transactional(isolation = Isolation.REPEATABLE_READ)
     public AccountResponse deactivate(UUID userId, UUID id) {
         Account account = findOwned(userId, id);
         account.deactivate();
@@ -90,7 +91,7 @@ public class AccountService {
         return toCurrentResponse(account);
     }
 
-    @Transactional
+    @Transactional(isolation = Isolation.REPEATABLE_READ)
     public AccountResponse activate(UUID userId, UUID id) {
         Account account = findOwned(userId, id);
         account.activate();
