@@ -19,6 +19,11 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
+import javax.sql.DataSource;
+import java.sql.Connection;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.sql.Statement;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
@@ -61,6 +66,9 @@ class CategoryTest {
 
     @Autowired
     private PlatformTransactionManager transactionManager;
+
+    @Autowired
+    private DataSource dataSource;
 
     @BeforeEach
     void cleanDatabase() {
@@ -251,8 +259,9 @@ class CategoryTest {
                 new UpdateCategoryRequest("First", "#222222", "pets"));
             categoryService.list(userId); // the query flushes the update, which locks the row
 
+            int firstEditPid = backendPid();
             CompletableFuture<Integer> second = CompletableFuture.supplyAsync(() -> rename(token, id, "Second"));
-            awaitBlockedQuery(second);
+            awaitBlockedBy(firstEditPid, second);
             return second;
         });
 
@@ -272,12 +281,50 @@ class CategoryTest {
         }
     }
 
-    private void awaitBlockedQuery(CompletableFuture<?> request) {
+    @Test
+    void waitForBlockedEditIgnoresOtherLockWaits() throws Exception {
+        try (Connection holder = dataSource.getConnection();
+             Connection waiter = dataSource.getConnection();
+             Statement hold = holder.createStatement();
+             Statement wait = waiter.createStatement()) {
+            holder.setAutoCommit(false);
+            hold.execute("select pg_advisory_xact_lock(42)");
+            ResultSet pid = hold.executeQuery("select pg_backend_pid()");
+            pid.next();
+            int holderPid = pid.getInt(1);
+            CompletableFuture<Void> unrelated = CompletableFuture.runAsync(() -> {
+                try {
+                    wait.execute("select pg_advisory_xact_lock(42)");
+                } catch (SQLException e) {
+                    throw new IllegalStateException(e);
+                }
+            });
+            try {
+                int blockerPid = backendPid();
+                // someone else is now stuck behind the advisory lock
+                awaitBlockedBy(holderPid, unrelated);
+
+                CompletableFuture<Void> request =
+                    CompletableFuture.runAsync(() -> { }, CompletableFuture.delayedExecutor(1, TimeUnit.SECONDS));
+                assertThrows(AssertionError.class, () -> awaitBlockedBy(blockerPid, request));
+            } finally {
+                holder.rollback();
+                unrelated.get(10, TimeUnit.SECONDS);
+            }
+        }
+    }
+
+    private int backendPid() {
+        return jdbcTemplate.queryForObject("select pg_backend_pid()", Integer.class);
+    }
+
+    private void awaitBlockedBy(int blockerPid, CompletableFuture<?> request) {
         long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
         while (System.nanoTime() < deadline && !request.isDone()) {
             jdbcTemplate.execute("select pg_stat_clear_snapshot()");
             if (jdbcTemplate.queryForObject(
-                "select count(*) from pg_stat_activity where wait_event_type = 'Lock'", Integer.class) > 0) {
+                "select count(*) from pg_stat_activity where ? = any(pg_blocking_pids(pid))",
+                Integer.class, blockerPid) > 0) {
                 return;
             }
             Thread.onSpinWait();
