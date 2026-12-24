@@ -3,8 +3,12 @@ package com.pfm.transaction;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.domain.Specification;
+import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.Repository;
+import org.springframework.data.repository.query.Param;
 
+import java.time.LocalDate;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -21,6 +25,15 @@ public interface TransactionRepository extends Repository<Transaction, UUID> {
 
     /** Build the specification with {@link TransactionSpecifications}, which filters by owner. */
     Page<Transaction> findAll(Specification<Transaction> specification, Pageable pageable);
+
+    @Query("""
+        select new com.pfm.transaction.AccountTotal(t.accountId,
+            sum(case when t.type = com.pfm.category.CategoryType.INCOME then t.amount else -t.amount end))
+        from Transaction t
+        where t.userId = :userId and t.transactionDate <= :until
+        group by t.accountId
+        """)
+    List<AccountTotal> sumByAccount(@Param("userId") UUID userId, @Param("until") LocalDate until);
 
     void delete(Transaction transaction);
 }
