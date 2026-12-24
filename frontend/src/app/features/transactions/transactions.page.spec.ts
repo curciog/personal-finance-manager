@@ -1,3 +1,4 @@
+import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
 import { provideHttpClient } from '@angular/common/http';
 import {
   HttpTestingController,
@@ -5,6 +6,7 @@ import {
   TestRequest,
 } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { MatPaginatorHarness } from '@angular/material/paginator/testing';
 import { Account } from '../accounts/account.service';
 import { Category } from '../categories/category.service';
 import { PageResponse, Transaction } from './transaction.service';
@@ -90,6 +92,10 @@ describe('TransactionsPage', () => {
     fixture.nativeElement.querySelector('button[aria-label="Next page"]').click();
     await fixture.whenStable();
   };
+  const previousPage = async (): Promise<void> => {
+    fixture.nativeElement.querySelector('button[aria-label="Previous page"]').click();
+    await fixture.whenStable();
+  };
   const tryAgain = (): void => fixture.nativeElement.querySelector('[role=alert] button').click();
 
   beforeEach(() => {
@@ -130,6 +136,16 @@ describe('TransactionsPage', () => {
     expect(paginator()).toBeNull();
   });
 
+  it('shows an error instead of the empty message when the first load fails', async () => {
+    receiveNames();
+    expectPage().flush(null, { status: 500, statusText: 'Server Error' });
+    await fixture.whenStable();
+
+    expect(text()).toContain('Could not load your transactions.');
+    expect(text()).not.toContain('You do not have any transactions yet.');
+    expect(paginator()).toBeNull();
+  });
+
   it('asks only for the transactions when the page changes', async () => {
     await receiveFirstPage([pay], 45);
 
@@ -139,6 +155,32 @@ describe('TransactionsPage', () => {
 
     expect(cells(1)).toContain('Lunch');
     expect(cells(1)).toContain('Old bank');
+  });
+
+  it('asks for the previous page when going back', async () => {
+    await receiveFirstPage([pay], 45);
+    await nextPage();
+    expectPage(1).flush(pageOf([lunch], 45));
+    await fixture.whenStable();
+
+    await previousPage();
+    expectPage(0).flush(pageOf([pay], 45));
+    await fixture.whenStable();
+
+    expect(cells(1)).toContain('December pay');
+  });
+
+  it('asks for the new size, on the page that still has the first row shown', async () => {
+    await receiveFirstPage([pay], 45);
+    await nextPage();
+    expectPage(1).flush(pageOf([lunch], 45));
+    await fixture.whenStable();
+
+    const harness = await TestbedHarnessEnvironment.loader(fixture).getHarness(MatPaginatorHarness);
+    await harness.setPageSize(10);
+
+    // The first row shown was the 21st, which is on the third page of 10.
+    expectPage(2, 10);
   });
 
   it('cancels the previous request when the page changes again', async () => {
