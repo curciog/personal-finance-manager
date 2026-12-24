@@ -1,0 +1,213 @@
+package com.pfm.transaction;
+
+import com.jayway.jsonpath.JsonPath;
+import com.pfm.TestcontainersConfiguration;
+import com.pfm.user.UserRepository;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.context.annotation.Import;
+import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+
+import java.util.List;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+@SpringBootTest
+@AutoConfigureMockMvc
+@Import(TestcontainersConfiguration.class)
+class TransactionApiTest {
+
+    @Autowired
+    private MockMvc mockMvc;
+
+    @Autowired
+    private UserRepository userRepository;
+
+    @Autowired
+    private JdbcTemplate jdbcTemplate;
+
+    @BeforeEach
+    void cleanDatabase() {
+        userRepository.deleteAll();
+    }
+
+    @Test
+    void createsAndReadsBackWithTheTypeOfTheCategory() throws Exception {
+        Owner ana = registerOwner("ana@example.com");
+
+        for (String type : List.of("EXPENSE", "INCOME")) {
+            String categoryId = type.equals("EXPENSE") ? ana.expenseId() : ana.incomeId();
+            String response = create(ana.token(), ana.accountId(), categoryId, "12.50")
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.type").value(type))
+                .andReturn().getResponse().getContentAsString();
+
+            send(get("/api/v1/transactions/{id}", JsonPath.<String>read(response, "$.id")), ana.token())
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.accountId").value(ana.accountId()))
+                .andExpect(jsonPath("$.categoryId").value(categoryId))
+                .andExpect(jsonPath("$.type").value(type))
+                .andExpect(jsonPath("$.description").value("Lunch"))
+                .andExpect(jsonPath("$.amount").value(12.5))
+                .andExpect(jsonPath("$.transactionDate").value("2026-12-23"));
+        }
+    }
+
+    @Test
+    void rejectsRequestsWithoutToken() throws Exception {
+        Owner ana = registerOwner("ana@example.com");
+        String id = createAndGetId(ana);
+
+        mockMvc.perform(get("/api/v1/transactions/{id}", id))
+            .andExpect(status().isUnauthorized());
+        mockMvc.perform(post("/api/v1/transactions")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body(ana.accountId(), ana.expenseId(), "1.00")))
+            .andExpect(status().isUnauthorized());
+        assertSaved(1);
+    }
+
+    @Test
+    void anotherUsersAccountOrCategoryIsNotFound() throws Exception {
+        Owner ana = registerOwner("ana@example.com");
+        Owner bia = registerOwner("bia@example.com");
+
+        create(ana.token(), bia.accountId(), ana.expenseId(), "1.00")
+            .andExpect(status().isNotFound())
+            .andExpect(jsonPath("$.detail").value("Account not found"));
+        create(ana.token(), ana.accountId(), bia.expenseId(), "1.00")
+            .andExpect(status().isNotFound())
+            .andExpect(jsonPath("$.detail").value("Category not found"));
+        assertSaved(0);
+    }
+
+    @Test
+    void anotherUserCannotReadTheTransaction() throws Exception {
+        Owner ana = registerOwner("ana@example.com");
+        Owner bia = registerOwner("bia@example.com");
+        String id = createAndGetId(ana);
+
+        send(get("/api/v1/transactions/{id}", id), bia.token())
+            .andExpect(status().isNotFound())
+            .andExpect(jsonPath("$.detail").value("Transaction not found"));
+    }
+
+    @Test
+    void refusesInactiveAccount() throws Exception {
+        Owner ana = registerOwner("ana@example.com");
+        send(patch("/api/v1/accounts/{id}/deactivate", ana.accountId()), ana.token())
+            .andExpect(status().isOk());
+
+        create(ana.token(), ana.accountId(), ana.expenseId(), "1.00")
+            .andExpect(status().isConflict())
+            .andExpect(jsonPath("$.detail").value("Account is inactive"));
+        assertSaved(0);
+    }
+
+    @Test
+    void refusesInactiveCategory() throws Exception {
+        Owner ana = registerOwner("ana@example.com");
+        send(patch("/api/v1/categories/{id}/deactivate", ana.expenseId()), ana.token())
+            .andExpect(status().isOk());
+
+        create(ana.token(), ana.accountId(), ana.expenseId(), "1.00")
+            .andExpect(status().isConflict())
+            .andExpect(jsonPath("$.detail").value("Category is inactive"));
+        assertSaved(0);
+    }
+
+    @Test
+    void rejectsZeroAndThreeDecimalAmounts() throws Exception {
+        Owner ana = registerOwner("ana@example.com");
+
+        for (String amount : List.of("0", "1.234")) {
+            create(ana.token(), ana.accountId(), ana.expenseId(), amount)
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors[0].field").value("amount"));
+        }
+        assertSaved(0);
+    }
+
+    private Owner registerOwner(String email) throws Exception {
+        mockMvc.perform(post("/api/v1/auth/register")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {"name": "Test user", "email": "%s", "password": "Password123"}
+                    """.formatted(email)))
+            .andExpect(status().isCreated());
+
+        String login = mockMvc.perform(post("/api/v1/auth/login")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {"email": "%s", "password": "Password123"}
+                    """.formatted(email)))
+            .andExpect(status().isOk())
+            .andReturn().getResponse().getContentAsString();
+        String token = JsonPath.read(login, "$.accessToken");
+
+        String account = send(post("/api/v1/accounts")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {"name": "Wallet", "type": "CASH"}
+                    """), token)
+            .andExpect(status().isCreated())
+            .andReturn().getResponse().getContentAsString();
+
+        // Registration already creates default categories of both types
+        String categories = send(get("/api/v1/categories"), token)
+            .andExpect(status().isOk())
+            .andReturn().getResponse().getContentAsString();
+
+        return new Owner(token, JsonPath.read(account, "$.id"),
+            firstCategory(categories, "EXPENSE"), firstCategory(categories, "INCOME"));
+    }
+
+    private static String firstCategory(String categories, String type) {
+        return JsonPath.<List<String>>read(categories, "$[?(@.type == '" + type + "')].id").getFirst();
+    }
+
+    private static String body(String accountId, String categoryId, String amount) {
+        return """
+            {"accountId": "%s", "categoryId": "%s", "description": "Lunch",
+             "amount": %s, "transactionDate": "2026-12-23"}
+            """.formatted(accountId, categoryId, amount);
+    }
+
+    private ResultActions create(String token, String accountId, String categoryId, String amount)
+        throws Exception {
+        return send(post("/api/v1/transactions")
+            .contentType(MediaType.APPLICATION_JSON)
+            .content(body(accountId, categoryId, amount)), token);
+    }
+
+    private String createAndGetId(Owner owner) throws Exception {
+        String response = create(owner.token(), owner.accountId(), owner.expenseId(), "1.00")
+            .andExpect(status().isCreated())
+            .andReturn().getResponse().getContentAsString();
+        return JsonPath.read(response, "$.id");
+    }
+
+    private ResultActions send(MockHttpServletRequestBuilder request, String token) throws Exception {
+        return mockMvc.perform(request.header("Authorization", "Bearer " + token));
+    }
+
+    private void assertSaved(int expected) {
+        assertEquals(expected,
+            jdbcTemplate.queryForObject("select count(*) from financial_transaction", Integer.class));
+    }
+
+    private record Owner(String token, String accountId, String expenseId, String incomeId) {
+    }
+}
