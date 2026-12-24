@@ -12,6 +12,14 @@
   color: var(--mat-sys-error);
 }
 
+.notice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
 form {
   display: flex;
   flex-direction: column;

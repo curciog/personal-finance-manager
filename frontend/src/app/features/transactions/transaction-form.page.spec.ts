@@ -78,8 +78,8 @@ describe('TransactionFormPage', () => {
     api = TestBed.inject(HttpTestingController);
   };
 
-  const receiveLists = (): void => {
-    api.expectOne('/api/v1/accounts').flush([closed, oldBank, wallet]);
+  const receiveLists = (accounts: Account[] = [closed, oldBank, wallet]): void => {
+    api.expectOne('/api/v1/accounts').flush(accounts);
     api.expectOne('/api/v1/categories').flush([bills, food, gifts, salary]);
   };
 
@@ -246,23 +246,29 @@ describe('TransactionFormPage', () => {
     const request = api.expectOne({ method: 'PUT', url: '/api/v1/transactions/t1' });
     expect(request.request.body).toEqual({ ...sent, accountId: 'a2', categoryId: 'c2' });
     request.flush(old);
+    expect(navigate).toHaveBeenCalledWith(['/transactions']);
   });
 
-  it('sends only one request when saved twice', async () => {
+  it('sends only one request when saved twice, with the buttons disabled', async () => {
     await openNew();
     page.form.setValue(filled);
     page.save();
     page.save();
+    await fixture.whenStable();
 
+    const buttons: HTMLButtonElement[] = [...fixture.nativeElement.querySelectorAll('button')];
+    expect(buttons.map((button) => button.disabled)).toEqual([true, true]);
     api.expectOne('/api/v1/transactions');
   });
 
   it.each([
-    [409, 'Account is inactive', 'This account was deactivated.'],
-    [409, 'Category is inactive', 'This category was deactivated.'],
-    [409, 'The data was changed by another request', 'was changed at the same time'],
-    [400, 'Bad request', 'Check the data and try again.'],
-    [500, 'Server error', 'Could not reach the service.'],
+    [409, 'Account is inactive', 'Account is inactive'],
+    [409, 'Category is inactive', 'Category is inactive'],
+    [409, 'The data was changed by another request', 'The data was changed by another request'],
+    [409, 'The request conflicts with existing data', 'The request conflicts with existing data'],
+    [409, undefined, 'Could not save the transaction. Check the data and try again.'],
+    [400, 'Bad request', 'Could not save the transaction. Check the data and try again.'],
+    [500, 'Server error', 'Could not reach the service. Please try again later.'],
   ])('releases the button and explains a %s "%s"', async (status, detail, message) => {
     await openNew();
     page.form.setValue(filled);
@@ -271,7 +277,7 @@ describe('TransactionFormPage', () => {
     api.expectOne('/api/v1/transactions').flush({ detail }, { status, statusText: 'Error' });
     await fixture.whenStable();
 
-    expect(fixture.nativeElement.textContent).toContain(message);
+    expect(fixture.nativeElement.querySelector('p.error').textContent.trim()).toBe(message);
     expect(fixture.nativeElement.querySelector('button[type=submit]').disabled).toBe(false);
   });
 
@@ -301,12 +307,52 @@ describe('TransactionFormPage', () => {
     expect(requests.map((request) => request.cancelled)).toEqual([true, true, true]);
   });
 
-  it('says when the transaction does not exist', async () => {
+  it.each([
+    ['does not exist', 404],
+    // The API answers 400 for an id that is not even a UUID.
+    ['is malformed', 400],
+  ])('says not found when the id %s', async (_, status) => {
     createPage('t1');
     receiveLists();
-    api.expectOne('/api/v1/transactions/t1').flush(null, { status: 404, statusText: 'Not Found' });
+    api.expectOne('/api/v1/transactions/t1').flush(null, { status, statusText: 'Error' });
     await fixture.whenStable();
 
     expect(fixture.nativeElement.textContent).toContain('Transaction not found.');
+  });
+
+  it('shows an error when loading fails, and loads again on Try again', async () => {
+    createPage();
+    api.expectOne('/api/v1/categories').flush(null, { status: 500, statusText: 'Server Error' });
+    api.expectOne('/api/v1/accounts');
+    await fixture.whenStable();
+    expect(fixture.nativeElement.textContent).toContain('Could not load the form.');
+
+    fixture.nativeElement.querySelector('[role=alert] button').click();
+    receiveLists();
+    await fixture.whenStable();
+
+    expect(fixture.nativeElement.querySelector('form')).not.toBeNull();
+  });
+
+  const accountLink = (): HTMLAnchorElement | null =>
+    fixture.nativeElement.querySelector('a[href="/accounts/new"]');
+
+  it.each([
+    ['there are no accounts', []],
+    ['every account is inactive', [oldBank, closed]],
+  ])('warns and links to a new account when %s', async (_, accounts) => {
+    createPage();
+    receiveLists(accounts);
+    await fixture.whenStable();
+
+    expect(fixture.nativeElement.textContent).toContain('You have no active account.');
+    expect(accountLink()).not.toBeNull();
+  });
+
+  it('does not warn about accounts when one is active', async () => {
+    await openNew();
+
+    expect(fixture.nativeElement.textContent).not.toContain('You have no active account.');
+    expect(accountLink()).toBeNull();
   });
 });

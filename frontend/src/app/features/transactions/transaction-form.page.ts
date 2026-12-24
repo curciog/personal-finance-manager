@@ -41,14 +41,6 @@ function today(): string {
   return formatDate(new Date(), 'yyyy-MM-dd', 'en-US');
 }
 
-// The API answers 409 for each of these and only the detail text tells them apart.
-const CONFLICT_MESSAGES: Record<string, string> = {
-  'Account is inactive': 'This account was deactivated. Please choose another one.',
-  'Category is inactive': 'This category was deactivated. Please choose another one.',
-  'The data was changed by another request':
-    'This transaction was changed at the same time. Please reload and try again.',
-};
-
 @Component({
   selector: 'app-transaction-form-page',
   imports: [
@@ -100,6 +92,7 @@ export class TransactionFormPage {
   private readonly type = toSignal(this.form.controls.type.valueChanges, {
     initialValue: this.form.controls.type.value,
   });
+  readonly noActiveAccount = computed(() => !this.accounts().some((account) => account.active));
   readonly accountOptions = computed(() =>
     this.accounts().filter((account) => account.active || account.id === this.stored()?.accountId),
   );
@@ -158,8 +151,11 @@ export class TransactionFormPage {
         }
         this.status.set('ready');
       },
+      // The API answers 400 for an id that is not even a UUID.
       error: (error: HttpErrorResponse) =>
-        this.status.set(id !== null && error.status === 404 ? 'notFound' : 'error'),
+        this.status.set(
+          id !== null && (error.status === 404 || error.status === 400) ? 'notFound' : 'error',
+        ),
     });
   }
 
@@ -211,8 +207,9 @@ export class TransactionFormPage {
     if (status === 0 || status >= 500) {
       return 'Could not reach the service. Please try again later.';
     }
-    const conflict = status === 409 ? CONFLICT_MESSAGES[error?.detail] : undefined;
-    return conflict ?? 'Could not save the transaction. Check the data and try again.';
+    // On a conflict the API says which one happened, such as an account deactivated meanwhile.
+    const conflict: string | undefined = status === 409 ? error?.detail : undefined;
+    return conflict || 'Could not save the transaction. Check the data and try again.';
   }
 
   private async openList(): Promise<void> {

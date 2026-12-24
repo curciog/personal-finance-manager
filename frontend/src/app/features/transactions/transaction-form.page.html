@@ -15,6 +15,13 @@
     <a mat-button routerLink="/transactions">Back to transactions</a>
   </div>
 } @else {
+  @if (noActiveAccount()) {
+    <div class="notice" role="status">
+      <span>You have no active account.</span>
+      <a mat-stroked-button routerLink="/accounts/new">Create an account</a>
+    </div>
+  }
+
   <form [formGroup]="form" (ngSubmit)="save()">
     <mat-form-field>
       <mat-label>Type</mat-label>
