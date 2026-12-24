@@ -26,4 +26,11 @@ class TransactionAccountMovements implements AccountMovements {
         return transactionRepository.sumByAccount(userId, until).stream()
             .collect(Collectors.toMap(AccountTotal::accountId, AccountTotal::total));
     }
+
+    @Override
+    @Transactional(readOnly = true)
+    public BigDecimal totalForAccount(UUID userId, UUID accountId, LocalDate until) {
+        BigDecimal total = transactionRepository.sumOfAccount(userId, accountId, until);
+        return total == null ? BigDecimal.ZERO : total;
+    }
 }

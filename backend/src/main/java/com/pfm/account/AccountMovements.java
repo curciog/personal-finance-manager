@@ -16,4 +16,7 @@ public interface AccountMovements {
      * date. The key is the account id; an account with nothing to count has no entry.
      */
     Map<UUID, BigDecimal> totalsByAccount(UUID userId, LocalDate until);
+
+    /** The same total for a single account of the user; zero when there is nothing to count. */
+    BigDecimal totalForAccount(UUID userId, UUID accountId, LocalDate until);
 }

@@ -113,7 +113,8 @@ public class AccountService {
     }
 
     private AccountResponse toCurrentResponse(Account account) {
-        BigDecimal total = totalsUntilToday(account.getUserId()).getOrDefault(account.getId(), BigDecimal.ZERO);
+        BigDecimal total = accountMovements.totalForAccount(
+            account.getUserId(), account.getId(), LocalDate.now(clock));
         return toResponse(account, total);
     }
 

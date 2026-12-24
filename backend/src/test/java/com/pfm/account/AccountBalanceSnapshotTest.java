@@ -33,9 +33,13 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -75,6 +79,7 @@ class AccountBalanceSnapshotTest {
     private UUID userId;
     private UUID accountId;
     private UUID categoryId;
+    private final AtomicBoolean pending = new AtomicBoolean();
 
     @BeforeEach
     void createAccountWithInitialBalance() {
@@ -98,10 +103,10 @@ class AccountBalanceSnapshotTest {
     @Test
     void listDoesNotMixTwoStates() {
         // The movements were already read, the accounts were not
-        AtomicBoolean pending = new AtomicBoolean(true);
+        pending.set(true);
         doAnswer((InvocationOnMock invocation) -> {
             Object totals = invocation.callRealMethod();
-            changeOnce(pending);
+            changeOnce();
             return totals;
         }).when(accountMovements).totalsByAccount(any(), any());
 
@@ -167,17 +172,28 @@ class AccountBalanceSnapshotTest {
             .andExpect(jsonPath("$.detail").value("The data was changed by another request"));
     }
 
+    @Test
+    void singleAccountResponsesDoNotAggregateEveryAccount() {
+        clearInvocations(accountMovements);
+
+        accountService.get(userId, accountId);
+        accountService.deactivate(userId, accountId);
+        accountService.activate(userId, accountId);
+
+        verify(accountMovements, never()).totalsByAccount(any(), any());
+    }
+
     /** For a method that reads the account first: the change lands before the second query. */
     private void changeBeforeTheMovementsAreRead() {
-        AtomicBoolean pending = new AtomicBoolean(true);
+        pending.set(true);
         doAnswer(invocation -> {
-            changeOnce(pending);
+            changeOnce();
             return invocation.callRealMethod();
-        }).when(accountMovements).totalsByAccount(any(), any());
+        }).when(accountMovements).totalForAccount(any(), any(), any());
     }
 
     /** In one commit: the initial balance goes from 100 to 200 and an income of 50 is added. */
-    private void changeOnce(AtomicBoolean pending) {
+    private void changeOnce() {
         if (!pending.getAndSet(false)) {
             return;
         }
@@ -189,7 +205,8 @@ class AccountBalanceSnapshotTest {
         })).join();
     }
 
-    private static void assertBalanceBeforeTheChange(AccountResponse response) {
+    private void assertBalanceBeforeTheChange(AccountResponse response) {
+        assertFalse(pending.get(), "the concurrent change never ran");
         // The committed states are 100 and 250
         assertEquals(0, new BigDecimal("100").compareTo(response.currentBalance()),
             "current balance was " + response.currentBalance());

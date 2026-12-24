@@ -7,6 +7,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.Repository;
 import org.springframework.data.repository.query.Param;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
@@ -34,6 +35,15 @@ public interface TransactionRepository extends Repository<Transaction, UUID> {
         group by t.accountId
         """)
     List<AccountTotal> sumByAccount(@Param("userId") UUID userId, @Param("until") LocalDate until);
+
+    /** Null when the account has nothing to sum. */
+    @Query("""
+        select sum(case when t.type = com.pfm.category.CategoryType.INCOME then t.amount else -t.amount end)
+        from Transaction t
+        where t.userId = :userId and t.accountId = :accountId and t.transactionDate <= :until
+        """)
+    BigDecimal sumOfAccount(@Param("userId") UUID userId, @Param("accountId") UUID accountId,
+                            @Param("until") LocalDate until);
 
     void delete(Transaction transaction);
 }
