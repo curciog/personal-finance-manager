@@ -658,6 +658,41 @@ describe('TransactionsPage', () => {
       expect(text()).toContain('1 – 20 of 20');
     });
 
+    it('goes straight to the last page with rows when several are left empty', async () => {
+      await receiveFirstPage([pay], 41);
+      await nextPage();
+      expectPage(1).flush(pageOf([pay], 41));
+      await fixture.whenStable();
+      await nextPage();
+      expectPage(2).flush(pageOf([lunch], 41));
+      await fixture.whenStable();
+
+      await confirmDelete(0);
+      await remove(expectDelete('t2'));
+      // Many more were deleted elsewhere, and only the first page is left.
+      expectPage(2).flush(pageOf([], 15));
+      expectPage(0).flush(pageOf([pay], 15));
+      await fixture.whenStable();
+
+      expect(text()).toContain('1 – 15 of 15');
+    });
+
+    // The rows and the total are read separately, so they can disagree for a moment.
+    it.each([21, 45])('goes back from an empty page even if the total is %s', async (total) => {
+      await receiveFirstPage([pay], 21);
+      await nextPage();
+      expectPage(1).flush(pageOf([lunch], 21));
+      await fixture.whenStable();
+
+      await confirmDelete(0);
+      await remove(expectDelete('t2'));
+      expectPage(1).flush(pageOf([], total));
+      expectPage(0).flush(pageOf([pay], total));
+      await fixture.whenStable();
+
+      expect(cells(1)).toContain('December pay');
+    });
+
     it('stays on the first page when it is left empty', async () => {
       await receiveFirstPage([pay]);
 

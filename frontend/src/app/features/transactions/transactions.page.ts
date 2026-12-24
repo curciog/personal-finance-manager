@@ -144,7 +144,10 @@ export class TransactionsPage {
         this.total.set(result.totalElements);
         // A page can be left without rows, for instance after its only one is deleted.
         if (result.items.length === 0 && this.pageIndex() > 0) {
-          this.pageIndex.update((index) => index - 1);
+          // Straight to the last page the total allows, and always backwards, so that it ends
+          // even when the total disagrees with the rows.
+          const lastPage = Math.max(0, Math.ceil(result.totalElements / this.pageSize()) - 1);
+          this.pageIndex.set(Math.min(lastPage, this.pageIndex() - 1));
           this.load();
           return;
         }
