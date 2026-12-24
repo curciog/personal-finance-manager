@@ -8,6 +8,7 @@ import {
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MatPaginatorHarness } from '@angular/material/paginator/testing';
 import { MatSelectHarness } from '@angular/material/select/testing';
+import { MatSnackBar } from '@angular/material/snack-bar';
 import { provideRouter } from '@angular/router';
 import { Account } from '../accounts/account.service';
 import { Category } from '../categories/category.service';
@@ -529,6 +530,155 @@ describe('TransactionsPage', () => {
 
       await nextPage();
       expectPage(1);
+    });
+  });
+
+  describe('delete', () => {
+    const deleteButtons = (): HTMLButtonElement[] => [
+      ...fixture.nativeElement.querySelectorAll('tbody button'),
+    ];
+    const dialog = (): HTMLElement | null => document.querySelector('mat-dialog-container');
+    const askToDelete = async (row: number): Promise<void> => {
+      deleteButtons()[row].click();
+      await fixture.whenStable();
+    };
+    const answer = async (label: 'Delete' | 'Cancel'): Promise<void> => {
+      [...dialog()!.querySelectorAll('button')]
+        .find((button) => button.textContent!.trim() === label)!
+        .click();
+      await vi.waitFor(() => expect(dialog()).toBeNull());
+      await fixture.whenStable();
+    };
+    const confirmDelete = async (row: number): Promise<void> => {
+      await askToDelete(row);
+      await answer('Delete');
+    };
+    const expectDelete = (id: string): TestRequest =>
+      api.expectOne({ method: 'DELETE', url: `/api/v1/transactions/${id}` });
+    const fail = async (request: TestRequest, status: number): Promise<void> => {
+      request.flush(null, { status, statusText: 'Error' });
+      await fixture.whenStable();
+    };
+    const remove = async (request: TestRequest): Promise<void> => {
+      request.flush(null, { status: 204, statusText: 'No Content' });
+      await fixture.whenStable();
+    };
+
+    it('asks first, showing the transaction of the row', async () => {
+      await receiveFirstPage([pay, lunch]);
+
+      await askToDelete(1);
+
+      expect(dialog()!.textContent).toContain('Lunch');
+      expect(dialog()!.textContent).toContain('-R$10.50');
+      api.expectNone((request) => request.method === 'DELETE');
+    });
+
+    it('does not call the API when cancelled', async () => {
+      await receiveFirstPage([pay, lunch]);
+      await askToDelete(1);
+
+      await answer('Cancel');
+
+      api.expectNone((request) => request.method === 'DELETE');
+      expect(deleteButtons().map((button) => button.disabled)).toEqual([false, false]);
+    });
+
+    it('disables only the button of the row being deleted', async () => {
+      await receiveFirstPage([pay, lunch]);
+
+      await confirmDelete(1);
+
+      expect(deleteButtons().map((button) => button.disabled)).toEqual([false, true]);
+      expectDelete('t2');
+    });
+
+    it('reloads the current page with the applied filters', async () => {
+      await receiveFirstPage([pay], 45);
+      await choose('type', 'Income');
+      await press('Apply');
+      expectList().flush(pageOf([pay], 45));
+      await fixture.whenStable();
+      await nextPage();
+      expectList().flush(pageOf([pay, lunch], 45));
+      await fixture.whenStable();
+
+      await confirmDelete(1);
+      await remove(expectDelete('t2'));
+
+      const reload = expectList();
+      expect(query(reload)).toEqual({ type: 'INCOME', page: '1', size: '20' });
+      reload.flush(pageOf([pay], 44));
+      await fixture.whenStable();
+      expect(deleteButtons().length).toBe(1);
+      expect(text()).toContain('of 44');
+    });
+
+    it('goes back a page when the current one is left empty', async () => {
+      await receiveFirstPage([pay], 21);
+      await nextPage();
+      expectPage(1).flush(pageOf([lunch], 21));
+      await fixture.whenStable();
+
+      await confirmDelete(0);
+      await remove(expectDelete('t2'));
+      expectPage(1).flush(pageOf([], 20));
+      expectPage(0).flush(pageOf([pay], 20));
+      await fixture.whenStable();
+
+      expect(cells(1)).toContain('December pay');
+      expect(text()).toContain('1 – 20 of 20');
+    });
+
+    it('stays on the first page when it is left empty', async () => {
+      await receiveFirstPage([pay]);
+
+      await confirmDelete(0);
+      await remove(expectDelete('t1'));
+      expectPage(0).flush(pageOf([]));
+      await fixture.whenStable();
+
+      expect(text()).toContain('You do not have any transactions yet.');
+    });
+
+    it('says it had already been deleted on a 404, and reloads', async () => {
+      await receiveFirstPage([pay, lunch]);
+      const open = vi.spyOn(TestBed.inject(MatSnackBar), 'open');
+
+      await confirmDelete(1);
+      await fail(expectDelete('t2'), 404);
+
+      expect(open).toHaveBeenCalledWith('This transaction had already been deleted.', 'Close', {
+        duration: 5000,
+      });
+      expectPage(0).flush(pageOf([pay]));
+    });
+
+    it.each([0, 409, 500])('warns and keeps the row on a %s', async (status) => {
+      await receiveFirstPage([pay, lunch]);
+      const open = vi.spyOn(TestBed.inject(MatSnackBar), 'open');
+
+      await confirmDelete(1);
+      await fail(expectDelete('t2'), status);
+
+      expect(open).toHaveBeenCalledWith(
+        'Could not delete the transaction. Please try again.',
+        'Close',
+        { duration: 5000 },
+      );
+      expect(cells(2)).toContain('Lunch');
+      expect(deleteButtons().map((button) => button.disabled)).toEqual([false, false]);
+    });
+
+    it('lets the deletion finish after the page is left, without reloading', async () => {
+      await receiveFirstPage([pay]);
+      await confirmDelete(0);
+      const request = expectDelete('t1');
+
+      fixture.destroy();
+
+      expect(request.cancelled).toBe(false);
+      request.flush(null, { status: 204, statusText: 'No Content' });
     });
   });
 });

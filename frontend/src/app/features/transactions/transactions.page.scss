@@ -43,7 +43,11 @@
 
 // Keeps the columns readable on small screens, where the wrapper scrolls instead.
 table {
-  min-width: max(800px, 100%);
+  min-width: max(880px, 100%);
+}
+
+.actions {
+  white-space: nowrap;
 }
 
 .date,

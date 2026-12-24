@@ -121,7 +121,7 @@
 
       <ng-container matColumnDef="actions">
         <th mat-header-cell *matHeaderCellDef>Actions</th>
-        <td mat-cell *matCellDef="let row">
+        <td mat-cell *matCellDef="let row" class="actions">
           <a
             mat-button
             [routerLink]="['/transactions', row.id, 'edit']"
@@ -129,6 +129,15 @@
           >
             Edit
           </a>
+          <button
+            mat-button
+            type="button"
+            [disabled]="deleting().has(row.id)"
+            [attr.aria-label]="'Delete ' + row.description"
+            (click)="confirmDelete(row)"
+          >
+            Delete
+          </button>
         </td>
       </ng-container>
 
