@@ -18,9 +18,11 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -140,6 +142,128 @@ class TransactionApiTest {
         assertSaved(0);
     }
 
+    @Test
+    void updatesEveryFieldAndTheTypeFollowsTheCategory() throws Exception {
+        Owner ana = registerOwner("ana@example.com");
+        String id = createAndGetId(ana);
+        String otherAccount = createAccount(ana.token());
+
+        send(put("/api/v1/transactions/{id}", id)
+            .contentType(MediaType.APPLICATION_JSON)
+            .content("""
+                {"accountId": "%s", "categoryId": "%s", "description": "Refund",
+                 "amount": 99.90, "transactionDate": "2027-01-15", "notes": "Corrected"}
+                """.formatted(otherAccount, ana.incomeId())), ana.token())
+            .andExpect(status().isOk());
+
+        send(get("/api/v1/transactions/{id}", id), ana.token())
+            .andExpect(jsonPath("$.accountId").value(otherAccount))
+            .andExpect(jsonPath("$.categoryId").value(ana.incomeId()))
+            .andExpect(jsonPath("$.type").value("INCOME"))
+            .andExpect(jsonPath("$.description").value("Refund"))
+            .andExpect(jsonPath("$.amount").value(99.9))
+            .andExpect(jsonPath("$.transactionDate").value("2027-01-15"))
+            .andExpect(jsonPath("$.notes").value("Corrected"));
+    }
+
+    @Test
+    void updatesATransactionThatKeepsItsInactiveAccountAndCategory() throws Exception {
+        Owner ana = registerOwner("ana@example.com");
+        String id = createAndGetId(ana);
+        deactivate("accounts", ana.accountId(), ana.token());
+        deactivate("categories", ana.expenseId(), ana.token());
+
+        update(ana.token(), id, ana.accountId(), ana.expenseId(), "2.00")
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.amount").value(2.0));
+    }
+
+    @Test
+    void refusesToMoveATransactionToAnInactiveAccountOrCategory() throws Exception {
+        Owner ana = registerOwner("ana@example.com");
+        String id = createAndGetId(ana);
+        String otherAccount = createAccount(ana.token());
+        deactivate("accounts", otherAccount, ana.token());
+        deactivate("categories", ana.incomeId(), ana.token());
+
+        update(ana.token(), id, otherAccount, ana.expenseId(), "2.00")
+            .andExpect(status().isConflict())
+            .andExpect(jsonPath("$.detail").value("Account is inactive"));
+        update(ana.token(), id, ana.accountId(), ana.incomeId(), "2.00")
+            .andExpect(status().isConflict())
+            .andExpect(jsonPath("$.detail").value("Category is inactive"));
+        assertUnchanged(ana, id);
+    }
+
+    @Test
+    void cannotMoveATransactionToAnotherUsersAccountOrCategory() throws Exception {
+        Owner ana = registerOwner("ana@example.com");
+        Owner bia = registerOwner("bia@example.com");
+        String id = createAndGetId(ana);
+
+        update(ana.token(), id, bia.accountId(), ana.expenseId(), "2.00")
+            .andExpect(status().isNotFound())
+            .andExpect(jsonPath("$.detail").value("Account not found"));
+        update(ana.token(), id, ana.accountId(), bia.expenseId(), "2.00")
+            .andExpect(status().isNotFound())
+            .andExpect(jsonPath("$.detail").value("Category not found"));
+        assertUnchanged(ana, id);
+    }
+
+    @Test
+    void anotherUserCannotUpdateOrDeleteTheTransaction() throws Exception {
+        Owner ana = registerOwner("ana@example.com");
+        Owner bia = registerOwner("bia@example.com");
+        String id = createAndGetId(ana);
+
+        // Bia sends her own account and category, so only the transaction itself can be refused
+        update(bia.token(), id, bia.accountId(), bia.expenseId(), "2.00")
+            .andExpect(status().isNotFound())
+            .andExpect(jsonPath("$.detail").value("Transaction not found"));
+        send(delete("/api/v1/transactions/{id}", id), bia.token())
+            .andExpect(status().isNotFound())
+            .andExpect(jsonPath("$.detail").value("Transaction not found"));
+        assertUnchanged(ana, id);
+    }
+
+    @Test
+    void deletesTheTransaction() throws Exception {
+        Owner ana = registerOwner("ana@example.com");
+        String id = createAndGetId(ana);
+
+        send(delete("/api/v1/transactions/{id}", id), ana.token())
+            .andExpect(status().isNoContent());
+
+        send(get("/api/v1/transactions/{id}", id), ana.token())
+            .andExpect(status().isNotFound());
+        assertSaved(0);
+    }
+
+    @Test
+    void rejectsUpdateAndDeleteWithoutToken() throws Exception {
+        Owner ana = registerOwner("ana@example.com");
+        String id = createAndGetId(ana);
+
+        mockMvc.perform(put("/api/v1/transactions/{id}", id)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body(ana.accountId(), ana.expenseId(), "2.00")))
+            .andExpect(status().isUnauthorized());
+        mockMvc.perform(delete("/api/v1/transactions/{id}", id))
+            .andExpect(status().isUnauthorized());
+        assertUnchanged(ana, id);
+    }
+
+    @Test
+    void rejectsUpdateWithZeroAmount() throws Exception {
+        Owner ana = registerOwner("ana@example.com");
+        String id = createAndGetId(ana);
+
+        update(ana.token(), id, ana.accountId(), ana.expenseId(), "0")
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.errors[0].field").value("amount"));
+        assertUnchanged(ana, id);
+    }
+
     private Owner registerOwner(String email) throws Exception {
         mockMvc.perform(post("/api/v1/auth/register")
                 .contentType(MediaType.APPLICATION_JSON)
@@ -157,21 +281,47 @@ class TransactionApiTest {
             .andReturn().getResponse().getContentAsString();
         String token = JsonPath.read(login, "$.accessToken");
 
-        String account = send(post("/api/v1/accounts")
-                .contentType(MediaType.APPLICATION_JSON)
-                .content("""
-                    {"name": "Wallet", "type": "CASH"}
-                    """), token)
-            .andExpect(status().isCreated())
-            .andReturn().getResponse().getContentAsString();
+        String account = createAccount(token);
 
         // Registration already creates default categories of both types
         String categories = send(get("/api/v1/categories"), token)
             .andExpect(status().isOk())
             .andReturn().getResponse().getContentAsString();
 
-        return new Owner(token, JsonPath.read(account, "$.id"),
+        return new Owner(token, account,
             firstCategory(categories, "EXPENSE"), firstCategory(categories, "INCOME"));
+    }
+
+    private String createAccount(String token) throws Exception {
+        String response = send(post("/api/v1/accounts")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {"name": "Wallet", "type": "CASH"}
+                    """), token)
+            .andExpect(status().isCreated())
+            .andReturn().getResponse().getContentAsString();
+        return JsonPath.read(response, "$.id");
+    }
+
+    private void deactivate(String resource, String id, String token) throws Exception {
+        send(patch("/api/v1/{resource}/{id}/deactivate", resource, id), token)
+            .andExpect(status().isOk());
+    }
+
+    private ResultActions update(String token, String id, String accountId, String categoryId, String amount)
+        throws Exception {
+        return send(put("/api/v1/transactions/{id}", id)
+            .contentType(MediaType.APPLICATION_JSON)
+            .content(body(accountId, categoryId, amount)), token);
+    }
+
+    /** The transaction is still the one that createAndGetId saved. */
+    private void assertUnchanged(Owner owner, String id) throws Exception {
+        send(get("/api/v1/transactions/{id}", id), owner.token())
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.accountId").value(owner.accountId()))
+            .andExpect(jsonPath("$.categoryId").value(owner.expenseId()))
+            .andExpect(jsonPath("$.amount").value(1.0));
     }
 
     private static String firstCategory(String categories, String type) {
