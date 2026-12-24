@@ -380,6 +380,32 @@ describe('TransactionFormPage', () => {
     expect(fixture.nativeElement.textContent).toContain('Transaction not found.');
   });
 
+  it.each([
+    ['accounts', 404],
+    ['accounts', 400],
+    ['categories', 404],
+    ['categories', 400],
+  ] as const)('offers to try again when editing and %s answers %s', async (list, status) => {
+    createPage('t1');
+    const lists = {
+      accounts: api.expectOne('/api/v1/accounts'),
+      categories: api.expectOne('/api/v1/categories'),
+    };
+    api.expectOne('/api/v1/transactions/t1');
+    lists[list].flush(null, { status, statusText: 'Error' });
+    await fixture.whenStable();
+
+    expect(fixture.nativeElement.textContent).toContain('Could not load the form.');
+    expect(fixture.nativeElement.textContent).not.toContain('Transaction not found.');
+
+    fixture.nativeElement.querySelector('[role=alert] button').click();
+    receiveLists();
+    api.expectOne('/api/v1/transactions/t1').flush(old);
+    await fixture.whenStable();
+
+    expect(input('Description').value).toBe('Lunch');
+  });
+
   it('shows an error when loading fails, and loads again on Try again', async () => {
     createPage();
     api.expectOne('/api/v1/categories').flush(null, { status: 500, statusText: 'Server Error' });

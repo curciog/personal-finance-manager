@@ -15,7 +15,7 @@ import { MatInputModule } from '@angular/material/input';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatSelectModule } from '@angular/material/select';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { forkJoin, of, Subscription } from 'rxjs';
+import { forkJoin, of, Subscription, tap } from 'rxjs';
 import { Account, AccountService } from '../accounts/account.service';
 import { Category, CategoryService, CategoryType } from '../categories/category.service';
 import { Transaction, TransactionData, TransactionService } from './transaction.service';
@@ -128,10 +128,23 @@ export class TransactionFormPage {
     this.status.set('loading');
 
     const id = this.id();
+    // Only the transaction request can tell that there is no such transaction. A list failing
+    // with the same status is an error that trying again may solve.
+    let notFound = false;
+    const transaction$ =
+      id === null
+        ? of(null)
+        : this.transactionService.get(id).pipe(
+            tap({
+              // The API answers 400 for an id that is not even a UUID.
+              error: ({ status }: HttpErrorResponse) =>
+                (notFound = status === 404 || status === 400),
+            }),
+          );
     this.request = forkJoin({
       accounts: this.accountService.list(),
       categories: this.categoryService.list(),
-      transaction: id === null ? of(null) : this.transactionService.get(id),
+      transaction: transaction$,
     }).subscribe({
       next: ({ accounts, categories, transaction }) => {
         this.accounts.set(accounts);
@@ -151,11 +164,7 @@ export class TransactionFormPage {
         }
         this.status.set('ready');
       },
-      // The API answers 400 for an id that is not even a UUID.
-      error: (error: HttpErrorResponse) =>
-        this.status.set(
-          id !== null && (error.status === 404 || error.status === 400) ? 'notFound' : 'error',
-        ),
+      error: () => this.status.set(notFound ? 'notFound' : 'error'),
     });
   }
 
