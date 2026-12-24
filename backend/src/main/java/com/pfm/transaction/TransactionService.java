@@ -3,19 +3,28 @@ package com.pfm.transaction;
 import com.pfm.account.AccountService;
 import com.pfm.account.dto.AccountResponse;
 import com.pfm.category.CategoryService;
+import com.pfm.category.CategoryType;
 import com.pfm.category.dto.CategoryResponse;
 import com.pfm.transaction.dto.CreateTransactionRequest;
+import com.pfm.transaction.dto.PageResponse;
 import com.pfm.transaction.dto.TransactionResponse;
 import com.pfm.transaction.dto.UpdateTransactionRequest;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.time.LocalDate;
 import java.util.UUID;
 
 @Service
 public class TransactionService {
+
+    // The id breaks ties between transactions of the same day, so pages never overlap
+    private static final Sort NEWEST_FIRST = Sort.by(Sort.Direction.DESC, "transactionDate", "id");
 
     private final TransactionRepository transactionRepository;
     private final AccountService accountService;
@@ -57,6 +66,25 @@ public class TransactionService {
     @Transactional(readOnly = true)
     public TransactionResponse get(UUID userId, UUID id) {
         return toResponse(findOwned(userId, id));
+    }
+
+    @Transactional(readOnly = true)
+    public PageResponse<TransactionResponse> list(UUID userId, LocalDate from, LocalDate to, UUID accountId,
+                                                  UUID categoryId, CategoryType type, int page, int size) {
+        if (from != null && to != null && from.isAfter(to)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "from must not be after to");
+        }
+
+        Page<Transaction> result = transactionRepository.findAll(
+            TransactionSpecifications.ownedBy(userId, from, to, accountId, categoryId, type),
+            PageRequest.of(page, size, NEWEST_FIRST));
+
+        return new PageResponse<>(
+            result.getContent().stream().map(TransactionService::toResponse).toList(),
+            result.getNumber(),
+            result.getSize(),
+            result.getTotalElements(),
+            result.getTotalPages());
     }
 
     @Transactional
