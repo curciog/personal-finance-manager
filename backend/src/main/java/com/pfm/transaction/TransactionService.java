@@ -84,6 +84,11 @@ public class TransactionService {
         return toResponse(transaction);
     }
 
+    @Transactional
+    public void delete(UUID userId, UUID id) {
+        transactionRepository.delete(findOwned(userId, id));
+    }
+
     private Transaction findOwned(UUID userId, UUID id) {
         return transactionRepository.findByIdAndUserId(id, userId)
             .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Transaction not found"));
