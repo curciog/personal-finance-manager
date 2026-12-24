@@ -6,6 +6,7 @@ import com.pfm.category.CategoryService;
 import com.pfm.category.dto.CategoryResponse;
 import com.pfm.transaction.dto.CreateTransactionRequest;
 import com.pfm.transaction.dto.TransactionResponse;
+import com.pfm.transaction.dto.UpdateTransactionRequest;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -55,8 +56,36 @@ public class TransactionService {
 
     @Transactional(readOnly = true)
     public TransactionResponse get(UUID userId, UUID id) {
+        return toResponse(findOwned(userId, id));
+    }
+
+    @Transactional
+    public TransactionResponse update(UUID userId, UUID id, UpdateTransactionRequest request) {
+        Transaction transaction = findOwned(userId, id);
+        AccountResponse account = accountService.get(userId, request.accountId());
+        CategoryResponse category = categoryService.get(userId, request.categoryId());
+        // An old transaction can still be corrected after its account or category is deactivated
+        if (!account.active() && !account.id().equals(transaction.getAccountId())) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Account is inactive");
+        }
+        if (!category.active() && !category.id().equals(transaction.getCategoryId())) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Category is inactive");
+        }
+
+        transaction.update(
+            account.id(),
+            category.id(),
+            category.type(),
+            request.description().trim(),
+            request.amount(),
+            request.transactionDate(),
+            blankToNull(request.notes()));
+
+        return toResponse(transaction);
+    }
+
+    private Transaction findOwned(UUID userId, UUID id) {
         return transactionRepository.findByIdAndUserId(id, userId)
-            .map(TransactionService::toResponse)
             .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Transaction not found"));
     }
 
