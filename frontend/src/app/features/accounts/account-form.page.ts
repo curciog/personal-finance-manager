@@ -74,7 +74,11 @@ export class AccountFormPage {
   readonly typeLabels = ACCOUNT_TYPE_LABELS;
 
   constructor() {
-    inject(DestroyRef).onDestroy(() => this.view++);
+    inject(DestroyRef).onDestroy(() => {
+      this.view++;
+      // A save keeps running, because it was already sent and may have changed data.
+      this.request?.unsubscribe();
+    });
     // Subscribes because the router reuses the page when only the id changes.
     inject(ActivatedRoute).paramMap.subscribe((params) => {
       this.id.set(params.get('id'));

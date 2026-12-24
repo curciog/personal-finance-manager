@@ -177,6 +177,15 @@ describe('AccountFormPage', () => {
     expect(TestBed.inject(Location).path()).toBe('/accounts/1/edit');
   });
 
+  it('cancels the account load when the page is left', () => {
+    createPage('1');
+    const request = api.expectOne('/api/v1/accounts/1');
+
+    fixture.destroy();
+
+    expect(request.cancelled).toBe(true);
+  });
+
   it('does not pull the user back when the save finishes after leaving the page', () => {
     createPage();
     page.form.setValue(data);

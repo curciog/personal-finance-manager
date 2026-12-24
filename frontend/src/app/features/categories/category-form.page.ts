@@ -75,7 +75,11 @@ export class CategoryFormPage {
   });
 
   constructor() {
-    inject(DestroyRef).onDestroy(() => this.view++);
+    inject(DestroyRef).onDestroy(() => {
+      this.view++;
+      // A save keeps running, because it was already sent and may have changed data.
+      this.request?.unsubscribe();
+    });
     // Subscribes because the router reuses the page when only the id changes.
     inject(ActivatedRoute).paramMap.subscribe((params) => {
       this.id.set(params.get('id'));
@@ -146,15 +150,18 @@ export class CategoryFormPage {
       error: (error: HttpErrorResponse) => {
         if (view === this.view) {
           this.saving.set(false);
-          this.errorMessage.set(this.messageFor(error.status));
+          this.errorMessage.set(this.messageFor(error));
         }
       },
     });
   }
 
-  private messageFor(status: number): string {
+  private messageFor({ status, error }: HttpErrorResponse): string {
     if (status === 409) {
-      return 'A category with this name already exists for this type.';
+      // The API uses 409 for both cases and only the detail text tells them apart.
+      return error?.detail === 'The data was changed by another request'
+        ? 'This category was changed at the same time. Please reload and try again.'
+        : 'A category with this name already exists for this type.';
     }
     return status === 0 || status >= 500
       ? 'Could not reach the service. Please try again later.'

@@ -233,6 +233,34 @@ describe('CategoryFormPage', () => {
     expect(page.saving()).toBe(false);
   });
 
+  it('cancels the category load when the page is left', () => {
+    createPage('1');
+    const request = api.expectOne('/api/v1/categories/1');
+
+    fixture.destroy();
+
+    expect(request.cancelled).toBe(true);
+  });
+
+  it('does not blame the name when the category was changed by another request', async () => {
+    createPage('1');
+    api.expectOne('/api/v1/categories/1').flush(saved);
+    page.save();
+
+    api
+      .expectOne({ method: 'PUT', url: '/api/v1/categories/1' })
+      .flush(
+        { detail: 'The data was changed by another request' },
+        { status: 409, statusText: 'Conflict' },
+      );
+    await fixture.whenStable();
+
+    expect(submitButton().disabled).toBe(false);
+    expect(page.errorMessage()).toBe(
+      'This category was changed at the same time. Please reload and try again.',
+    );
+  });
+
   it('does not pull the user back when the save finishes after leaving the page', () => {
     createPage();
     page.form.setValue(data);
