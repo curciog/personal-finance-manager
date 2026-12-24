@@ -4,7 +4,7 @@ import com.pfm.account.AccountService;
 import com.pfm.account.dto.AccountStatus;
 import com.pfm.category.CategoryService;
 import com.pfm.category.CategoryType;
-import com.pfm.category.dto.CategoryResponse;
+import com.pfm.category.dto.CategoryStatus;
 import com.pfm.transaction.dto.CreateTransactionRequest;
 import com.pfm.transaction.dto.PageResponse;
 import com.pfm.transaction.dto.TransactionResponse;
@@ -40,9 +40,10 @@ public class TransactionService {
 
     @Transactional
     public TransactionResponse create(UUID userId, CreateTransactionRequest request) {
-        // Both lookups answer 404 for what belongs to someone else
-        AccountStatus account = accountService.getStatus(userId, request.accountId());
-        CategoryResponse category = categoryService.get(userId, request.categoryId());
+        // Both answer 404 for what belongs to someone else, and hold the rows until the commit,
+        // so neither can be deactivated between this check and the save
+        AccountStatus account = accountService.lockStatus(userId, request.accountId());
+        CategoryStatus category = categoryService.lockStatus(userId, request.categoryId());
         if (!account.active()) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Account is inactive");
         }
@@ -90,8 +91,8 @@ public class TransactionService {
     @Transactional
     public TransactionResponse update(UUID userId, UUID id, UpdateTransactionRequest request) {
         Transaction transaction = findOwned(userId, id);
-        AccountStatus account = accountService.getStatus(userId, request.accountId());
-        CategoryResponse category = categoryService.get(userId, request.categoryId());
+        AccountStatus account = accountService.lockStatus(userId, request.accountId());
+        CategoryStatus category = categoryService.lockStatus(userId, request.categoryId());
         // An old transaction can still be corrected after its account or category is deactivated
         if (!account.active() && !account.id().equals(transaction.getAccountId())) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Account is inactive");

@@ -1,5 +1,7 @@
 package com.pfm.account;
 
+import jakarta.persistence.LockModeType;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.repository.Repository;
 
 import java.util.List;
@@ -18,4 +20,8 @@ public interface AccountRepository extends Repository<Account, UUID> {
     List<Account> findAllByUserIdOrderByName(UUID userId);
 
     Optional<Account> findByIdAndUserId(UUID id, UUID userId);
+
+    /** Also locks the row against changes until the current transaction ends. */
+    @Lock(LockModeType.PESSIMISTIC_READ)
+    Optional<Account> findLockedByIdAndUserId(UUID id, UUID userId);
 }

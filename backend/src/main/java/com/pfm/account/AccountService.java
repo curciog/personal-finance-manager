@@ -6,6 +6,7 @@ import com.pfm.account.dto.CreateAccountRequest;
 import com.pfm.account.dto.UpdateAccountRequest;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -55,10 +56,15 @@ public class AccountService {
         return toCurrentResponse(findOwned(userId, id));
     }
 
-    /** Same ownership check as {@link #get}, for callers that do not need the balance. */
-    @Transactional(readOnly = true)
-    public AccountStatus getStatus(UUID userId, UUID id) {
-        Account account = findOwned(userId, id);
+    /**
+     * For callers that are about to use the account: same ownership check as {@link #get}, without
+     * the balance. The account cannot be deactivated until the caller's transaction ends, and a
+     * deactivation already running is waited for.
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public AccountStatus lockStatus(UUID userId, UUID id) {
+        Account account = accountRepository.findLockedByIdAndUserId(id, userId)
+            .orElseThrow(AccountService::notFound);
         return new AccountStatus(account.getId(), account.isActive());
     }
 
@@ -92,7 +98,11 @@ public class AccountService {
 
     private Account findOwned(UUID userId, UUID id) {
         return accountRepository.findByIdAndUserId(id, userId)
-            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Account not found"));
+            .orElseThrow(AccountService::notFound);
+    }
+
+    private static ResponseStatusException notFound() {
+        return new ResponseStatusException(HttpStatus.NOT_FOUND, "Account not found");
     }
 
     private static String blankToNull(String value) {

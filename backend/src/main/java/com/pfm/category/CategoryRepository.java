@@ -1,5 +1,7 @@
 package com.pfm.category;
 
+import jakarta.persistence.LockModeType;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.repository.Repository;
 
 import java.util.List;
@@ -18,4 +20,8 @@ public interface CategoryRepository extends Repository<Category, UUID> {
     List<Category> findAllByUserIdOrderByName(UUID userId);
 
     Optional<Category> findByIdAndUserId(UUID id, UUID userId);
+
+    /** Also locks the row against changes until the current transaction ends. */
+    @Lock(LockModeType.PESSIMISTIC_READ)
+    Optional<Category> findLockedByIdAndUserId(UUID id, UUID userId);
 }
