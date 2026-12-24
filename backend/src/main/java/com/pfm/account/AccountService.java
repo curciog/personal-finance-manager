@@ -6,6 +6,7 @@ import com.pfm.account.dto.CreateAccountRequest;
 import com.pfm.account.dto.UpdateAccountRequest;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
@@ -43,7 +44,8 @@ public class AccountService {
         return toResponse(account, BigDecimal.ZERO);
     }
 
-    @Transactional(readOnly = true)
+    // Repeatable read: the balance combines two queries, which must see the same committed state
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public List<AccountResponse> list(UUID userId) {
         Map<UUID, BigDecimal> totals = totalsUntilToday(userId);
         return accountRepository.findAllByUserIdOrderByName(userId).stream()
@@ -51,7 +53,7 @@ public class AccountService {
             .toList();
     }
 
-    @Transactional(readOnly = true)
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public AccountResponse get(UUID userId, UUID id) {
         return toCurrentResponse(findOwned(userId, id));
     }
