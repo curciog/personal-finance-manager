@@ -9,11 +9,17 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
+import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
+import java.math.BigDecimal;
+import java.util.UUID;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -31,6 +37,9 @@ class AccountTest {
 
     @Autowired
     private UserRepository userRepository;
+
+    @Autowired
+    private AccountRepository accountRepository;
 
     @BeforeEach
     void cleanDatabase() {
@@ -173,6 +182,22 @@ class AccountTest {
         sendToAccount(get("/api/v1/accounts/{id}", id), token)
             .andExpect(jsonPath("$.name").value("Wallet"))
             .andExpect(jsonPath("$.initialBalance").value(10.50));
+    }
+
+    @Test
+    void savingAStaleCopyFails() throws Exception {
+        String token = registerAndLogin("ana@example.com");
+        UUID id = UUID.fromString(createAccountAndGetId(token, "Wallet"));
+        UUID userId = userRepository.findByEmail("ana@example.com").orElseThrow().getId();
+
+        Account first = accountRepository.findByIdAndUserId(id, userId).orElseThrow();
+        Account second = accountRepository.findByIdAndUserId(id, userId).orElseThrow();
+        first.update("First", null, AccountType.CASH, BigDecimal.ONE);
+        second.update("Second", null, AccountType.CASH, BigDecimal.TEN);
+        accountRepository.save(first);
+
+        assertThrows(OptimisticLockingFailureException.class, () -> accountRepository.save(second));
+        assertEquals("First", accountRepository.findByIdAndUserId(id, userId).orElseThrow().getName());
     }
 
     private String createAccountAndGetId(String token, String name) throws Exception {

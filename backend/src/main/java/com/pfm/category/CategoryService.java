@@ -1,10 +1,12 @@
 package com.pfm.category;
 
 import com.pfm.category.dto.CategoryResponse;
+import com.pfm.category.dto.CategoryStatus;
 import com.pfm.category.dto.CreateCategoryRequest;
 import com.pfm.category.dto.UpdateCategoryRequest;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -74,6 +76,17 @@ public class CategoryService {
         return toResponse(findOwned(userId, id));
     }
 
+    /**
+     * For callers that are about to use the category. It cannot be deactivated until the caller's
+     * transaction ends, and a deactivation already running is waited for.
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public CategoryStatus lockStatus(UUID userId, UUID id) {
+        Category category = categoryRepository.findLockedByIdAndUserId(id, userId)
+            .orElseThrow(CategoryService::notFound);
+        return new CategoryStatus(category.getId(), category.getType(), category.isActive());
+    }
+
     @Transactional
     public CategoryResponse update(UUID userId, UUID id, UpdateCategoryRequest request) {
         Category category = findOwned(userId, id);
@@ -100,7 +113,11 @@ public class CategoryService {
 
     private Category findOwned(UUID userId, UUID id) {
         return categoryRepository.findByIdAndUserId(id, userId)
-            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Category not found"));
+            .orElseThrow(CategoryService::notFound);
+    }
+
+    private static ResponseStatusException notFound() {
+        return new ResponseStatusException(HttpStatus.NOT_FOUND, "Category not found");
     }
 
     private static CategoryResponse toResponse(Category category) {
