@@ -1,7 +1,8 @@
 package com.pfm.shared.error;
 
-import org.springframework.dao.ConcurrencyFailureException;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.dao.OptimisticLockingFailureException;
+import org.springframework.dao.PessimisticLockingFailureException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
@@ -13,8 +14,12 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.context.request.WebRequest;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
 
+import java.sql.SQLException;
+
 @RestControllerAdvice
 public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
+
+    private static final String SERIALIZATION_FAILURE = "40001";
 
     @Override
     protected ResponseEntity<Object> handleMethodArgumentNotValid(
@@ -35,9 +40,25 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
             HttpStatus.CONFLICT, "The request conflicts with existing data");
     }
 
-    // Covers both a stale @Version and a serialization failure under repeatable read
-    @ExceptionHandler(ConcurrencyFailureException.class)
-    ProblemDetail handleConcurrentChange(ConcurrencyFailureException ex) {
+    // A stale @Version
+    @ExceptionHandler(OptimisticLockingFailureException.class)
+    ProblemDetail handleStaleData(OptimisticLockingFailureException ex) {
+        return changedByAnotherRequest();
+    }
+
+    // Under repeatable read a concurrent change is reported by the database as a serialization
+    // failure, which arrives as a pessimistic locking exception. Deadlocks and lock timeouts arrive
+    // as the same kind of exception, but they are server errors and are thrown on.
+    @ExceptionHandler(PessimisticLockingFailureException.class)
+    ProblemDetail handleLockFailure(PessimisticLockingFailureException ex) {
+        if (ex.getMostSpecificCause() instanceof SQLException cause
+            && SERIALIZATION_FAILURE.equals(cause.getSQLState())) {
+            return changedByAnotherRequest();
+        }
+        throw ex;
+    }
+
+    private static ProblemDetail changedByAnotherRequest() {
         return ProblemDetail.forStatusAndDetail(
             HttpStatus.CONFLICT, "The data was changed by another request");
     }
