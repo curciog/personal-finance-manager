@@ -1,0 +1,86 @@
+<div class="header">
+  <h1>Categories</h1>
+  <a mat-flat-button routerLink="/categories/new">New category</a>
+</div>
+
+@if (status() === 'loading') {
+  <div class="message">
+    <mat-spinner diameter="40" aria-label="Loading categories" />
+  </div>
+} @else if (status() === 'error') {
+  <div class="message" role="alert">
+    <p>Could not load your categories.</p>
+    <button mat-flat-button type="button" (click)="load()">Try again</button>
+  </div>
+} @else if (categories().length === 0) {
+  <div class="message">
+    <p>You do not have any categories yet.</p>
+  </div>
+} @else {
+  @for (section of sections(); track section.type) {
+    <section [attr.aria-labelledby]="section.type + '-title'">
+      <h2 [id]="section.type + '-title'">{{ section.title }}</h2>
+
+      @if (section.categories.length === 0) {
+        <p>No categories of this type.</p>
+      } @else {
+        <div class="table">
+          <table mat-table [dataSource]="section.categories">
+            <ng-container matColumnDef="icon">
+              <th mat-header-cell *matHeaderCellDef class="icon" aria-label="Icon"></th>
+              <td mat-cell *matCellDef="let category" class="icon">
+                <span class="circle" [style.background-color]="category.color">
+                  <mat-icon>{{ category.icon }}</mat-icon>
+                </span>
+              </td>
+            </ng-container>
+
+            <ng-container matColumnDef="name">
+              <th mat-header-cell *matHeaderCellDef>Name</th>
+              <td mat-cell *matCellDef="let category">
+                {{ category.name }}
+                @if (category.isDefault) {
+                  <span class="badge">Default</span>
+                }
+              </td>
+            </ng-container>
+
+            <ng-container matColumnDef="active">
+              <th mat-header-cell *matHeaderCellDef class="status">Status</th>
+              <td mat-cell *matCellDef="let category" class="status">
+                {{ category.active ? 'Active' : 'Inactive' }}
+              </td>
+            </ng-container>
+
+            <ng-container matColumnDef="actions">
+              <th mat-header-cell *matHeaderCellDef class="actions">Actions</th>
+              <td mat-cell *matCellDef="let category" class="actions">
+                <a
+                  mat-button
+                  [routerLink]="['/categories', category.id, 'edit']"
+                  [attr.aria-label]="'Edit ' + category.name"
+                >
+                  Edit
+                </a>
+                <button
+                  mat-button
+                  type="button"
+                  [disabled]="updating().has(category.id)"
+                  [attr.aria-label]="
+                    (category.active ? 'Deactivate ' : 'Reactivate ') + category.name
+                  "
+                  (click)="toggleActive(category)"
+                >
+                  {{ category.active ? 'Deactivate' : 'Reactivate' }}
+                </button>
+              </td>
+            </ng-container>
+
+            <tr mat-header-row *matHeaderRowDef="columns"></tr>
+            <tr mat-row *matRowDef="let row; columns: columns"></tr>
+          </table>
+        </div>
+      }
+    </section>
+  }
+}
