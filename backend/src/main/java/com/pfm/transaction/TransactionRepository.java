@@ -1,5 +1,8 @@
 package com.pfm.transaction;
 
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.data.repository.Repository;
 
 import java.util.Optional;
@@ -15,6 +18,9 @@ public interface TransactionRepository extends Repository<Transaction, UUID> {
     Transaction save(Transaction transaction);
 
     Optional<Transaction> findByIdAndUserId(UUID id, UUID userId);
+
+    /** Build the specification with {@link TransactionSpecifications}, which filters by owner. */
+    Page<Transaction> findAll(Specification<Transaction> specification, Pageable pageable);
 
     void delete(Transaction transaction);
 }
