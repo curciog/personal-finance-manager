@@ -2,6 +2,7 @@ package com.pfm.category;
 
 import com.jayway.jsonpath.JsonPath;
 import com.pfm.TestcontainersConfiguration;
+import com.pfm.category.dto.UpdateCategoryRequest;
 import com.pfm.user.UserRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -14,9 +15,13 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.TimeUnit;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -48,6 +53,12 @@ class CategoryTest {
 
     @Autowired
     private JdbcTemplate jdbcTemplate;
+
+    @Autowired
+    private CategoryService categoryService;
+
+    @Autowired
+    private PlatformTransactionManager transactionManager;
 
     @BeforeEach
     void cleanDatabase() {
@@ -224,6 +235,52 @@ class CategoryTest {
             .andExpect(status().isNotFound());
         send(get("/api/v1/categories/{id}", id), ana)
             .andExpect(jsonPath("$.active").value(false));
+    }
+
+    @Test
+    void overlappingEditsDoNotOverwriteEachOther() throws Exception {
+        String token = registerAndLogin("ana@example.com");
+        String id = createAndGetId(token, "Pets", "EXPENSE");
+        UUID userId = userRepository.findByEmail("ana@example.com").orElseThrow().getId();
+
+        // The first edit stays uncommitted while the second one reads the old row and tries to save
+        CompletableFuture<Integer> secondStatus = new TransactionTemplate(transactionManager).execute(tx -> {
+            categoryService.update(userId, UUID.fromString(id),
+                new UpdateCategoryRequest("First", "#222222", "pets"));
+            categoryService.list(userId); // the query flushes the update, which locks the row
+
+            CompletableFuture<Integer> second = CompletableFuture.supplyAsync(() -> rename(token, id, "Second"));
+            awaitBlockedQuery(second);
+            return second;
+        });
+
+        assertEquals(409, secondStatus.get(10, TimeUnit.SECONDS));
+        send(get("/api/v1/categories/{id}", id), token)
+            .andExpect(jsonPath("$.name").value("First"));
+    }
+
+    private int rename(String token, String id, String name) {
+        try {
+            return send(put("/api/v1/categories/{id}", id), token, """
+                {"name": "%s", "color": "#333333", "icon": "pets"}
+                """.formatted(name))
+                .andReturn().getResponse().getStatus();
+        } catch (Exception e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    private void awaitBlockedQuery(CompletableFuture<?> request) {
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
+        while (System.nanoTime() < deadline && !request.isDone()) {
+            jdbcTemplate.execute("select pg_stat_clear_snapshot()");
+            if (jdbcTemplate.queryForObject(
+                "select count(*) from pg_stat_activity where wait_event_type = 'Lock'", Integer.class) > 0) {
+                return;
+            }
+            Thread.onSpinWait();
+        }
+        throw new AssertionError("The second edit never waited for the first one");
     }
 
     private String registerAndLogin(String email) throws Exception {
