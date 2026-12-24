@@ -8,6 +8,7 @@ import {
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MatPaginatorHarness } from '@angular/material/paginator/testing';
 import { MatSelectHarness } from '@angular/material/select/testing';
+import { provideRouter } from '@angular/router';
 import { Account } from '../accounts/account.service';
 import { Category } from '../categories/category.service';
 import { PageResponse, Transaction } from './transaction.service';
@@ -143,7 +144,7 @@ describe('TransactionsPage', () => {
     // Behind UTC, where reading a day as UTC midnight shows the day before.
     vi.stubEnv('TZ', 'America/Sao_Paulo');
     TestBed.configureTestingModule({
-      providers: [provideHttpClient(), provideHttpClientTesting()],
+      providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()],
     });
     fixture = TestBed.createComponent(TransactionsPage);
     api = TestBed.inject(HttpTestingController);
@@ -157,14 +158,29 @@ describe('TransactionsPage', () => {
   it('shows each transaction with its names, including the inactive ones', async () => {
     await receiveFirstPage([pay, lunch]);
 
-    expect(cells(1)).toEqual(['Dec 24, 2026', 'December pay', 'Salary', 'Wallet', '+R$1,234.50']);
-    expect(cells(2)).toEqual(['Jan 1, 2026', 'Lunch', 'Food', 'Old bank', '-R$10.50']);
+    expect(cells(1).slice(0, 5)).toEqual([
+      'Dec 24, 2026',
+      'December pay',
+      'Salary',
+      'Wallet',
+      '+R$1,234.50',
+    ]);
+    expect(cells(2).slice(0, 5)).toEqual(['Jan 1, 2026', 'Lunch', 'Food', 'Old bank', '-R$10.50']);
+  });
+
+  it('links to the new transaction form and to the edit form of each row', async () => {
+    await receiveFirstPage([pay, lunch]);
+
+    const links = [...fixture.nativeElement.querySelectorAll('a')].map((link) =>
+      (link as HTMLAnchorElement).getAttribute('href'),
+    );
+    expect(links).toEqual(['/transactions/new', '/transactions/t1/edit', '/transactions/t2/edit']);
   });
 
   it('colors income and expense differently', async () => {
     await receiveFirstPage([pay, lunch]);
 
-    const classes = [...fixture.nativeElement.querySelectorAll('tbody span')].map(
+    const classes = [...fixture.nativeElement.querySelectorAll('tbody td:nth-child(5) span')].map(
       (span) => (span as HTMLElement).className,
     );
     expect(classes).toEqual(['income', 'expense']);

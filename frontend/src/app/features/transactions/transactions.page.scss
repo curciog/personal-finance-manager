@@ -1,3 +1,11 @@
+.header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
 .filters {
   display: flex;
   flex-wrap: wrap;
@@ -35,7 +43,7 @@
 
 // Keeps the columns readable on small screens, where the wrapper scrolls instead.
 table {
-  min-width: max(700px, 100%);
+  min-width: max(800px, 100%);
 }
 
 .date,

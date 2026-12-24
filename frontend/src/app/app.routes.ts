@@ -54,6 +54,20 @@ export const routes: Routes = [
         loadComponent: () =>
           import('./features/transactions/transactions.page').then((m) => m.TransactionsPage),
       },
+      {
+        path: 'transactions/new',
+        loadComponent: () =>
+          import('./features/transactions/transaction-form.page').then(
+            (m) => m.TransactionFormPage,
+          ),
+      },
+      {
+        path: 'transactions/:id/edit',
+        loadComponent: () =>
+          import('./features/transactions/transaction-form.page').then(
+            (m) => m.TransactionFormPage,
+          ),
+      },
     ],
   },
   { path: '**', redirectTo: '' },

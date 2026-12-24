@@ -14,6 +14,7 @@ import { MatPaginatorModule, PageEvent } from '@angular/material/paginator';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatSelectModule } from '@angular/material/select';
 import { MatTableModule } from '@angular/material/table';
+import { RouterLink } from '@angular/router';
 import { forkJoin, Observable, of, Subscription } from 'rxjs';
 import { Account, AccountService } from '../accounts/account.service';
 import { Category, CategoryService, CategoryType } from '../categories/category.service';
@@ -48,6 +49,7 @@ function datesInOrder(group: AbstractControl): ValidationErrors | null {
     CurrencyPipe,
     DatePipe,
     ReactiveFormsModule,
+    RouterLink,
     MatButtonModule,
     MatFormFieldModule,
     MatInputModule,
@@ -105,7 +107,7 @@ export class TransactionsPage {
   });
 
   readonly pageSizeOptions = [10, 20, 50, 100];
-  readonly columns = ['date', 'description', 'category', 'account', 'amount'];
+  readonly columns = ['date', 'description', 'category', 'account', 'amount', 'actions'];
 
   constructor() {
     inject(DestroyRef).onDestroy(() => this.request?.unsubscribe());

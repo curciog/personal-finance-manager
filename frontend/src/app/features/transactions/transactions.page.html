@@ -1,4 +1,7 @@
-<h1>Transactions</h1>
+<div class="header">
+  <h1>Transactions</h1>
+  <a mat-flat-button routerLink="/transactions/new">New transaction</a>
+</div>
 
 <!-- Always shown, so a filter can be undone after an error or an empty result. -->
 <form
@@ -113,6 +116,19 @@
           <span [class]="row.type === 'INCOME' ? 'income' : 'expense'">
             {{ row.type === 'INCOME' ? '+' : '-' }}{{ row.amount | currency: 'BRL' }}
           </span>
+        </td>
+      </ng-container>
+
+      <ng-container matColumnDef="actions">
+        <th mat-header-cell *matHeaderCellDef>Actions</th>
+        <td mat-cell *matCellDef="let row">
+          <a
+            mat-button
+            [routerLink]="['/transactions', row.id, 'edit']"
+            [attr.aria-label]="'Edit ' + row.description"
+          >
+            Edit
+          </a>
         </td>
       </ng-container>
 
