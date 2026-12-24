@@ -27,14 +27,29 @@ export interface PageResponse<T> {
   totalPages: number;
 }
 
+// An empty filter is one left out, null or ''.
+export interface TransactionFilters {
+  // Days like 2026-12-24, both included.
+  from?: string | null;
+  to?: string | null;
+  accountId?: string | null;
+  categoryId?: string | null;
+  type?: CategoryType | '' | null;
+}
+
 @Injectable({ providedIn: 'root' })
 export class TransactionService {
   private readonly http = inject(HttpClient);
 
   // Newest first. The API accepts a size from 1 to 100.
-  list(page: number, size: number): Observable<PageResponse<Transaction>> {
+  list(
+    page: number,
+    size: number,
+    filters: TransactionFilters = {},
+  ): Observable<PageResponse<Transaction>> {
+    const filled = Object.entries(filters).filter(([, value]) => value);
     return this.http.get<PageResponse<Transaction>>('/api/v1/transactions', {
-      params: { page, size },
+      params: { ...Object.fromEntries(filled), page, size },
     });
   }
 }
