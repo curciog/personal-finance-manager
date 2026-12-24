@@ -7,6 +7,7 @@ import {
 } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MatPaginatorHarness } from '@angular/material/paginator/testing';
+import { MatSelectHarness } from '@angular/material/select/testing';
 import { Account } from '../accounts/account.service';
 import { Category } from '../categories/category.service';
 import { PageResponse, Transaction } from './transaction.service';
@@ -37,6 +38,8 @@ describe('TransactionsPage', () => {
     active: true,
   };
   const food: Category = { ...salary, id: 'c2', name: 'Food', type: 'EXPENSE', active: false };
+  const otherExpense: Category = { ...salary, id: 'c3', name: 'Other', type: 'EXPENSE' };
+  const otherIncome: Category = { ...salary, id: 'c4', name: 'Other' };
 
   const pay: Transaction = {
     id: 't1',
@@ -73,7 +76,7 @@ describe('TransactionsPage', () => {
 
   const receiveNames = (): void => {
     api.expectOne('/api/v1/accounts').flush([wallet, oldBank]);
-    api.expectOne('/api/v1/categories').flush([salary, food]);
+    api.expectOne('/api/v1/categories').flush([food, otherExpense, otherIncome, salary]);
   };
 
   const receiveFirstPage = async (items: Transaction[], total = items.length): Promise<void> => {
@@ -97,6 +100,39 @@ describe('TransactionsPage', () => {
     await fixture.whenStable();
   };
   const tryAgain = (): void => fixture.nativeElement.querySelector('[role=alert] button').click();
+
+  const select = (control: string): Promise<MatSelectHarness> =>
+    TestbedHarnessEnvironment.loader(fixture).getHarness(
+      MatSelectHarness.with({ selector: `[formControlName=${control}]` }),
+    );
+  const choose = async (control: string, option: string): Promise<void> =>
+    (await select(control)).clickOptions({ text: option });
+  const chosen = async (control: string): Promise<string> => (await select(control)).getValueText();
+  const categoryGroups = async (): Promise<[string, string[]][]> => {
+    const categories = await select('categoryId');
+    await categories.open();
+    return Promise.all(
+      (await categories.getOptionGroups()).map(async (group): Promise<[string, string[]]> => [
+        await group.getLabelText(),
+        await Promise.all((await group.getOptions()).map((option) => option.getText())),
+      ]),
+    );
+  };
+
+  const dateInput = (control: 'from' | 'to'): HTMLInputElement =>
+    fixture.nativeElement.querySelector(`input[formControlName=${control}]`);
+  const setDate = (control: 'from' | 'to', value: string): void => {
+    dateInput(control).value = value;
+    dateInput(control).dispatchEvent(new Event('input'));
+  };
+  const press = async (label: 'Apply' | 'Clear'): Promise<void> => {
+    const buttons: HTMLButtonElement[] = [...fixture.nativeElement.querySelectorAll('button')];
+    buttons.find((button) => button.textContent?.trim() === label)!.click();
+    await fixture.whenStable();
+  };
+  const expectList = (): TestRequest => api.expectOne((r) => r.url === '/api/v1/transactions');
+  const query = ({ request }: TestRequest): Record<string, string> =>
+    Object.fromEntries(new URL(request.urlWithParams, 'http://localhost').searchParams);
 
   beforeEach(() => {
     // Behind UTC, where reading a day as UTC midnight shows the day before.
@@ -233,5 +269,117 @@ describe('TransactionsPage', () => {
     tryAgain();
 
     expectPage(1);
+  });
+
+  describe('filters', () => {
+    it('marks the inactive options and groups the categories by type', async () => {
+      await receiveFirstPage([pay]);
+
+      const accounts = await select('accountId');
+      await accounts.open();
+      const names = await Promise.all((await accounts.getOptions()).map((o) => o.getText()));
+      await accounts.close();
+
+      expect(names).toEqual(['All', 'Wallet', 'Old bank (inactive)']);
+      expect(await categoryGroups()).toEqual([
+        ['Expenses', ['Food (inactive)', 'Other']],
+        ['Income', ['Other', 'Salary']],
+      ]);
+    });
+
+    it('shows only the categories of the chosen type and clears one of the other', async () => {
+      await receiveFirstPage([pay]);
+      await choose('categoryId', 'Salary');
+
+      await choose('type', 'Expense');
+
+      expect(await chosen('categoryId')).toBe('All');
+      expect(await categoryGroups()).toEqual([['Expenses', ['Food (inactive)', 'Other']]]);
+    });
+
+    it('keeps a category of the chosen type', async () => {
+      await receiveFirstPage([pay]);
+      await choose('categoryId', 'Salary');
+
+      await choose('type', 'Income');
+
+      expect(await chosen('categoryId')).toBe('Salary');
+    });
+
+    it('applies the filters from the first page and keeps them when paging', async () => {
+      await receiveFirstPage([pay], 45);
+      await nextPage();
+      expectPage(1).flush(pageOf([lunch], 45));
+      await fixture.whenStable();
+
+      setDate('from', '2026-01-01');
+      setDate('to', '2026-01-31');
+      await choose('accountId', 'Old bank (inactive)');
+      await choose('type', 'Expense');
+      await choose('categoryId', 'Food (inactive)');
+      await press('Apply');
+
+      const filters = {
+        from: '2026-01-01',
+        to: '2026-01-31',
+        accountId: 'a2',
+        categoryId: 'c2',
+        type: 'EXPENSE',
+      };
+      const applied = expectList();
+      expect(query(applied)).toEqual({ ...filters, page: '0', size: '20' });
+      applied.flush(pageOf([lunch], 45));
+      await fixture.whenStable();
+
+      // Edited but not applied, so it must not be sent.
+      setDate('from', '2025-01-01');
+      await nextPage();
+
+      expect(query(expectList())).toEqual({ ...filters, page: '1', size: '20' });
+    });
+
+    it('clears the fields and loads everything from the first page', async () => {
+      await receiveFirstPage([pay]);
+      setDate('from', '2026-01-01');
+      await choose('type', 'Expense');
+      await press('Apply');
+      expectList().flush(pageOf([lunch]));
+      await fixture.whenStable();
+
+      await press('Clear');
+
+      expectPage(0).flush(pageOf([pay]));
+      expect(dateInput('from').value).toBe('');
+      expect(await chosen('type')).toBe('All');
+    });
+
+    it('says that nothing matches when the filters leave the list empty', async () => {
+      await receiveFirstPage([pay]);
+      setDate('to', '2000-01-01');
+      await press('Apply');
+
+      expectList().flush(pageOf([]));
+      await fixture.whenStable();
+
+      expect(text()).toContain('No transactions match these filters.');
+      expect(text()).not.toContain('You do not have any transactions yet.');
+    });
+
+    it('explains and does not send a From after the To', async () => {
+      await receiveFirstPage([pay]);
+      setDate('from', '2026-12-31');
+      setDate('to', '2026-12-01');
+      await press('Apply');
+
+      api.expectNone((r) => r.url === '/api/v1/transactions');
+      expect(text()).toContain('"From" must not be after "To".');
+
+      // The same day on both is a valid range.
+      setDate('to', '2026-12-31');
+      await press('Apply');
+
+      expectList();
+      expect(text()).not.toContain('must not be after');
+    });
   });
 });
