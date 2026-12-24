@@ -584,6 +584,34 @@ describe('TransactionsPage', () => {
       expect(deleteButtons().map((button) => button.disabled)).toEqual([false, false]);
     });
 
+    it('asks once when the button of a row is clicked twice, and again after Cancel', async () => {
+      await receiveFirstPage([pay, lunch]);
+
+      deleteButtons()[1].click();
+      deleteButtons()[1].click();
+      await fixture.whenStable();
+
+      expect(document.querySelectorAll('mat-dialog-container').length).toBe(1);
+      await answer('Cancel');
+      await askToDelete(1);
+      expect(dialog()).not.toBeNull();
+    });
+
+    it('sends one request when Delete is clicked twice in the confirmation', async () => {
+      await receiveFirstPage([pay, lunch]);
+      await askToDelete(1);
+      const confirm = [...dialog()!.querySelectorAll('button')].find(
+        (button) => button.textContent!.trim() === 'Delete',
+      )!;
+
+      confirm.click();
+      confirm.click();
+      await vi.waitFor(() => expect(dialog()).toBeNull());
+      await fixture.whenStable();
+
+      expectDelete('t2');
+    });
+
     it('disables only the button of the row being deleted', async () => {
       await receiveFirstPage([pay, lunch]);
 

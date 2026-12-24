@@ -193,6 +193,11 @@ export class TransactionsPage {
   }
 
   confirmDelete(transaction: Transaction): void {
+    // The focus takes a moment to reach the dialog, and until then a second Enter clicks
+    // the row button again.
+    if (this.dialog.openDialogs.length > 0) {
+      return;
+    }
     this.dialog
       .open<DeleteTransactionDialog, Transaction, boolean>(DeleteTransactionDialog, {
         data: transaction,
