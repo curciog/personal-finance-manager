@@ -111,12 +111,14 @@ describe('TransactionsPage', () => {
   const categoryGroups = async (): Promise<[string, string[]][]> => {
     const categories = await select('categoryId');
     await categories.open();
-    return Promise.all(
+    const groups = await Promise.all(
       (await categories.getOptionGroups()).map(async (group): Promise<[string, string[]]> => [
         await group.getLabelText(),
         await Promise.all((await group.getOptions()).map((option) => option.getText())),
       ]),
     );
+    await categories.close();
+    return groups;
   };
 
   const dateInput = (control: 'from' | 'to'): HTMLInputElement =>
@@ -433,6 +435,84 @@ describe('TransactionsPage', () => {
 
       expectPage(0);
       expect(text()).not.toContain('Enter a complete');
+    });
+
+    it.each([
+      ['from', async () => setDate('from', '2026-01-01'), { from: '2026-01-01' }],
+      ['to', async () => setDate('to', '2026-01-31'), { to: '2026-01-31' }],
+      ['account', () => choose('accountId', 'Wallet'), { accountId: 'a1' }],
+      ['category', () => choose('categoryId', 'Salary'), { categoryId: 'c1' }],
+      ['type', () => choose('type', 'Income'), { type: 'INCOME' }],
+    ])('sends only the %s filter when it is the only one filled', async (_, fill, filter) => {
+      await receiveFirstPage([pay]);
+      await fill();
+
+      await press('Apply');
+
+      expect(query(expectList())).toEqual({ ...filter, page: '0', size: '20' });
+    });
+
+    it('stops sending a select that is put back to All', async () => {
+      await receiveFirstPage([pay]);
+      await choose('accountId', 'Wallet');
+      await choose('type', 'Income');
+      await choose('categoryId', 'Salary');
+      await press('Apply');
+      expectList().flush(pageOf([pay]));
+      await fixture.whenStable();
+
+      await choose('accountId', 'All');
+      await choose('type', 'All');
+      await choose('categoryId', 'All');
+      await press('Apply');
+
+      expect(query(expectList())).toEqual({ page: '0', size: '20' });
+    });
+
+    it('keeps the filters when the page size changes', async () => {
+      await receiveFirstPage([pay]);
+      await choose('type', 'Income');
+      await press('Apply');
+      expectList().flush(pageOf([pay], 45));
+      await fixture.whenStable();
+
+      const harness =
+        await TestbedHarnessEnvironment.loader(fixture).getHarness(MatPaginatorHarness);
+      await harness.setPageSize(50);
+
+      expect(query(expectList())).toEqual({ type: 'INCOME', page: '0', size: '50' });
+    });
+
+    it('offers only income categories for Income, and both groups again for All', async () => {
+      await receiveFirstPage([pay]);
+
+      await choose('type', 'Income');
+      expect(await categoryGroups()).toEqual([['Income', ['Other', 'Salary']]]);
+
+      await choose('type', 'All');
+      expect(await categoryGroups()).toEqual([
+        ['Expenses', ['Food (inactive)', 'Other']],
+        ['Income', ['Other', 'Salary']],
+      ]);
+    });
+
+    it('goes to the first page on Clear, and pages without filters afterwards', async () => {
+      await receiveFirstPage([pay]);
+      await choose('type', 'Income');
+      await press('Apply');
+      expectList().flush(pageOf([pay], 45));
+      await fixture.whenStable();
+      await nextPage();
+      expectList().flush(pageOf([pay], 45));
+      await fixture.whenStable();
+
+      await press('Clear');
+      expectPage(0).flush(pageOf([lunch], 45));
+      await fixture.whenStable();
+      expect(cells(1)).toContain('Lunch');
+
+      await nextPage();
+      expectPage(1);
     });
   });
 });
