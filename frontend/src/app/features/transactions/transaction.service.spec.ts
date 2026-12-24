@@ -81,6 +81,12 @@ describe('TransactionService', () => {
     expect(request.body).toEqual(data);
   });
 
+  it('deletes a transaction by id', () => {
+    service.delete('t1').subscribe();
+
+    api.expectOne({ method: 'DELETE', url: '/api/v1/transactions/t1' });
+  });
+
   it('does not send the id or the type, even when given a whole transaction', () => {
     service.create(saved).subscribe();
     service.update('t1', saved).subscribe();

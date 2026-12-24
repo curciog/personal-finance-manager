@@ -74,4 +74,9 @@ export class TransactionService {
   update(id: string, data: TransactionData): Observable<Transaction> {
     return this.http.put<Transaction>(`/api/v1/transactions/${id}`, requestBody(data));
   }
+
+  // Removes it for good: unlike accounts and categories, there is nothing to reactivate.
+  delete(id: string): Observable<void> {
+    return this.http.delete<void>(`/api/v1/transactions/${id}`);
+  }
 }
