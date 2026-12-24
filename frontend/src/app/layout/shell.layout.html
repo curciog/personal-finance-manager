@@ -49,6 +49,17 @@
         <mat-icon matListItemIcon>category</mat-icon>
         <span matListItemTitle>Categories</span>
       </a>
+      <a
+        mat-list-item
+        routerLink="/transactions"
+        routerLinkActive
+        #transactions="routerLinkActive"
+        [activated]="transactions.isActive"
+        (click)="isMobile() && drawer.close()"
+      >
+        <mat-icon matListItemIcon>receipt_long</mat-icon>
+        <span matListItemTitle>Transactions</span>
+      </a>
     </mat-nav-list>
   </mat-sidenav>
 

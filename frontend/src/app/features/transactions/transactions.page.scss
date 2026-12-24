@@ -1,0 +1,34 @@
+.message {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 48px 16px;
+  text-align: center;
+}
+
+.table {
+  overflow-x: auto;
+}
+
+// Keeps the columns readable on small screens, where the wrapper scrolls instead.
+table {
+  min-width: max(700px, 100%);
+}
+
+.date,
+.number {
+  white-space: nowrap;
+}
+
+.number {
+  text-align: right;
+}
+
+.income {
+  color: #146c2e;
+}
+
+.expense {
+  color: var(--mat-sys-error);
+}

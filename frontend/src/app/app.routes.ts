@@ -49,6 +49,11 @@ export const routes: Routes = [
         loadComponent: () =>
           import('./features/categories/category-form.page').then((m) => m.CategoryFormPage),
       },
+      {
+        path: 'transactions',
+        loadComponent: () =>
+          import('./features/transactions/transactions.page').then((m) => m.TransactionsPage),
+      },
     ],
   },
   { path: '**', redirectTo: '' },

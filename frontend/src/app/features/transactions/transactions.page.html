@@ -1,0 +1,65 @@
+<h1>Transactions</h1>
+
+@if (status() === 'loading') {
+  <div class="message">
+    <mat-spinner diameter="40" aria-label="Loading transactions" />
+  </div>
+} @else if (status() === 'error') {
+  <div class="message" role="alert">
+    <p>Could not load your transactions.</p>
+    <button mat-flat-button type="button" (click)="load()">Try again</button>
+  </div>
+} @else if (total() === 0) {
+  <div class="message">
+    <p>You do not have any transactions yet.</p>
+  </div>
+} @else {
+  <div class="table">
+    <table mat-table [dataSource]="rows()">
+      <ng-container matColumnDef="date">
+        <th mat-header-cell *matHeaderCellDef>Date</th>
+        <td mat-cell *matCellDef="let row" class="date">{{ row.transactionDate | date }}</td>
+      </ng-container>
+
+      <ng-container matColumnDef="description">
+        <th mat-header-cell *matHeaderCellDef>Description</th>
+        <td mat-cell *matCellDef="let row">{{ row.description }}</td>
+      </ng-container>
+
+      <ng-container matColumnDef="category">
+        <th mat-header-cell *matHeaderCellDef>Category</th>
+        <td mat-cell *matCellDef="let row">{{ row.categoryName }}</td>
+      </ng-container>
+
+      <ng-container matColumnDef="account">
+        <th mat-header-cell *matHeaderCellDef>Account</th>
+        <td mat-cell *matCellDef="let row">{{ row.accountName }}</td>
+      </ng-container>
+
+      <ng-container matColumnDef="amount">
+        <th mat-header-cell *matHeaderCellDef class="number">Amount</th>
+        <td mat-cell *matCellDef="let row" class="number">
+          <!-- The sign says the same as the color, for who cannot tell the colors apart. -->
+          <span [class]="row.type === 'INCOME' ? 'income' : 'expense'">
+            {{ row.type === 'INCOME' ? '+' : '-' }}{{ row.amount | currency: 'BRL' }}
+          </span>
+        </td>
+      </ng-container>
+
+      <tr mat-header-row *matHeaderRowDef="columns"></tr>
+      <tr mat-row *matRowDef="let row; columns: columns"></tr>
+    </table>
+  </div>
+}
+
+<!-- Stays while another page loads, so the page can be changed again. -->
+@if (total() > 0) {
+  <mat-paginator
+    aria-label="Pages of transactions"
+    [length]="total()"
+    [pageIndex]="pageIndex()"
+    [pageSize]="pageSize()"
+    [pageSizeOptions]="pageSizeOptions"
+    (page)="changePage($event)"
+  />
+}
