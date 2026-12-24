@@ -18,11 +18,13 @@ export interface Account {
   description: string | null;
   type: AccountType;
   initialBalance: number;
+  currentBalance: number;
   active: boolean;
 }
 
-// The fields the user fills in. The API sets the id and changes active in its own endpoints.
-export type AccountData = Omit<Account, 'id' | 'active'>;
+// The fields the user fills in. The API sets the id, calculates the current balance and changes
+// active in its own endpoints.
+export type AccountData = Omit<Account, 'id' | 'currentBalance' | 'active'>;
 
 @Injectable({ providedIn: 'root' })
 export class AccountService {

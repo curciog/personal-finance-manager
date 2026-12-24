@@ -1,0 +1,237 @@
+import { formatDate, Location } from '@angular/common';
+import { HttpErrorResponse } from '@angular/common/http';
+import { Component, computed, DestroyRef, inject, signal } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
+import {
+  AbstractControl,
+  NonNullableFormBuilder,
+  ReactiveFormsModule,
+  ValidationErrors,
+  Validators,
+} from '@angular/forms';
+import { MatButtonModule } from '@angular/material/button';
+import { MatFormFieldModule } from '@angular/material/form-field';
+import { MatInputModule } from '@angular/material/input';
+import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
+import { MatSelectModule } from '@angular/material/select';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { forkJoin, of, Subscription, tap } from 'rxjs';
+import { Account, AccountService } from '../accounts/account.service';
+import { Category, CategoryService, CategoryType } from '../categories/category.service';
+import { Transaction, TransactionData, TransactionService } from './transaction.service';
+
+// Up to 999999999999.99, far below where a JavaScript number starts losing cents. A comma or a dot
+// separates the cents, and there is no thousands separator.
+const AMOUNT_PATTERN = /^\d{1,12}([.,]\d{1,2})?$/;
+
+function toNumber(amount: string): number {
+  return Number(amount.trim().replace(',', '.'));
+}
+
+// The amount is typed as text: a number input reads "10,50" as 1050 in a browser set to English.
+function validAmount({ value }: AbstractControl<string>): ValidationErrors | null {
+  if (!value) {
+    return null;
+  }
+  return AMOUNT_PATTERN.test(value.trim()) && toNumber(value) > 0 ? null : { amount: true };
+}
+
+// The local day. toISOString() gives the UTC one, which at night in Brazil is already tomorrow.
+function today(): string {
+  return formatDate(new Date(), 'yyyy-MM-dd', 'en-US');
+}
+
+@Component({
+  selector: 'app-transaction-form-page',
+  imports: [
+    ReactiveFormsModule,
+    RouterLink,
+    MatButtonModule,
+    MatFormFieldModule,
+    MatInputModule,
+    MatProgressSpinnerModule,
+    MatSelectModule,
+  ],
+  templateUrl: './transaction-form.page.html',
+  styleUrl: './transaction-form.page.scss',
+})
+export class TransactionFormPage {
+  private readonly transactionService = inject(TransactionService);
+  private readonly accountService = inject(AccountService);
+  private readonly categoryService = inject(CategoryService);
+  private readonly router = inject(Router);
+  private readonly location = inject(Location);
+  private request?: Subscription;
+  // Changes when the page moves to another transaction or is closed, so a late save does not act on
+  // it.
+  private view = 0;
+  // Null until the transaction exists.
+  private readonly id = signal<string | null>(null);
+  // As the API has it. Its account and category stay as options even if inactive.
+  private readonly stored = signal<Transaction | null>(null);
+  private readonly accounts = signal<Account[]>([]);
+  private readonly categories = signal<Category[]>([]);
+
+  readonly editing = computed(() => this.id() !== null);
+  readonly status = signal<'loading' | 'error' | 'notFound' | 'ready'>('loading');
+  readonly saving = signal(false);
+  readonly errorMessage = signal('');
+
+  readonly form = inject(NonNullableFormBuilder).group({
+    // Only filters the categories. The API takes the type from the category.
+    type: ['EXPENSE' as CategoryType],
+    accountId: ['', Validators.required],
+    categoryId: ['', Validators.required],
+    // The pattern rejects a description made only of spaces, as the API does.
+    description: ['', [Validators.required, Validators.pattern(/\S/), Validators.maxLength(150)]],
+    amount: ['', [Validators.required, validAmount]],
+    transactionDate: ['', Validators.required],
+    notes: ['', Validators.maxLength(500)],
+  });
+
+  private readonly type = toSignal(this.form.controls.type.valueChanges, {
+    initialValue: this.form.controls.type.value,
+  });
+  readonly noActiveAccount = computed(() => !this.accounts().some((account) => account.active));
+  readonly accountOptions = computed(() =>
+    this.accounts().filter((account) => account.active || account.id === this.stored()?.accountId),
+  );
+  readonly categoryOptions = computed(() =>
+    this.categories().filter(
+      (category) =>
+        category.type === this.type() &&
+        (category.active || category.id === this.stored()?.categoryId),
+    ),
+  );
+
+  constructor() {
+    inject(DestroyRef).onDestroy(() => {
+      this.view++;
+      // A save keeps running, because it was already sent and may have changed data.
+      this.request?.unsubscribe();
+    });
+    // Subscribes because the router reuses the page when only the id changes.
+    inject(ActivatedRoute).paramMap.subscribe((params) => {
+      this.id.set(params.get('id'));
+      this.load();
+    });
+  }
+
+  load(): void {
+    // A late response for the previous id must not fill the form.
+    this.request?.unsubscribe();
+    this.view++;
+    this.saving.set(false);
+    this.errorMessage.set('');
+    this.stored.set(null);
+    this.form.reset({ transactionDate: today() });
+    this.status.set('loading');
+
+    const id = this.id();
+    // Only the transaction request can tell that there is no such transaction. A list failing
+    // with the same status is an error that trying again may solve.
+    let notFound = false;
+    const transaction$ =
+      id === null
+        ? of(null)
+        : this.transactionService.get(id).pipe(
+            tap({
+              // The API answers 400 for an id that is not even a UUID.
+              error: ({ status }: HttpErrorResponse) =>
+                (notFound = status === 404 || status === 400),
+            }),
+          );
+    this.request = forkJoin({
+      accounts: this.accountService.list(),
+      categories: this.categoryService.list(),
+      transaction: transaction$,
+    }).subscribe({
+      next: ({ accounts, categories, transaction }) => {
+        this.accounts.set(accounts);
+        this.categories.set(categories);
+        if (transaction) {
+          this.stored.set(transaction);
+          const { type, accountId, categoryId, description, transactionDate } = transaction;
+          this.form.reset({
+            type,
+            accountId,
+            categoryId,
+            description,
+            amount: transaction.amount.toFixed(2),
+            transactionDate,
+            notes: transaction.notes ?? '',
+          });
+        }
+        this.status.set('ready');
+      },
+      error: () => this.status.set(notFound ? 'notFound' : 'error'),
+    });
+  }
+
+  save(): void {
+    if (this.form.invalid || this.saving()) {
+      this.form.markAllAsTouched();
+      return;
+    }
+    this.saving.set(true);
+    this.errorMessage.set('');
+
+    const { accountId, categoryId, description, amount, transactionDate, notes } =
+      this.form.getRawValue();
+    const data: TransactionData = {
+      accountId,
+      categoryId,
+      description,
+      amount: toNumber(amount),
+      transactionDate,
+      notes: notes || null,
+    };
+    const view = this.view;
+    const id = this.id();
+    const request =
+      id === null ? this.transactionService.create(data) : this.transactionService.update(id, data);
+    request.subscribe({
+      next: (transaction) => {
+        if (view === this.view) {
+          // Saving again after a failed navigation must not create a second transaction.
+          this.id.set(transaction.id);
+          this.stored.set(transaction);
+          this.openList();
+        }
+      },
+      error: (error: HttpErrorResponse) => {
+        if (view === this.view) {
+          this.saving.set(false);
+          this.errorMessage.set(this.messageFor(error));
+        }
+      },
+    });
+  }
+
+  optionLabel({ name, active }: Account | Category): string {
+    return active ? name : `${name} (inactive)`;
+  }
+
+  private messageFor({ status, error }: HttpErrorResponse): string {
+    if (status === 0 || status >= 500) {
+      return 'Could not reach the service. Please try again later.';
+    }
+    // On a conflict the API says which one happened, such as an account deactivated meanwhile.
+    const conflict: string | undefined = status === 409 ? error?.detail : undefined;
+    return conflict || 'Could not save the transaction. Check the data and try again.';
+  }
+
+  private async openList(): Promise<void> {
+    const view = this.view;
+    const opened = await this.router.navigate(['/transactions']).catch(() => false);
+    if (!opened && view === this.view) {
+      // Reloading must reopen the saved transaction, not an empty form. This has to run after the
+      // failed navigation, because the router restores the previous URL when one fails.
+      this.location.replaceState(`/transactions/${this.id()}/edit`);
+      this.saving.set(false);
+      this.errorMessage.set(
+        'Transaction saved, but the list could not be opened. Please reload and open Transactions.',
+      );
+    }
+  }
+}

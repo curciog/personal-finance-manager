@@ -23,7 +23,7 @@ export class AccountsPage {
   // Ids of the accounts waiting for the server, so only their buttons are disabled.
   readonly updating = signal<ReadonlySet<string>>(new Set());
 
-  readonly columns = ['name', 'type', 'initialBalance', 'active', 'actions'];
+  readonly columns = ['name', 'type', 'initialBalance', 'currentBalance', 'active', 'actions'];
 
   constructor() {
     this.load();
