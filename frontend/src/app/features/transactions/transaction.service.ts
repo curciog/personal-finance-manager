@@ -17,6 +17,9 @@ export interface Transaction {
   notes: string | null;
 }
 
+// The fields the user fills in. The API sets the id and takes the type from the category.
+export type TransactionData = Omit<Transaction, 'id' | 'type'>;
+
 // Named as in the API, to not be confused with the page components.
 export interface PageResponse<T> {
   items: T[];
@@ -37,6 +40,13 @@ export interface TransactionFilters {
   type?: CategoryType | '' | null;
 }
 
+// Copies field by field because a whole Transaction is also accepted as TransactionData, and its
+// id and type would go along.
+function requestBody(data: TransactionData): TransactionData {
+  const { accountId, categoryId, description, amount, transactionDate, notes } = data;
+  return { accountId, categoryId, description, amount, transactionDate, notes };
+}
+
 @Injectable({ providedIn: 'root' })
 export class TransactionService {
   private readonly http = inject(HttpClient);
@@ -51,5 +61,17 @@ export class TransactionService {
     return this.http.get<PageResponse<Transaction>>('/api/v1/transactions', {
       params: { ...Object.fromEntries(filled), page, size },
     });
+  }
+
+  get(id: string): Observable<Transaction> {
+    return this.http.get<Transaction>(`/api/v1/transactions/${id}`);
+  }
+
+  create(data: TransactionData): Observable<Transaction> {
+    return this.http.post<Transaction>('/api/v1/transactions', requestBody(data));
+  }
+
+  update(id: string, data: TransactionData): Observable<Transaction> {
+    return this.http.put<Transaction>(`/api/v1/transactions/${id}`, requestBody(data));
   }
 }

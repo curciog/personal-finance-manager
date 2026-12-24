@@ -1,11 +1,21 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
-import { TransactionService } from './transaction.service';
+import { Transaction, TransactionData, TransactionService } from './transaction.service';
 
 describe('TransactionService', () => {
   let service: TransactionService;
   let api: HttpTestingController;
+
+  const data: TransactionData = {
+    accountId: 'a1',
+    categoryId: 'c1',
+    description: 'Lunch',
+    amount: 10.5,
+    transactionDate: '2026-12-24',
+    notes: null,
+  };
+  const saved: Transaction = { ...data, id: 't1', type: 'EXPENSE' };
 
   // Read from the URL, which is what actually goes to the server.
   const sentParams = (): Record<string, string> => {
@@ -49,5 +59,33 @@ describe('TransactionService', () => {
       .subscribe();
 
     expect(sentParams()).toEqual({ from: '2026-12-01', page: '0', size: '20' });
+  });
+
+  it('gets one transaction by id', () => {
+    service.get('t1').subscribe();
+
+    api.expectOne({ method: 'GET', url: '/api/v1/transactions/t1' });
+  });
+
+  it('creates a transaction', () => {
+    service.create(data).subscribe();
+
+    const { request } = api.expectOne({ method: 'POST', url: '/api/v1/transactions' });
+    expect(request.body).toEqual(data);
+  });
+
+  it('updates a transaction', () => {
+    service.update('t1', data).subscribe();
+
+    const { request } = api.expectOne({ method: 'PUT', url: '/api/v1/transactions/t1' });
+    expect(request.body).toEqual(data);
+  });
+
+  it('does not send the id or the type, even when given a whole transaction', () => {
+    service.create(saved).subscribe();
+    service.update('t1', saved).subscribe();
+
+    expect(api.expectOne({ method: 'POST' }).request.body).toEqual(data);
+    expect(api.expectOne({ method: 'PUT' }).request.body).toEqual(data);
   });
 });
