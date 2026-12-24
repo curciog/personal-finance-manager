@@ -111,6 +111,24 @@ describe('TransactionFormPage', () => {
     return texts;
   };
 
+  // Found by the label, as a user would, so a field bound to the wrong control is noticed.
+  const input = (label: string): HTMLInputElement =>
+    [...fixture.nativeElement.querySelectorAll('mat-form-field')]
+      .find((field: HTMLElement) => field.querySelector('mat-label')!.textContent!.trim() === label)
+      .querySelector('input, textarea');
+  const write = (label: string, value: string): void => {
+    input(label).value = value;
+    input(label).dispatchEvent(new Event('input'));
+  };
+  const clickSave = async (): Promise<void> => {
+    fixture.nativeElement.querySelector('button[type=submit]').click();
+    await fixture.whenStable();
+  };
+  const fieldErrors = (): string[] =>
+    [...fixture.nativeElement.querySelectorAll('mat-error')].map((error) =>
+      (error as HTMLElement).textContent!.replace(/\s+/g, ' ').trim(),
+    );
+
   beforeEach(() => {
     TestBed.configureTestingModule({
       providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()],
@@ -169,46 +187,77 @@ describe('TransactionFormPage', () => {
   });
 
   it.each([
-    ['', false],
-    ['   ', false],
-    ['a'.repeat(150), true],
-    ['a'.repeat(151), false],
-  ])('validates the description "%s"', async (description, valid) => {
-    await openNew();
-    page.form.setValue({ ...filled, description });
-
-    expect(page.form.valid).toBe(valid);
-  });
-
-  it.each([
-    ['0.01', true],
-    ['0,01', true],
-    ['10', true],
-    ['999999999999,99', true],
-    ['', false],
-    ['0', false],
-    ['0,00', false],
-    ['-1', false],
-    ['10,505', false],
-    ['1000000000000', false],
-    ['1.234,56', false],
-    ['1e3', false],
-  ])('validates the amount "%s"', async (amount, valid) => {
-    await openNew();
-    page.form.setValue({ ...filled, amount });
-
-    expect(page.form.valid).toBe(valid);
-  });
-
-  it.each([
-    ['transactionDate', '', false],
-    ['notes', 'a'.repeat(500), true],
-    ['notes', 'a'.repeat(501), false],
-  ])('validates the field %s', async (field, value, valid) => {
+    ['accountId', '', 'Choose an account.'],
+    ['categoryId', '', 'Choose a category.'],
+    ['description', '', 'Description is required.'],
+    ['description', '   ', 'Description is required.'],
+    ['description', 'a'.repeat(151), 'Use at most 150 characters.'],
+    ['amount', '', 'Amount is required.'],
+    ['amount', '0', 'Use 0.01 to 999999999999.99, up to 2 decimals, no thousands separator.'],
+    ['amount', '0,00', 'Use 0.01 to 999999999999.99, up to 2 decimals, no thousands separator.'],
+    ['amount', '-1', 'Use 0.01 to 999999999999.99, up to 2 decimals, no thousands separator.'],
+    ['amount', '10,505', 'Use 0.01 to 999999999999.99, up to 2 decimals, no thousands separator.'],
+    [
+      'amount',
+      '1000000000000',
+      'Use 0.01 to 999999999999.99, up to 2 decimals, no thousands separator.',
+    ],
+    [
+      'amount',
+      '1.234,56',
+      'Use 0.01 to 999999999999.99, up to 2 decimals, no thousands separator.',
+    ],
+    ['amount', '1e3', 'Use 0.01 to 999999999999.99, up to 2 decimals, no thousands separator.'],
+    ['transactionDate', '', 'Enter a valid date.'],
+    ['notes', 'a'.repeat(501), 'Use at most 500 characters.'],
+  ])('does not send with %s "%s", and says why', async (field, value, message) => {
     await openNew();
     page.form.setValue({ ...filled, [field]: value });
 
-    expect(page.form.valid).toBe(valid);
+    await clickSave();
+
+    api.expectNone('/api/v1/transactions');
+    expect(fieldErrors()).toEqual([message]);
+  });
+
+  it.each([
+    ['description', 'a'.repeat(150)],
+    ['amount', '0.01'],
+    ['amount', '0,01'],
+    ['amount', '10'],
+    ['amount', '999999999999,99'],
+    ['notes', 'a'.repeat(500)],
+  ])('sends with %s "%s"', async (field, value) => {
+    await openNew();
+    page.form.setValue({ ...filled, [field]: value });
+
+    await clickSave();
+
+    api.expectOne('/api/v1/transactions');
+    expect(fieldErrors()).toEqual([]);
+  });
+
+  it('sends what was filled on the screen', async () => {
+    await openNew();
+    await choose('type', 'Income');
+    await choose('accountId', 'Wallet');
+    await choose('categoryId', 'Salary');
+    write('Description', 'December pay');
+    write('Amount', '1234,56');
+    write('Date', '2026-12-05');
+    write('Notes (optional)', 'With bonus');
+
+    await clickSave();
+
+    const { request } = api.expectOne({ method: 'POST', url: '/api/v1/transactions' });
+    expect(request.body).toEqual({
+      accountId: 'a1',
+      categoryId: 'c4',
+      description: 'December pay',
+      amount: 1234.56,
+      transactionDate: '2026-12-05',
+      notes: 'With bonus',
+    });
   });
 
   it('creates the transaction, without the type, and returns to the list', async () => {
@@ -232,19 +281,30 @@ describe('TransactionFormPage', () => {
     expect(request.serializeBody()).toContain('"amount":999999999999.99,');
   });
 
-  it('fills the form and updates that transaction', async () => {
-    await openOld();
-    expect(page.form.getRawValue()).toEqual({
-      ...filled,
-      accountId: 'a2',
-      categoryId: 'c2',
-      amount: '10.50',
-    });
+  it('shows the loaded transaction and saves what was changed', async () => {
+    createPage('t1');
+    receiveLists();
+    api.expectOne('/api/v1/transactions/t1').flush({ ...old, notes: 'Paid in cash' });
+    await fixture.whenStable();
 
-    page.save();
+    expect(await chosen('type')).toBe('Expense');
+    expect(
+      ['Description', 'Amount', 'Date', 'Notes (optional)'].map((label) => input(label).value),
+    ).toEqual(['Lunch', '10.50', '2026-12-24', 'Paid in cash']);
+
+    write('Description', 'Dinner');
+    write('Amount', '20');
+    await clickSave();
 
     const request = api.expectOne({ method: 'PUT', url: '/api/v1/transactions/t1' });
-    expect(request.request.body).toEqual({ ...sent, accountId: 'a2', categoryId: 'c2' });
+    expect(request.request.body).toEqual({
+      ...sent,
+      accountId: 'a2',
+      categoryId: 'c2',
+      description: 'Dinner',
+      amount: 20,
+      notes: 'Paid in cash',
+    });
     request.flush(old);
     expect(navigate).toHaveBeenCalledWith(['/transactions']);
   });
