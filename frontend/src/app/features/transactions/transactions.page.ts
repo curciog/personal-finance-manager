@@ -76,6 +76,8 @@ export class TransactionsPage {
   readonly lists = signal<Lists | null>(null);
   // Tells an empty result of the filters from having no transactions at all.
   readonly filtered = signal(false);
+  // A date half typed or impossible, like April 31, stays on screen while its value is ''.
+  readonly incompleteDate = signal(false);
 
   readonly form = inject(NonNullableFormBuilder).group(
     {
@@ -94,10 +96,12 @@ export class TransactionsPage {
   readonly categoryGroups = computed(() => {
     const type = this.selectedType();
     const categories = this.lists()?.categories ?? [];
-    return CATEGORY_GROUPS.filter((group) => !type || group.type === type).map((group) => ({
-      ...group,
-      categories: categories.filter((category) => category.type === group.type),
-    }));
+    return CATEGORY_GROUPS.filter((group) => !type || group.type === type)
+      .map((group) => ({
+        ...group,
+        categories: categories.filter((category) => category.type === group.type),
+      }))
+      .filter((group) => group.categories.length > 0);
   });
 
   readonly pageSizeOptions = [10, 20, 50, 100];
@@ -142,14 +146,17 @@ export class TransactionsPage {
     });
   }
 
-  apply(): void {
-    if (this.form.invalid) {
+  apply(incompleteDate = false): void {
+    this.incompleteDate.set(incompleteDate);
+    if (this.form.invalid || incompleteDate) {
       return;
     }
     this.filters = this.form.getRawValue();
     this.filtered.set(Object.values(this.filters).some(Boolean));
     // The page being shown may not exist with other filters.
     this.pageIndex.set(0);
+    // The count belongs to the previous filters.
+    this.total.set(0);
     this.load();
   }
 

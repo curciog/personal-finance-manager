@@ -125,9 +125,12 @@ describe('TransactionsPage', () => {
     dateInput(control).value = value;
     dateInput(control).dispatchEvent(new Event('input'));
   };
+  const button = (label: 'Apply' | 'Clear'): HTMLButtonElement | undefined =>
+    [...fixture.nativeElement.querySelectorAll('button')].find(
+      (item: HTMLButtonElement) => item.textContent?.trim() === label,
+    );
   const press = async (label: 'Apply' | 'Clear'): Promise<void> => {
-    const buttons: HTMLButtonElement[] = [...fixture.nativeElement.querySelectorAll('button')];
-    buttons.find((button) => button.textContent?.trim() === label)!.click();
+    button(label)!.click();
     await fixture.whenStable();
   };
   const expectList = (): TestRequest => api.expectOne((r) => r.url === '/api/v1/transactions');
@@ -341,7 +344,10 @@ describe('TransactionsPage', () => {
     it('clears the fields and loads everything from the first page', async () => {
       await receiveFirstPage([pay]);
       setDate('from', '2026-01-01');
+      setDate('to', '2026-01-31');
+      await choose('accountId', 'Wallet');
       await choose('type', 'Expense');
+      await choose('categoryId', 'Food (inactive)');
       await press('Apply');
       expectList().flush(pageOf([lunch]));
       await fixture.whenStable();
@@ -349,8 +355,10 @@ describe('TransactionsPage', () => {
       await press('Clear');
 
       expectPage(0).flush(pageOf([pay]));
-      expect(dateInput('from').value).toBe('');
-      expect(await chosen('type')).toBe('All');
+      expect([dateInput('from').value, dateInput('to').value]).toEqual(['', '']);
+      expect([await chosen('accountId'), await chosen('type'), await chosen('categoryId')]).toEqual(
+        ['All', 'All', 'All'],
+      );
     });
 
     it('says that nothing matches when the filters leave the list empty', async () => {
@@ -380,6 +388,51 @@ describe('TransactionsPage', () => {
 
       expectList();
       expect(text()).not.toContain('must not be after');
+    });
+
+    it('keeps the bar while the first load runs and after it fails', async () => {
+      await fixture.whenStable();
+      expect([button('Apply'), button('Clear')]).not.toContain(undefined);
+
+      receiveNames();
+      expectPage().flush(null, { status: 500, statusText: 'Server Error' });
+      await fixture.whenStable();
+
+      expect([button('Apply'), button('Clear')]).not.toContain(undefined);
+    });
+
+    it('drops the count of the old filters, and lets a failed filter be undone', async () => {
+      await receiveFirstPage([pay], 45);
+      await choose('type', 'Expense');
+      await press('Apply');
+      expect(paginator()).toBeNull();
+
+      expectList().flush(null, { status: 500, statusText: 'Server Error' });
+      await fixture.whenStable();
+      expect(paginator()).toBeNull();
+
+      await press('Clear');
+      expectPage(0).flush(pageOf([pay], 45));
+      await fixture.whenStable();
+
+      expect(cells(1)).toContain('December pay');
+      expect(paginator()).not.toBeNull();
+    });
+
+    it('explains and does not send a date the browser cannot read', async () => {
+      await receiveFirstPage([pay]);
+      // What Chrome reports for April 31, which jsdom does not reproduce.
+      Object.defineProperty(dateInput('from'), 'validity', { value: { badInput: true } });
+
+      await press('Apply');
+
+      api.expectNone((r) => r.url === '/api/v1/transactions');
+      expect(text()).toContain('Enter a complete, valid date or leave it empty.');
+
+      await press('Clear');
+
+      expectPage(0);
+      expect(text()).not.toContain('Enter a complete');
     });
   });
 });

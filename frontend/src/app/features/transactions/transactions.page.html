@@ -1,60 +1,67 @@
 <h1>Transactions</h1>
 
-@if (lists(); as lists) {
-  <form class="filters" [formGroup]="form" (ngSubmit)="apply()">
-    <!-- The max keeps the year with four digits, which is what the API reads. -->
-    <mat-form-field subscriptSizing="dynamic">
-      <mat-label>From</mat-label>
-      <input matInput type="date" max="9999-12-31" formControlName="from" />
-    </mat-form-field>
+<!-- Always shown, so a filter can be undone after an error or an empty result. -->
+<form
+  class="filters"
+  [formGroup]="form"
+  (ngSubmit)="apply(from.validity.badInput || to.validity.badInput)"
+  (input)="incompleteDate.set(false)"
+>
+  <!-- The max keeps the year with four digits, which is what the API reads. -->
+  <mat-form-field subscriptSizing="dynamic">
+    <mat-label>From</mat-label>
+    <input matInput type="date" max="9999-12-31" formControlName="from" #from />
+  </mat-form-field>
 
-    <mat-form-field subscriptSizing="dynamic">
-      <mat-label>To</mat-label>
-      <input matInput type="date" max="9999-12-31" formControlName="to" />
-    </mat-form-field>
+  <mat-form-field subscriptSizing="dynamic">
+    <mat-label>To</mat-label>
+    <input matInput type="date" max="9999-12-31" formControlName="to" #to />
+  </mat-form-field>
 
-    <mat-form-field subscriptSizing="dynamic">
-      <mat-label>Account</mat-label>
-      <mat-select formControlName="accountId" [panelWidth]="null">
-        <mat-option value="">All</mat-option>
-        @for (account of lists.accounts; track account.id) {
-          <mat-option [value]="account.id">{{ optionLabel(account) }}</mat-option>
-        }
-      </mat-select>
-    </mat-form-field>
+  <mat-form-field subscriptSizing="dynamic">
+    <mat-label>Account</mat-label>
+    <mat-select formControlName="accountId" [panelWidth]="null">
+      <mat-option value="">All</mat-option>
+      @for (account of lists()?.accounts; track account.id) {
+        <mat-option [value]="account.id">{{ optionLabel(account) }}</mat-option>
+      }
+    </mat-select>
+  </mat-form-field>
 
-    <mat-form-field subscriptSizing="dynamic">
-      <mat-label>Category</mat-label>
-      <mat-select formControlName="categoryId" [panelWidth]="null">
-        <mat-option value="">All</mat-option>
-        @for (group of categoryGroups(); track group.type) {
-          <mat-optgroup [label]="group.title">
-            @for (category of group.categories; track category.id) {
-              <mat-option [value]="category.id">{{ optionLabel(category) }}</mat-option>
-            }
-          </mat-optgroup>
-        }
-      </mat-select>
-    </mat-form-field>
+  <mat-form-field subscriptSizing="dynamic">
+    <mat-label>Category</mat-label>
+    <mat-select formControlName="categoryId" [panelWidth]="null">
+      <mat-option value="">All</mat-option>
+      @for (group of categoryGroups(); track group.type) {
+        <mat-optgroup [label]="group.title">
+          @for (category of group.categories; track category.id) {
+            <mat-option [value]="category.id">{{ optionLabel(category) }}</mat-option>
+          }
+        </mat-optgroup>
+      }
+    </mat-select>
+  </mat-form-field>
 
-    <mat-form-field subscriptSizing="dynamic">
-      <mat-label>Type</mat-label>
-      <mat-select formControlName="type">
-        <mat-option value="">All</mat-option>
-        <mat-option value="EXPENSE">Expense</mat-option>
-        <mat-option value="INCOME">Income</mat-option>
-      </mat-select>
-    </mat-form-field>
+  <mat-form-field subscriptSizing="dynamic">
+    <mat-label>Type</mat-label>
+    <mat-select formControlName="type">
+      <mat-option value="">All</mat-option>
+      <mat-option value="EXPENSE">Expense</mat-option>
+      <mat-option value="INCOME">Income</mat-option>
+    </mat-select>
+  </mat-form-field>
 
-    <div class="buttons">
-      <button mat-flat-button type="submit">Apply</button>
-      <button mat-button type="button" (click)="clear()">Clear</button>
-    </div>
-  </form>
+  <div class="buttons">
+    <button mat-flat-button type="submit">Apply</button>
+    <button mat-button type="button" (click)="clear()">Clear</button>
+  </div>
+</form>
 
-  @if (form.hasError('datesOutOfOrder')) {
-    <p class="error" role="alert">"From" must not be after "To".</p>
-  }
+@if (form.hasError('datesOutOfOrder')) {
+  <p class="error" role="alert">"From" must not be after "To".</p>
+}
+@if (incompleteDate()) {
+  <p class="error" role="alert">Enter a complete, valid date or leave it empty.</p>
 }
 
 @if (status() === 'loading') {
