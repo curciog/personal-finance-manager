@@ -1,6 +1,7 @@
 package com.pfm.account;
 
 import com.pfm.account.dto.AccountResponse;
+import com.pfm.account.dto.AccountStatus;
 import com.pfm.account.dto.CreateAccountRequest;
 import com.pfm.account.dto.UpdateAccountRequest;
 import org.springframework.http.HttpStatus;
@@ -52,6 +53,13 @@ public class AccountService {
     @Transactional(readOnly = true)
     public AccountResponse get(UUID userId, UUID id) {
         return toCurrentResponse(findOwned(userId, id));
+    }
+
+    /** Same ownership check as {@link #get}, for callers that do not need the balance. */
+    @Transactional(readOnly = true)
+    public AccountStatus getStatus(UUID userId, UUID id) {
+        Account account = findOwned(userId, id);
+        return new AccountStatus(account.getId(), account.isActive());
     }
 
     @Transactional

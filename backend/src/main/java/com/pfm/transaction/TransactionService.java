@@ -1,7 +1,7 @@
 package com.pfm.transaction;
 
 import com.pfm.account.AccountService;
-import com.pfm.account.dto.AccountResponse;
+import com.pfm.account.dto.AccountStatus;
 import com.pfm.category.CategoryService;
 import com.pfm.category.CategoryType;
 import com.pfm.category.dto.CategoryResponse;
@@ -41,7 +41,7 @@ public class TransactionService {
     @Transactional
     public TransactionResponse create(UUID userId, CreateTransactionRequest request) {
         // Both lookups answer 404 for what belongs to someone else
-        AccountResponse account = accountService.get(userId, request.accountId());
+        AccountStatus account = accountService.getStatus(userId, request.accountId());
         CategoryResponse category = categoryService.get(userId, request.categoryId());
         if (!account.active()) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Account is inactive");
@@ -90,7 +90,7 @@ public class TransactionService {
     @Transactional
     public TransactionResponse update(UUID userId, UUID id, UpdateTransactionRequest request) {
         Transaction transaction = findOwned(userId, id);
-        AccountResponse account = accountService.get(userId, request.accountId());
+        AccountStatus account = accountService.getStatus(userId, request.accountId());
         CategoryResponse category = categoryService.get(userId, request.categoryId());
         // An old transaction can still be corrected after its account or category is deactivated
         if (!account.active() && !account.id().equals(transaction.getAccountId())) {
