@@ -197,6 +197,7 @@ describe('TransactionFormPage', () => {
     ['amount', '0,00', 'Use 0.01 to 999999999999.99, up to 2 decimals, no thousands separator.'],
     ['amount', '-1', 'Use 0.01 to 999999999999.99, up to 2 decimals, no thousands separator.'],
     ['amount', '10,505', 'Use 0.01 to 999999999999.99, up to 2 decimals, no thousands separator.'],
+    ['amount', '10.505', 'Use 0.01 to 999999999999.99, up to 2 decimals, no thousands separator.'],
     [
       'amount',
       '1000000000000',

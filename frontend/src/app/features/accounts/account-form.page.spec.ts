@@ -221,7 +221,7 @@ describe('AccountFormPage', () => {
       expect(request.request.body.initialBalance).toBe(amount);
     });
 
-    it.each(['1.234,56', '1,234.56', '10,505', '1e3', '--5', 'abc', '1000000000000'])(
+    it.each(['1.234,56', '1,234.56', '10,505', '10.505', '1e3', '--5', 'abc', '1000000000000'])(
       'does not send "%s", and says why',
       async (typed) => {
         await typeAndSave(typed);

@@ -88,6 +88,28 @@ describe('opening the app', () => {
     },
   );
 
+  it('opens the page that was asked for, not only the start of its section', async () => {
+    open('/accounts/a1/edit');
+    await fail('/api/v1/auth/refresh', 502);
+
+    await tryAgain();
+    await restore();
+    (await request('/api/v1/accounts/a1')).flush({
+      id: 'a1',
+      name: 'Wallet',
+      description: null,
+      type: 'CASH',
+      initialBalance: 0,
+      currentBalance: 0,
+      active: true,
+    });
+
+    await vi.waitFor(() =>
+      expect(fixture.nativeElement.querySelector('input')?.value).toBe('Wallet'),
+    );
+    expect(location.path()).toBe('/accounts/a1/edit');
+  });
+
   it('keeps the query of the address for trying again', async () => {
     open('/accounts?from=bookmark');
     await fail('/api/v1/auth/refresh', 503);
