@@ -1,0 +1,41 @@
+<mat-card appearance="outlined">
+  <mat-card-content>
+    <h2>Income and expenses by month</h2>
+
+    @if (empty()) {
+      <p class="empty">No income or expenses in these six months.</p>
+    } @else {
+      <app-chart
+        class="chart"
+        type="bar"
+        [data]="chartData()"
+        [options]="chartOptions"
+        description="Bar chart of income and expenses by month. The table that follows has the values."
+      />
+      <!-- The numbers of the chart, for screen readers, which cannot read a canvas. -->
+      <div class="screen-reader-only">
+        <table>
+          <caption>
+            Income and expenses by month
+          </caption>
+          <thead>
+            <tr>
+              <th scope="col">Month</th>
+              <th scope="col">Income</th>
+              <th scope="col">Expenses</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (month of months(); track month.month) {
+              <tr>
+                <th scope="row">{{ month.name }}</th>
+                <td>{{ month.income | currency: 'BRL' }}</td>
+                <td>{{ month.expense | currency: 'BRL' }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+  </mat-card-content>
+</mat-card>

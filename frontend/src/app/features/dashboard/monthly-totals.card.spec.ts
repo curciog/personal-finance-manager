@@ -1,0 +1,113 @@
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
+import { ChartComponent } from '../../shared/chart.component';
+import { ChartStubComponent } from '../../shared/chart.component.stub';
+import { MonthlyTotal } from './dashboard.service';
+import { MonthlyTotalsCard } from './monthly-totals.card';
+
+describe('MonthlyTotalsCard', () => {
+  let fixture: ComponentFixture<MonthlyTotalsCard>;
+
+  const zeros: MonthlyTotal[] = [
+    '2025-08',
+    '2025-09',
+    '2025-10',
+    '2025-11',
+    '2025-12',
+    '2026-01',
+  ].map((month) => ({ month, income: 0, expense: 0 }));
+  const totals: MonthlyTotal[] = zeros.map((total, index) => ({
+    ...total,
+    income: 1000 + index,
+    expense: index * 10,
+  }));
+  const names = ['Aug 2025', 'Sep 2025', 'Oct 2025', 'Nov 2025', 'Dec 2025', 'Jan 2026'];
+
+  const text = (): string => fixture.nativeElement.textContent;
+  const table = (): HTMLTableElement | null => fixture.nativeElement.querySelector('table');
+  const rows = (): string[][] =>
+    [...table()!.querySelectorAll('tr')].map((row) =>
+      [...row.querySelectorAll('th, td')].map((cell) => cell.textContent!.trim()),
+    );
+  const chart = (): ChartStubComponent | undefined =>
+    fixture.debugElement.query(By.directive(ChartStubComponent))?.componentInstance;
+  const show = async (value: MonthlyTotal[]): Promise<void> => {
+    fixture.componentRef.setInput('totals', value);
+    await fixture.whenStable();
+  };
+  const create = async (value: MonthlyTotal[]): Promise<void> => {
+    fixture = TestBed.createComponent(MonthlyTotalsCard);
+    await show(value);
+  };
+
+  beforeEach(() => {
+    TestBed.overrideComponent(MonthlyTotalsCard, {
+      remove: { imports: [ChartComponent] },
+      add: { imports: [ChartStubComponent] },
+    });
+  });
+
+  it('draws income in green beside expenses in red, month by month, with a legend', async () => {
+    await create(totals);
+
+    expect(chart()!.type()).toBe('bar');
+    expect(chart()!.data()).toEqual({
+      labels: names,
+      datasets: [
+        {
+          label: 'Income',
+          data: [1000, 1001, 1002, 1003, 1004, 1005],
+          backgroundColor: '#146c2e',
+        },
+        { label: 'Expenses', data: [0, 10, 20, 30, 40, 50], backgroundColor: '#ba1a1a' },
+      ],
+    });
+    expect(chart()!.options().plugins!.legend?.display).not.toBe(false);
+    expect(chart()!.description()).toContain('The table that follows has the values.');
+  });
+
+  it('shows the values in BRL when hovering the chart', async () => {
+    await create(totals);
+
+    const label = chart()!.options().plugins!.tooltip!.callbacks!.label as unknown as (item: {
+      dataset: { label: string };
+      raw: number;
+    }) => string;
+
+    expect(label({ dataset: { label: 'Income' }, raw: 1234.5 })).toBe(' Income: R$1,234.50');
+  });
+
+  it('gives screen readers a table with the same numbers', async () => {
+    await create(totals);
+
+    expect(rows()).toEqual([
+      ['Month', 'Income', 'Expenses'],
+      ...names.map((name, index) => [name, `R$1,00${index}.00`, `R$${index * 10}.00`]),
+    ]);
+    expect(table()!.parentElement!.classList).toContain('screen-reader-only');
+  });
+
+  it('says so, in place of the chart and the table, when the six months are zero', async () => {
+    await create(zeros);
+
+    expect(text()).toContain('No income or expenses in these six months.');
+    expect(chart()).toBeUndefined();
+    expect(table()).toBeNull();
+  });
+
+  it.each(['income', 'expense'])('draws the chart for a single %s', async (kind) => {
+    await create(zeros.map((total, index) => (index === 0 ? { ...total, [kind]: 0.01 } : total)));
+
+    expect(chart()).toBeDefined();
+    expect(text()).not.toContain('No income or expenses');
+  });
+
+  it('follows the totals when they change', async () => {
+    await create(zeros);
+
+    await show(totals);
+
+    expect(chart()!.data().labels).toEqual(names);
+    expect(rows().length).toBe(7);
+  });
+});

@@ -7,6 +7,7 @@ import { ChartStubComponent } from '../../shared/chart.component.stub';
 import { DashboardPage } from './dashboard.page';
 import { Dashboard } from './dashboard.service';
 import { ExpensesByCategoryCard } from './expenses-by-category.card';
+import { MonthlyTotalsCard } from './monthly-totals.card';
 
 describe('DashboardPage', () => {
   let fixture: ComponentFixture<DashboardPage>;
@@ -57,10 +58,12 @@ describe('DashboardPage', () => {
     TestBed.configureTestingModule({
       providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()],
     });
-    TestBed.overrideComponent(ExpensesByCategoryCard, {
-      remove: { imports: [ChartComponent] },
-      add: { imports: [ChartStubComponent] },
-    });
+    for (const card of [ExpensesByCategoryCard, MonthlyTotalsCard]) {
+      TestBed.overrideComponent(card, {
+        remove: { imports: [ChartComponent] },
+        add: { imports: [ChartStubComponent] },
+      });
+    }
     fixture = TestBed.createComponent(DashboardPage);
     api = TestBed.inject(HttpTestingController);
     // The recent transactions are asked for as soon as the page shows up.
@@ -188,6 +191,24 @@ describe('DashboardPage', () => {
     await receiveMonth('2026-11');
 
     expect(expenses()).toContain('No expenses in this month.');
+  });
+
+  it('shows the totals of the months that end at the one on screen', async () => {
+    const months = (): string =>
+      fixture.nativeElement.querySelector('app-monthly-totals-card').textContent;
+    await receive({ monthlyTotals: [{ month: '2026-12', income: 500, expense: 0 }] });
+    expect(months()).toContain('Dec 2026');
+
+    click('Previous month');
+    expectDashboard('2026-11').flush({
+      ...december,
+      month: '2026-11',
+      monthlyTotals: [{ month: '2026-11', income: 0, expense: 70 }],
+    });
+    await fixture.whenStable();
+
+    expect(months()).toContain('Nov 2026');
+    expect(months()).not.toContain('Dec 2026');
   });
 
   describe('month', () => {
