@@ -90,6 +90,12 @@ export const routes: Routes = [
             (m) => m.TransactionFormPage,
           ),
       },
+      {
+        path: 'settings',
+        title: 'Settings',
+        loadComponent: () =>
+          import('./features/settings/settings.page').then((m) => m.SettingsPage),
+      },
     ],
   },
   { path: '**', redirectTo: '' },

@@ -71,6 +71,11 @@ export class AuthService {
     );
   }
 
+  // The API ends every session and answers with the cookie of a new one, so this one goes on.
+  changePassword(currentPassword: string, newPassword: string): Observable<void> {
+    return this.http.put<void>('/api/v1/users/me/password', { currentPassword, newPassword });
+  }
+
   refresh(): Observable<string> {
     const version = this.sessionVersion;
     this.refreshInFlight ??= this.http.post<TokenResponse>('/api/v1/auth/refresh', {}).pipe(

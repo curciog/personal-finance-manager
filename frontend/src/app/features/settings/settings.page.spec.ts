@@ -1,0 +1,192 @@
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { MatSnackBar } from '@angular/material/snack-bar';
+import { AuthService } from '../../core/auth/auth.service';
+import { SettingsPage } from './settings.page';
+
+describe('SettingsPage', () => {
+  let fixture: ComponentFixture<SettingsPage>;
+  let page: SettingsPage;
+  let element: HTMLElement;
+  let api: HttpTestingController;
+  let notify: ReturnType<typeof vi.spyOn>;
+
+  const data = {
+    currentPassword: 'Test-passphrase-42',
+    newPassword: 'Another-passphrase-7',
+    confirmation: 'Another-passphrase-7',
+  };
+
+  beforeEach(async () => {
+    TestBed.configureTestingModule({
+      providers: [provideHttpClient(), provideHttpClientTesting()],
+    });
+    api = TestBed.inject(HttpTestingController);
+    const auth = TestBed.inject(AuthService);
+    auth.login('ana@example.com', 'password').subscribe();
+    api.expectOne('/api/v1/auth/login').flush({ accessToken: 'token' });
+    api.expectOne('/api/v1/users/me').flush({ id: '1', name: 'Ana', email: 'ana@example.com' });
+    notify = vi.spyOn(TestBed.inject(MatSnackBar), 'open');
+
+    fixture = TestBed.createComponent(SettingsPage);
+    page = fixture.componentInstance;
+    element = fixture.nativeElement;
+    await fixture.whenStable();
+  });
+
+  afterEach(() => api.verify());
+
+  const submit = async (values = data): Promise<void> => {
+    page.form.setValue(values);
+    element.querySelector('form')!.dispatchEvent(new Event('submit'));
+    await fixture.whenStable();
+  };
+  // The errors on screen, each with the label of its field.
+  const fieldErrors = (): [string, string][] =>
+    [...element.querySelectorAll('mat-form-field')]
+      .filter((field) => field.querySelector('mat-error'))
+      .map((field) => [
+        field.querySelector('mat-label')!.textContent!.trim(),
+        field.querySelector('mat-error')!.textContent!.trim(),
+      ]);
+  const alert = (): string | undefined =>
+    element.querySelector('[role="alert"]')?.textContent?.trim();
+  const refuse = async (status: number, body: object | null, headers = {}): Promise<void> => {
+    api
+      .expectOne('/api/v1/users/me/password')
+      .flush(body, { status, statusText: 'Error', headers });
+    await fixture.whenStable();
+  };
+
+  it('shows the name and the email', () => {
+    expect([...element.querySelectorAll('dd')].map((item) => item.textContent!.trim())).toEqual([
+      'Ana',
+      'ana@example.com',
+    ]);
+  });
+
+  it('sends the two passwords, once', async () => {
+    await submit();
+    await submit();
+
+    const request = api.expectOne('/api/v1/users/me/password');
+    expect(request.request.method).toBe('PUT');
+    expect(request.request.body).toEqual({
+      currentPassword: 'Test-passphrase-42',
+      newPassword: 'Another-passphrase-7',
+    });
+    request.flush(null, { status: 204, statusText: 'No Content' });
+  });
+
+  it('clears the form and says that the other devices were signed out', async () => {
+    await submit();
+
+    api
+      .expectOne('/api/v1/users/me/password')
+      .flush(null, { status: 204, statusText: 'No Content' });
+    await fixture.whenStable();
+
+    expect(notify).toHaveBeenCalledWith(
+      'Password changed. Your other devices were signed out.',
+      'Close',
+      expect.anything(),
+    );
+    expect(page.form.getRawValue()).toEqual({
+      currentPassword: '',
+      newPassword: '',
+      confirmation: '',
+    });
+    // The empty fields must not be shown as mistakes.
+    expect(fieldErrors()).toEqual([]);
+    expect(page.saving()).toBe(false);
+  });
+
+  it.each([
+    ['currentPassword', 'is incorrect', 'Current password', 'Current password is incorrect.'],
+    [
+      'newPassword',
+      'is too easy to guess',
+      'New password',
+      'This password is too common. Choose another one.',
+    ],
+    [
+      'newPassword',
+      'must be different from the current password',
+      'New password',
+      'Choose a password different from the current one.',
+    ],
+    ['newPassword', 'is too long', 'New password', 'This password is too long.'],
+    // The messages of the built-in rules come in the language of the browser.
+    [
+      'newPassword',
+      'tamanho deve ser entre 8 e 72',
+      'New password',
+      'This password was not accepted. Choose another one.',
+    ],
+  ])('shows on its field that %s %s', async (field, message, label, text) => {
+    await submit();
+
+    await refuse(400, { errors: [{ field, message }] });
+
+    expect(fieldErrors()).toEqual([[label, text]]);
+    expect(alert()).toBeUndefined();
+    expect(page.form.getRawValue()).toEqual(data);
+    expect(page.saving()).toBe(false);
+  });
+
+  it('accepts the form again after the refused field is changed', async () => {
+    await submit();
+    await refuse(400, { errors: [{ field: 'currentPassword', message: 'is incorrect' }] });
+
+    page.form.controls.currentPassword.setValue('Test-passphrase-43');
+
+    expect(page.form.valid).toBe(true);
+  });
+
+  it('says how long to wait after too many attempts', async () => {
+    await submit();
+
+    await refuse(429, null, { 'Retry-After': '900' });
+
+    expect(alert()).toBe('Too many attempts. Try again in 15 minutes.');
+  });
+
+  it.each([
+    [500, 'Could not reach the service. Please try again later.'],
+    [400, 'Could not change your password. Please try again.'],
+  ])('shows a general message for a %i without field errors', async (status, message) => {
+    await submit();
+
+    await refuse(status, null);
+
+    expect(alert()).toBe(message);
+  });
+
+  it.each([
+    [{ ...data, confirmation: 'something-else' }, 'Confirm new password', 'The passwords differ.'],
+    [
+      { ...data, newPassword: 'short', confirmation: 'short' },
+      'New password',
+      'Use at least 8 characters.',
+    ],
+    [
+      { ...data, newPassword: 'x'.repeat(73), confirmation: 'x'.repeat(73) },
+      'New password',
+      'Use at most 72 characters.',
+    ],
+  ])('does not send what is wrong on its face: %o', async (values, label, text) => {
+    await submit(values);
+
+    expect(fieldErrors()).toEqual([[label, text]]);
+    api.expectNone('/api/v1/users/me/password');
+  });
+
+  it('checks the confirmation again when the new password changes', async () => {
+    page.form.setValue(data);
+
+    page.form.controls.newPassword.setValue('Changed-afterwards-1');
+
+    expect(page.form.controls.confirmation.hasError('mismatch')).toBe(true);
+  });
+});

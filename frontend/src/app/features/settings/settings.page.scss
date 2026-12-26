@@ -1,0 +1,30 @@
+h1 {
+  margin: 0 0 var(--app-section-gap);
+}
+
+dl {
+  margin: 0 0 var(--app-section-gap);
+}
+
+dt {
+  color: var(--mat-sys-on-surface-variant);
+}
+
+// A long email breaks instead of widening the page on a phone.
+dd {
+  margin: 0 0 12px;
+  overflow-wrap: anywhere;
+  font: var(--mat-sys-body-large);
+}
+
+form {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  max-width: 400px;
+}
+
+.error {
+  margin: 0;
+  color: var(--mat-sys-error);
+}
