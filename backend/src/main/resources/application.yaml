@@ -36,3 +36,7 @@ app:
     register-per-ip:
       max-attempts: 10
       window: 1h
+    # Wrong current passwords when changing it
+    password-change-per-user:
+      max-attempts: 5
+      window: 15m

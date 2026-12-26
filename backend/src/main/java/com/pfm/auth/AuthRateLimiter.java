@@ -7,10 +7,11 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Locale;
+import java.util.UUID;
 
 /**
- * Counts the attempts to sign in and to register, and refuses those over the limit. An attempt is
- * counted before anything is checked, in the same step that allows it, so that requests sent at
+ * Counts the attempts to sign in, to register and to change a password, and refuses those over the
+ * limit. An attempt is counted before anything is checked, in the same step that allows it, so that requests sent at
  * once cannot all pass while none of them is counted yet. Refused requests are not counted.
  *
  * <p>The counts live in the memory of this instance: they start over when it restarts.
@@ -23,12 +24,15 @@ public class AuthRateLimiter {
     private final AttemptLimit loginPerEmailAndIp;
     private final AttemptLimit loginPerIp;
     private final AttemptLimit registerPerIp;
+    private final AttemptLimit passwordChangePerUser;
 
     public AuthRateLimiter(RateLimitProperties properties, Clock clock) {
         this.clock = clock;
         this.loginPerEmailAndIp = new AttemptLimit(properties.loginPerEmailAndIp(), properties.maxEntries());
         this.loginPerIp = new AttemptLimit(properties.loginPerIp(), properties.maxEntries());
         this.registerPerIp = new AttemptLimit(properties.registerPerIp(), properties.maxEntries());
+        this.passwordChangePerUser =
+            new AttemptLimit(properties.passwordChangePerUser(), properties.maxEntries());
     }
 
     /**
@@ -60,6 +64,22 @@ public class AuthRateLimiter {
         registerPerIp.count(ip, now);
     }
 
+    /**
+     * Counts a password change, which stays counted as a wrong current password unless
+     * {@link #currentPasswordAccepted} is told.
+     */
+    public synchronized PasswordAttempt countPasswordChange(UUID userId) {
+        Instant now = clock.instant();
+        String user = userId.toString();
+        refuseIfAny(passwordChangePerUser.waitFor(user, now));
+        passwordChangePerUser.count(user, now);
+        return new PasswordAttempt(user, now);
+    }
+
+    public synchronized void currentPasswordAccepted(PasswordAttempt attempt) {
+        passwordChangePerUser.uncount(attempt.user(), attempt.at());
+    }
+
     private static void refuseIfAny(Duration wait) {
         if (wait.isPositive()) {
             throw new TooManyAttemptsException(wait);
@@ -67,5 +87,8 @@ public class AuthRateLimiter {
     }
 
     public record LoginAttempt(String emailAndIp, String ip, Instant at) {
+    }
+
+    public record PasswordAttempt(String user, Instant at) {
     }
 }

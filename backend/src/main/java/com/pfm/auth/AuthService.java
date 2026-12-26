@@ -1,8 +1,10 @@
 package com.pfm.auth;
 
+import com.pfm.auth.dto.ChangePasswordRequest;
 import com.pfm.auth.dto.LoginRequest;
 import com.pfm.auth.dto.RegisterRequest;
 import com.pfm.category.CategoryService;
+import com.pfm.shared.error.InvalidFieldException;
 import com.pfm.user.User;
 import com.pfm.user.UserRepository;
 import com.pfm.user.dto.UserResponse;
@@ -25,6 +27,7 @@ public class AuthService {
     private final TokenService tokenService;
     private final RefreshTokenService refreshTokenService;
     private final CategoryService categoryService;
+    private final AuthRateLimiter rateLimiter;
     // Compared when the email has no account, so that the answer takes as long as a wrong password
     private final String dummyPasswordHash;
 
@@ -32,12 +35,14 @@ public class AuthService {
                        PasswordEncoder passwordEncoder,
                        TokenService tokenService,
                        RefreshTokenService refreshTokenService,
-                       CategoryService categoryService) {
+                       CategoryService categoryService,
+                       AuthRateLimiter rateLimiter) {
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
         this.tokenService = tokenService;
         this.refreshTokenService = refreshTokenService;
         this.categoryService = categoryService;
+        this.rateLimiter = rateLimiter;
         // Made by the same encoder, so that it costs the same as the hash of a real account
         this.dummyPasswordHash = passwordEncoder.encode(UUID.randomUUID().toString());
     }
@@ -46,7 +51,7 @@ public class AuthService {
     public UserResponse register(RegisterRequest request) {
         String email = request.email().toLowerCase(Locale.ROOT);
 
-        if (request.password().getBytes(StandardCharsets.UTF_8).length > 72) {
+        if (isTooLong(request.password())) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Password is too long");
         }
         if (userRepository.existsByEmail(email)) {
@@ -77,6 +82,33 @@ public class AuthService {
             refreshTokenService.create(user.getId()));
     }
 
+    @Transactional
+    public void changePassword(UUID userId, ChangePasswordRequest request) {
+        User user = userRepository.findById(userId)
+            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found"));
+
+        AuthRateLimiter.PasswordAttempt attempt = rateLimiter.countPasswordChange(userId);
+        // No account has a password that long, and the encoder does not take it
+        if (isTooLong(request.currentPassword())
+            || !passwordEncoder.matches(request.currentPassword(), user.getPasswordHash())) {
+            // Not a 401, which the frontend takes as the end of the session
+            throw new InvalidFieldException("currentPassword", "is incorrect");
+        }
+        rateLimiter.currentPasswordAccepted(attempt);
+
+        String newPassword = request.newPassword();
+        if (isTooLong(newPassword)) {
+            throw new InvalidFieldException("newPassword", "is too long");
+        }
+        if (ObviousPasswords.contains(newPassword, user.getEmail())) {
+            throw new InvalidFieldException("newPassword", "is too easy to guess");
+        }
+        if (newPassword.equals(request.currentPassword())) {
+            throw new InvalidFieldException("newPassword", "must be different from the current password");
+        }
+        user.changePasswordHash(passwordEncoder.encode(newPassword));
+    }
+
     public AuthSession refresh(String refreshToken) {
         RefreshTokenService.Rotation rotation = refreshTokenService.rotate(refreshToken);
         User user = userRepository.findById(rotation.userId())
@@ -88,5 +120,10 @@ public class AuthService {
 
     public void logout(String refreshToken) {
         refreshTokenService.revoke(refreshToken);
+    }
+
+    // BCrypt takes up to 72 bytes, which can be fewer than 72 characters
+    private static boolean isTooLong(String password) {
+        return password.getBytes(StandardCharsets.UTF_8).length > 72;
     }
 }

@@ -18,7 +18,8 @@ class AuthRateLimiterTest {
         new RateLimitProperties(100,
             new RateLimitProperties.Limit(3, WINDOW),
             new RateLimitProperties.Limit(5, WINDOW),
-            new RateLimitProperties.Limit(2, Duration.ofHours(1))),
+            new RateLimitProperties.Limit(2, Duration.ofHours(1)),
+            new RateLimitProperties.Limit(3, WINDOW)),
         clock);
 
     @Test
