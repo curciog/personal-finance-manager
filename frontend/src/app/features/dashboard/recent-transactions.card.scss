@@ -1,0 +1,71 @@
+:host {
+  display: block;
+  margin-top: 16px;
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+h2 {
+  margin: 0;
+  color: var(--mat-sys-on-surface-variant);
+  font: var(--mat-sys-title-medium);
+}
+
+.message {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  padding: 24px 0;
+  text-align: center;
+
+  p {
+    margin: 0;
+  }
+}
+
+ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+li {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  padding: 12px 0;
+
+  & + li {
+    border-top: 1px solid var(--mat-sys-outline-variant);
+  }
+}
+
+// The same width in every row, so the descriptions line up.
+.date {
+  flex: 0 0 7.5em;
+}
+
+.description {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.amount {
+  white-space: nowrap;
+}
+
+.income {
+  color: #146c2e;
+}
+
+.expense {
+  color: var(--mat-sys-error);
+}

@@ -1,6 +1,7 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
 import { DashboardPage } from './dashboard.page';
 import { Dashboard } from './dashboard.service';
 
@@ -20,7 +21,10 @@ describe('DashboardPage', () => {
   const titles = ['Total balance', 'Income', 'Expenses', 'Result'];
 
   const text = (): string => fixture.nativeElement.textContent;
-  const cards = (): HTMLElement[] => [...fixture.nativeElement.querySelectorAll('mat-card')];
+  const cards = (): HTMLElement[] => [...fixture.nativeElement.querySelectorAll('.cards mat-card')];
+  const recent = (): string =>
+    fixture.nativeElement.querySelector('app-recent-transactions-card').textContent;
+  const isTransactionList = (request: { url: string }) => request.url === '/api/v1/transactions';
   const card = (title: string): HTMLElement =>
     cards().find((item) => item.querySelector('h2')!.textContent!.trim() === title)!;
   const amount = (title: string): HTMLElement => card(title).querySelector('.amount')!;
@@ -48,10 +52,20 @@ describe('DashboardPage', () => {
 
   beforeEach(() => {
     TestBed.configureTestingModule({
-      providers: [provideHttpClient(), provideHttpClientTesting()],
+      providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()],
     });
     fixture = TestBed.createComponent(DashboardPage);
     api = TestBed.inject(HttpTestingController);
+    // The recent transactions are asked for as soon as the page shows up.
+    fixture.detectChanges();
+    const lunch = {
+      id: 't1',
+      type: 'EXPENSE',
+      description: 'Lunch',
+      amount: 10.5,
+      transactionDate: '2026-12-24',
+    };
+    api.expectOne(isTransactionList).flush({ items: [lunch] });
   });
 
   afterEach(() => api.verify());
@@ -106,6 +120,24 @@ describe('DashboardPage', () => {
 
     expect(amounts()[0]).toBe('R$1,234.56');
     expect(text()).not.toContain('Could not load the dashboard.');
+  });
+
+  it('keeps the recent transactions, without asking again, when the month changes', async () => {
+    await receive();
+
+    click('Previous month');
+
+    api.expectNone(isTransactionList);
+    expect(recent()).toContain('Lunch');
+    await receiveMonth('2026-11');
+    expect(recent()).toContain('Lunch');
+  });
+
+  it('keeps the recent transactions when the totals fail', async () => {
+    expectDashboard().flush(null, { status: 500, statusText: 'Server Error' });
+    await fixture.whenStable();
+
+    expect(recent()).toContain('Lunch');
   });
 
   describe('month', () => {
