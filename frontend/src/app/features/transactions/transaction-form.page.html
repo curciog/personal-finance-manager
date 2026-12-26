@@ -12,7 +12,7 @@
 } @else if (status() === 'notFound') {
   <div class="message" role="alert">
     <p>Transaction not found.</p>
-    <a mat-button routerLink="/transactions">Back to transactions</a>
+    <a mat-button routerLink="/transactions" queryParamsHandling="preserve">Back to transactions</a>
   </div>
 } @else {
   @if (noActiveAccount()) {
@@ -108,7 +108,13 @@
     <button mat-flat-button type="submit" [disabled]="saving()">
       {{ saving() ? 'Saving...' : 'Save' }}
     </button>
-    <button mat-button type="button" routerLink="/transactions" [disabled]="saving()">
+    <button
+      mat-button
+      type="button"
+      routerLink="/transactions"
+      [queryParamsHandling]="listFilters()"
+      [disabled]="saving()"
+    >
       Cancel
     </button>
   </form>

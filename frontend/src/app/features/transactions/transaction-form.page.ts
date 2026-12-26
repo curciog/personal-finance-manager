@@ -63,6 +63,9 @@ export class TransactionFormPage {
   readonly status = signal<'loading' | 'error' | 'notFound' | 'ready'>('loading');
   readonly saving = signal(false);
   readonly errorMessage = signal('');
+  // The address of the form carries the filters and the page of the list it was opened from. They
+  // are dropped after creating a transaction, which they could hide as if it had not been saved.
+  readonly listFilters = signal<'preserve' | ''>('preserve');
 
   readonly form = inject(NonNullableFormBuilder).group({
     // Only filters the categories. The API takes the type from the category.
@@ -110,6 +113,7 @@ export class TransactionFormPage {
     this.view++;
     this.saving.set(false);
     this.errorMessage.set('');
+    this.listFilters.set('preserve');
     this.stored.set(null);
     this.form.reset({ transactionDate: today() });
     this.status.set('loading');
@@ -180,6 +184,9 @@ export class TransactionFormPage {
     request.subscribe({
       next: (transaction) => {
         if (view === this.view) {
+          if (id === null) {
+            this.listFilters.set('');
+          }
           // Saving again after a failed navigation must not create a second transaction.
           this.id.set(transaction.id);
           this.stored.set(transaction);
@@ -210,11 +217,17 @@ export class TransactionFormPage {
 
   private async openList(): Promise<void> {
     const view = this.view;
-    const opened = await this.router.navigate(['/transactions']).catch(() => false);
+    const queryParamsHandling = this.listFilters();
+    const opened = await this.router
+      .navigate(['/transactions'], { queryParamsHandling })
+      .catch(() => false);
     if (!opened && view === this.view) {
       // Reloading must reopen the saved transaction, not an empty form. This has to run after the
       // failed navigation, because the router restores the previous URL when one fails.
-      this.location.replaceState(`/transactions/${this.id()}/edit`);
+      const form = this.router.createUrlTree(['/transactions', this.id(), 'edit'], {
+        queryParamsHandling,
+      });
+      this.location.replaceState(this.router.serializeUrl(form));
       this.saving.set(false);
       this.errorMessage.set(
         'Transaction saved, but the list could not be opened. Please reload and open Transactions.',

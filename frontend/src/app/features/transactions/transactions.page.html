@@ -1,6 +1,9 @@
 <div class="header">
   <h1>Transactions</h1>
-  <a mat-flat-button routerLink="/transactions/new">New transaction</a>
+  <!-- The forms keep the filters and the page in their address, to come back to them. -->
+  <a mat-flat-button routerLink="/transactions/new" queryParamsHandling="preserve">
+    New transaction
+  </a>
 </div>
 
 <!-- Always shown, so a filter can be undone after an error or an empty result. -->
@@ -125,6 +128,7 @@
           <a
             mat-button
             [routerLink]="['/transactions', row.id, 'edit']"
+            queryParamsHandling="preserve"
             [attr.aria-label]="'Edit ' + row.description"
           >
             Edit

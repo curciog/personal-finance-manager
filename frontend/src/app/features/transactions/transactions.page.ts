@@ -17,8 +17,8 @@ import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatSelectModule } from '@angular/material/select';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { MatTableModule } from '@angular/material/table';
-import { ActivatedRoute, Params, Router, RouterLink } from '@angular/router';
-import { finalize, forkJoin, Observable, of, Subscription, switchMap, tap } from 'rxjs';
+import { ActivatedRoute, NavigationSkipped, Params, Router, RouterLink } from '@angular/router';
+import { filter, finalize, forkJoin, Observable, of, Subscription, switchMap, tap } from 'rxjs';
 import { Account, AccountService } from '../accounts/account.service';
 import { Category, CategoryService, CategoryType } from '../categories/category.service';
 import { DeleteTransactionDialog } from './delete-transaction.dialog';
@@ -33,6 +33,9 @@ import {
 import { Transaction, TransactionService } from './transaction.service';
 
 type Row = Transaction & { accountName: string; categoryName: string };
+
+// Marks the changes of address made by the list itself.
+const FROM_THE_LIST = 'from the list';
 
 // Used by the filters and for the names in the table.
 interface Lists {
@@ -150,6 +153,13 @@ export class TransactionsPage {
     this.route.queryParamMap
       .pipe(takeUntilDestroyed())
       .subscribe((params) => this.show(readQuery(params)));
+    // The menu clicked on the address already open: what was typed and not applied goes away.
+    this.router.events
+      .pipe(
+        filter((event) => event instanceof NavigationSkipped),
+        takeUntilDestroyed(),
+      )
+      .subscribe(() => this.useFilters(this.filters));
   }
 
   load(): void {
@@ -239,18 +249,26 @@ export class TransactionsPage {
       this.load();
       return;
     }
-    this.router.navigate([], { relativeTo: this.route, queryParams, replaceUrl });
+    this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams,
+      replaceUrl,
+      info: FROM_THE_LIST,
+    });
   }
 
   private show({ filters, pageIndex, pageSize }: ListQuery): void {
     const lists = this.lists();
     const known = lists ? knownFilters(filters, lists) : filters;
-    // Only when they change, so that moving between pages keeps what is still being edited.
-    if (!sameFilters(known, this.filters)) {
-      this.useFilters(known);
+    const changed = !sameFilters(known, this.filters);
+    if (changed) {
       // The count belongs to the previous filters.
       this.total.set(0);
-      this.incompleteDate.set(false);
+    }
+    // The fields follow the address. They are left alone only when the list itself changes the
+    // page, to keep what is still being edited.
+    if (changed || this.router.currentNavigation()?.extras.info !== FROM_THE_LIST) {
+      this.useFilters(known);
     }
     this.pageIndex.set(pageIndex);
     this.pageSize.set(pageSize);
@@ -261,6 +279,7 @@ export class TransactionsPage {
     this.filters = filters;
     this.filtered.set(Object.values(filters).some(Boolean));
     this.form.reset(filters);
+    this.incompleteDate.set(false);
   }
 
   // The page of transactions, along with the names.

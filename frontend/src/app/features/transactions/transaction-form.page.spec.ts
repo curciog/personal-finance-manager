@@ -273,7 +273,8 @@ describe('TransactionFormPage', () => {
     expect(request.request.body).toEqual(sent);
     request.flush({ ...old, ...sent });
 
-    expect(navigate).toHaveBeenCalledWith(['/transactions']);
+    // Without the filters of the list, which could hide what was just created.
+    expect(navigate).toHaveBeenCalledWith(['/transactions'], { queryParamsHandling: '' });
   });
 
   it('keeps the cents of the largest amount', async () => {
@@ -310,7 +311,7 @@ describe('TransactionFormPage', () => {
       notes: 'Paid in cash',
     });
     request.flush(old);
-    expect(navigate).toHaveBeenCalledWith(['/transactions']);
+    expect(navigate).toHaveBeenCalledWith(['/transactions'], { queryParamsHandling: 'preserve' });
   });
 
   it('does not update a transaction saved before 1900 until its date is fixed', async () => {
@@ -374,7 +375,9 @@ describe('TransactionFormPage', () => {
 
     page.save();
 
-    api.expectOne({ method: 'PUT', url: '/api/v1/transactions/t1' });
+    api.expectOne({ method: 'PUT', url: '/api/v1/transactions/t1' }).flush({ ...old, ...sent });
+    // Still a transaction created here, so the list opens without filters.
+    expect(navigate).toHaveBeenLastCalledWith(['/transactions'], { queryParamsHandling: '' });
   });
 
   it('cancels the load when the page is left', () => {
