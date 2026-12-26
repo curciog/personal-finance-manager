@@ -582,7 +582,15 @@ describe('TransactionsPage', () => {
         (item) => item.textContent!.trim() === 'Delete',
       ) as HTMLButtonElement;
       confirm.click();
-      await vi.waitFor(() => api.expectOne({ method: 'DELETE', url: '/api/v1/transactions/t2' }));
+      const request = await vi.waitFor(() =>
+        api.expectOne({ method: 'DELETE', url: '/api/v1/transactions/t2' }),
+      );
+      request.flush(null, { status: 204, statusText: 'No Content' });
+      await fixture.whenStable();
+      expectPage(0).flush(pageOf([pay]));
+      await fixture.whenStable();
+
+      expect(items().map((item) => parts(item, '.name')[0])).toEqual(['December pay']);
     });
 
     it('keeps the paginator', async () => {

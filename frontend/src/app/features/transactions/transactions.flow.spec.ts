@@ -11,6 +11,7 @@ import { provideRouter, Router } from '@angular/router';
 import { App } from '../../app';
 import { routes } from '../../app.routes';
 import { authInterceptor } from '../../core/http/auth.interceptor';
+import { fakeScreen } from '../../shared/screen.fake';
 import { TransactionFormPage } from './transaction-form.page';
 
 // The whole app, going from the list to the form and back.
@@ -18,6 +19,7 @@ describe('going from the transaction list to the form and back', () => {
   let fixture: ComponentFixture<App>;
   let api: HttpTestingController;
   let location: Location;
+  let screen: ReturnType<typeof fakeScreen>;
 
   const wallet = {
     id: 'a1',
@@ -51,11 +53,13 @@ describe('going from the transaction list to the form and back', () => {
   const askedForFiltered = { accountId: 'a1', type: 'EXPENSE', page: '1', size: '20' };
 
   beforeEach(() => {
+    screen = fakeScreen();
     TestBed.configureTestingModule({
       providers: [
         provideRouter(routes),
         provideHttpClient(withInterceptors([authInterceptor])),
         provideHttpClientTesting(),
+        screen.provider,
       ],
     });
     api = TestBed.inject(HttpTestingController);
@@ -138,8 +142,13 @@ describe('going from the transaction list to the form and back', () => {
     });
   };
 
-  it('keeps the filters and the page after saving an edit', async () => {
+  it.each([
+    ['a computer', 1280, true],
+    ['a phone', 390, false],
+  ])('keeps the filters and the page after saving an edit on %s', async (_, width, table) => {
+    screen.resize(width);
     await openList();
+    expect(fixture.nativeElement.querySelector('.content table') !== null).toBe(table);
     await inPage('Edit');
     await receiveForm(true);
 

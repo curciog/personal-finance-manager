@@ -221,6 +221,23 @@ describe('TransactionsPage address', () => {
     expect(location.path()).toBe('/transactions');
   });
 
+  it('undoes only the last filter with the back button', async () => {
+    await openLoaded();
+    await choose('type', 'Expense');
+    await press('Apply');
+    await flush(expectList());
+    await choose('accountId', 'Wallet');
+    await press('Apply');
+    await flush(expectList());
+
+    const request = await back();
+
+    expect(asked(request)).toEqual({ type: 'EXPENSE', page: '0', size: '20' });
+    await flush(request);
+    expect([await chosen('accountId'), await chosen('type')]).toEqual(['All', 'Expense']);
+    expect(location.path()).toBe('/transactions?type=EXPENSE');
+  });
+
   it('keeps what is being edited when only the page changes', async () => {
     await openLoaded();
     setDate('from', '2025-01-01');
