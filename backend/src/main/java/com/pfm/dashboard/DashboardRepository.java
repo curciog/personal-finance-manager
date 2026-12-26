@@ -1,6 +1,5 @@
 package com.pfm.dashboard;
 
-import com.pfm.dashboard.dto.CategoryExpenseResponse;
 import com.pfm.transaction.Transaction;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.Repository;
@@ -32,20 +31,16 @@ public interface DashboardRepository extends Repository<Transaction, UUID> {
     List<MonthTypeTotal> sumByMonthAndType(@Param("userId") UUID userId, @Param("from") LocalDate from,
                                            @Param("to") LocalDate to, @Param("today") LocalDate today);
 
-    /** Largest total first. Inactive categories are included: the money was spent. */
+    /** A category with nothing to sum has no entry. */
     @Query("""
-        select new com.pfm.dashboard.dto.CategoryExpenseResponse(c.id, c.name, c.color, sum(t.amount))
+        select new com.pfm.dashboard.CategoryTotal(t.categoryId, sum(t.amount))
         from Transaction t
-        join Category c on c.id = t.categoryId and c.userId = t.userId
         where t.userId = :userId
             and t.type = com.pfm.category.CategoryType.EXPENSE
             and t.transactionDate between :from and :to
             and t.transactionDate <= :today
-        group by c.id, c.name, c.color
-        order by sum(t.amount) desc, c.name
+        group by t.categoryId
         """)
-    List<CategoryExpenseResponse> sumExpensesByCategory(@Param("userId") UUID userId,
-                                                        @Param("from") LocalDate from,
-                                                        @Param("to") LocalDate to,
-                                                        @Param("today") LocalDate today);
+    List<CategoryTotal> sumExpensesByCategory(@Param("userId") UUID userId, @Param("from") LocalDate from,
+                                              @Param("to") LocalDate to, @Param("today") LocalDate today);
 }

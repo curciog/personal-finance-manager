@@ -7,7 +7,6 @@ import com.pfm.account.AccountType;
 import com.pfm.category.Category;
 import com.pfm.category.CategoryRepository;
 import com.pfm.category.CategoryType;
-import com.pfm.dashboard.dto.CategoryExpenseResponse;
 import com.pfm.transaction.Transaction;
 import com.pfm.transaction.TransactionRepository;
 import com.pfm.user.User;
@@ -93,7 +92,7 @@ class DashboardRepositoryTest {
     }
 
     @Test
-    void sumsTheExpensesOfThePeriodByCategoryLargestFirst() {
+    void sumsTheExpensesOfThePeriodByCategory() {
         Category rent = createCategory(ana.userId(), "Rent", CategoryType.EXPENSE, "#0000FF");
         record(ana, ana.food(), "10.00", JUNE_FIRST);
         record(ana, ana.food(), "15.50", TODAY);
@@ -103,21 +102,14 @@ class DashboardRepositoryTest {
         record(ana, ana.food(), "400.00", TODAY.plusDays(1));
         record(bia, bia.food(), "1000.00", TODAY);
 
-        assertEquals(List.of(
-            new CategoryExpenseResponse(rent.getId(), "Rent", "#0000FF", new BigDecimal("900.00")),
-            new CategoryExpenseResponse(ana.food().getId(), "Food", "#FF0000", new BigDecimal("25.50"))
-        ), dashboardRepository.sumExpensesByCategory(ana.userId(), JUNE_FIRST, JUNE_LAST, TODAY));
-    }
+        List<CategoryTotal> totals = dashboardRepository.sumExpensesByCategory(
+            ana.userId(), JUNE_FIRST, JUNE_LAST, TODAY);
 
-    @Test
-    void inactiveCategoryStillShowsItsExpenses() {
-        record(ana, ana.food(), "10.00", TODAY);
-        ana.food().deactivate();
-        categoryRepository.save(ana.food());
-
-        assertEquals(List.of(
-            new CategoryExpenseResponse(ana.food().getId(), "Food", "#FF0000", new BigDecimal("10.00"))
-        ), dashboardRepository.sumExpensesByCategory(ana.userId(), JUNE_FIRST, JUNE_LAST, TODAY));
+        assertEquals(2, totals.size());
+        assertEquals(Set.of(
+            new CategoryTotal(rent.getId(), new BigDecimal("900.00")),
+            new CategoryTotal(ana.food().getId(), new BigDecimal("25.50"))
+        ), Set.copyOf(totals));
     }
 
     @Test
