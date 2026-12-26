@@ -1,0 +1,44 @@
+.message {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 48px 16px;
+  text-align: center;
+}
+
+// As many side by side as fit, down to one per row on a phone.
+.cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 16px;
+}
+
+h2,
+p {
+  margin: 0;
+}
+
+h2,
+.hint {
+  color: var(--mat-sys-on-surface-variant);
+}
+
+h2 {
+  font: var(--mat-sys-title-medium);
+}
+
+.hint {
+  font: var(--mat-sys-body-small);
+}
+
+.amount {
+  padding: 8px 0 4px;
+  font: var(--mat-sys-headline-medium);
+  // A very large amount wraps instead of leaving the card.
+  overflow-wrap: anywhere;
+}
+
+.negative {
+  color: var(--mat-sys-error);
+}
