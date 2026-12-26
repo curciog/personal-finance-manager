@@ -50,6 +50,25 @@ describe('RegisterPage', () => {
     expect(page.errorMessage()).toBe('Too many attempts. Try again in 60 minutes.');
   });
 
+  it('puts the wait on the screen after too many attempts', async () => {
+    const fixture = TestBed.createComponent(RegisterPage);
+    const element: HTMLElement = fixture.nativeElement;
+    await fixture.whenStable();
+    fixture.componentInstance.form.setValue(data);
+    element.querySelector('form')!.dispatchEvent(new Event('submit'));
+
+    api.expectOne('/api/v1/auth/register').flush(null, {
+      status: 429,
+      statusText: 'Too Many Requests',
+      headers: { 'Retry-After': '3600' },
+    });
+    await fixture.whenStable();
+
+    expect(element.querySelector('[role="alert"]')?.textContent?.trim()).toBe(
+      'Too many attempts. Try again in 60 minutes.',
+    );
+  });
+
   it('shows on the password field that the password is too common', async () => {
     const fixture = TestBed.createComponent(RegisterPage);
     const element: HTMLElement = fixture.nativeElement;

@@ -1,6 +1,7 @@
 package com.pfm.shared.security;
 
 import org.junit.jupiter.api.Test;
+import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 
 import java.io.IOException;
 import java.io.Reader;
@@ -9,6 +10,7 @@ import java.nio.file.Path;
 import java.time.Duration;
 import java.util.Properties;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -44,6 +46,17 @@ class JwtConfigTest {
 
         assertDoesNotThrow(() -> config.jwtEncoder(properties));
         assertDoesNotThrow(() -> config.jwtDecoder(properties));
+    }
+
+    @Test
+    void stopsTheApplicationFromStartingWithTheExampleSecret() throws IOException {
+        new ApplicationContextRunner()
+            .withUserConfiguration(JwtConfig.class)
+            .withPropertyValues(
+                "app.jwt.secret=" + exampleSecret(), "app.jwt.access-token-ttl=15m")
+            .run(context -> assertThat(context).getFailure()
+                .rootCause()
+                .hasMessageContaining("JWT_SECRET is still the example value"));
     }
 
     private static JwtProperties properties(String secret) {

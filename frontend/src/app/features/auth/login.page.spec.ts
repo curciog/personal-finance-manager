@@ -58,6 +58,28 @@ describe('LoginPage', () => {
     expect(page.errorMessage()).toBe(message);
   });
 
+  it('puts the wait on the screen after too many attempts', async () => {
+    const fixture = TestBed.createComponent(LoginPage);
+    const element: HTMLElement = fixture.nativeElement;
+    await fixture.whenStable();
+    fixture.componentInstance.form.setValue({
+      email: 'test@example.com',
+      password: 'wrong-password',
+    });
+    element.querySelector('form')!.dispatchEvent(new Event('submit'));
+
+    api.expectOne('/api/v1/auth/login').flush(null, {
+      status: 429,
+      statusText: 'Too Many Requests',
+      headers: { 'Retry-After': '900' },
+    });
+    await fixture.whenStable();
+
+    expect(element.querySelector('[role="alert"]')?.textContent?.trim()).toBe(
+      'Too many attempts. Try again in 15 minutes.',
+    );
+  });
+
   it('releases the button when the dashboard cannot be opened', async () => {
     vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(false);
     page.form.setValue({ email: 'test@example.com', password: 'password123' });

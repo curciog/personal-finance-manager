@@ -98,6 +98,17 @@ class AuthRateLimitApiTest {
     }
 
     @Test
+    void leavesAnotherEmailFreeAtTheSameAddress() throws Exception {
+        register("bia@example.com", newAddress()).andExpect(status().isCreated());
+        for (int i = 0; i < 5; i++) {
+            login("ana@example.com", WRONG, ip).andExpect(status().isUnauthorized());
+        }
+        login("ana@example.com", RIGHT, ip).andExpect(status().isTooManyRequests());
+
+        login("bia@example.com", RIGHT, ip).andExpect(status().isOk());
+    }
+
+    @Test
     void startsOverAfterASuccessfulLogin() throws Exception {
         for (int round = 0; round < 2; round++) {
             for (int i = 0; i < 4; i++) {
