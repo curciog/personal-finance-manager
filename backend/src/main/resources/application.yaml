@@ -21,3 +21,18 @@ app:
     access-token-ttl: 15m
   refresh-token:
     ttl: 7d
+  # Attempts counted in memory; over a limit, the API answers 429
+  rate-limit:
+    # Keys kept at most by each count below
+    max-entries: 10000
+    # Failed logins
+    login-per-email-and-ip:
+      max-attempts: 5
+      window: 15m
+    login-per-ip:
+      max-attempts: 30
+      window: 15m
+    # Registrations, whatever their outcome
+    register-per-ip:
+      max-attempts: 10
+      window: 1h

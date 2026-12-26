@@ -1,3 +1,7 @@
 app:
   jwt:
     secret: test-only-secret-key-not-used-in-production
+  # The test classes share one application and register many users from the same address
+  rate-limit:
+    register-per-ip:
+      max-attempts: 1000

@@ -4,6 +4,7 @@ import com.pfm.auth.dto.LoginRequest;
 import com.pfm.auth.dto.RegisterRequest;
 import com.pfm.auth.dto.TokenResponse;
 import com.pfm.user.dto.UserResponse;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
@@ -21,21 +22,32 @@ public class AuthController {
 
     private final AuthService authService;
     private final RefreshTokenCookie refreshTokenCookie;
+    private final AuthRateLimiter rateLimiter;
 
-    public AuthController(AuthService authService, RefreshTokenCookie refreshTokenCookie) {
+    public AuthController(AuthService authService,
+                          RefreshTokenCookie refreshTokenCookie,
+                          AuthRateLimiter rateLimiter) {
         this.authService = authService;
         this.refreshTokenCookie = refreshTokenCookie;
+        this.rateLimiter = rateLimiter;
     }
 
     @PostMapping("/register")
     @ResponseStatus(HttpStatus.CREATED)
-    public UserResponse register(@Valid @RequestBody RegisterRequest request) {
+    public UserResponse register(@Valid @RequestBody RegisterRequest request,
+                                 HttpServletRequest http) {
+        rateLimiter.countRegistration(http.getRemoteAddr());
         return authService.register(request);
     }
 
     @PostMapping("/login")
-    public ResponseEntity<TokenResponse> login(@Valid @RequestBody LoginRequest request) {
-        return respond(authService.login(request));
+    public ResponseEntity<TokenResponse> login(@Valid @RequestBody LoginRequest request,
+                                               HttpServletRequest http) {
+        AuthRateLimiter.LoginAttempt attempt =
+            rateLimiter.countLogin(request.email(), http.getRemoteAddr());
+        AuthSession session = authService.login(request);
+        rateLimiter.loginSucceeded(attempt);
+        return respond(session);
     }
 
     @PostMapping("/refresh")
