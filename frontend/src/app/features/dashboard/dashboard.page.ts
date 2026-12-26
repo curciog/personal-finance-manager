@@ -6,6 +6,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { Subscription } from 'rxjs';
 import { Dashboard, DashboardService } from './dashboard.service';
+import { ExpensesByCategoryCard } from './expenses-by-category.card';
 import { RecentTransactionsCard } from './recent-transactions.card';
 
 // Months are text like 2026-12, as the API writes them. Counted as numbers, so that no Date and
@@ -26,6 +27,7 @@ function shiftMonth(month: string, by: number): string {
     MatCardModule,
     MatIconModule,
     MatProgressSpinnerModule,
+    ExpensesByCategoryCard,
     RecentTransactionsCard,
   ],
   templateUrl: './dashboard.page.html',

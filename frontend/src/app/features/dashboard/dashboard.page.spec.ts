@@ -2,8 +2,11 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
+import { ChartComponent } from '../../shared/chart.component';
+import { ChartStubComponent } from '../../shared/chart.component.stub';
 import { DashboardPage } from './dashboard.page';
 import { Dashboard } from './dashboard.service';
+import { ExpensesByCategoryCard } from './expenses-by-category.card';
 
 describe('DashboardPage', () => {
   let fixture: ComponentFixture<DashboardPage>;
@@ -53,6 +56,10 @@ describe('DashboardPage', () => {
   beforeEach(() => {
     TestBed.configureTestingModule({
       providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()],
+    });
+    TestBed.overrideComponent(ExpensesByCategoryCard, {
+      remove: { imports: [ChartComponent] },
+      add: { imports: [ChartStubComponent] },
     });
     fixture = TestBed.createComponent(DashboardPage);
     api = TestBed.inject(HttpTestingController);
@@ -167,6 +174,20 @@ describe('DashboardPage', () => {
 
     // afterEach fails if the totals were asked for again.
     api.expectOne(isTransactionList);
+  });
+
+  it('shows the expenses by category of the month on screen', async () => {
+    const expenses = (): string =>
+      fixture.nativeElement.querySelector('app-expenses-by-category-card').textContent;
+    await receive({
+      expensesByCategory: [{ categoryId: 'c1', name: 'Food', color: '#000000', total: 320.5 }],
+    });
+    expect(expenses()).toContain('Food');
+
+    click('Previous month');
+    await receiveMonth('2026-11');
+
+    expect(expenses()).toContain('No expenses in this month.');
   });
 
   describe('month', () => {
