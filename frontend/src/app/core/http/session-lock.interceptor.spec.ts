@@ -1,5 +1,6 @@
 import { HttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { createEnvironmentInjector, EnvironmentInjector } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { appConfig } from '../../app.config';
 import { AuthService } from '../auth/auth.service';
@@ -57,6 +58,26 @@ describe('sessionLockInterceptor', () => {
     api.expectOne('/api/v1/users/me').flush(user);
   };
 
+  // A second tab: an application of its own, which shares only the locks of the browser.
+  const openTab = () => {
+    const injector = createEnvironmentInjector(
+      [...appConfig.providers, provideHttpClientTesting(), AuthService],
+      TestBed.inject(EnvironmentInjector),
+    );
+    return { auth: injector.get(AuthService), api: injector.get(HttpTestingController) };
+  };
+
+  // Both tabs ask to renew, this one first.
+  const renewInBothTabs = async () => {
+    const second = openTab();
+    const first = { received: vi.fn(), failed: vi.fn() };
+    const later = vi.fn();
+    auth.refresh().subscribe({ next: first.received, error: (e) => first.failed(e.status) });
+    second.auth.refresh().subscribe(later);
+    await pass();
+    return { second, first, later };
+  };
+
   beforeEach(() => {
     vi.useFakeTimers();
     locks = new FakeLocks();
@@ -73,46 +94,61 @@ describe('sessionLockInterceptor', () => {
   afterEach(() => {
     Reflect.deleteProperty(navigator, 'locks');
     vi.useRealTimers();
-    api.verify();
+    try {
+      api.verify();
+    } finally {
+      // Or a test that leaves a request behind would make the following ones fail too.
+      TestBed.resetTestingModule();
+    }
   });
 
-  it('renews the session only after the other tab is done', async () => {
-    const other = otherTab();
-    const received = vi.fn();
-    auth.refresh().subscribe(received);
-    await pass();
-    api.expectNone(REFRESH);
-
-    other.release();
-    await pass();
-    api.expectOne(REFRESH).flush(renewed);
-
-    expect(received).toHaveBeenCalledExactlyOnceWith('second-token');
-  });
-
-  it('holds the lock until the answer arrives', async () => {
-    auth.refresh().subscribe();
-    await pass();
+  it('renews two tabs one after the other', async () => {
+    const { second, first, later } = await renewInBothTabs();
     const request = api.expectOne(REFRESH);
-    const other = otherTab();
-    await pass();
-    expect(other.holds).toBe(false);
+    second.api.expectNone(REFRESH);
 
-    request.flush(renewed);
+    request.flush(token);
     await pass();
+    second.api.expectOne(REFRESH).flush(renewed);
 
-    expect(other.holds).toBe(true);
+    expect(first.received).toHaveBeenCalledExactlyOnceWith('first-token');
+    expect(later).toHaveBeenCalledExactlyOnceWith('second-token');
+    second.api.verify();
   });
 
-  it('frees the lock when the request fails', async () => {
-    auth.refresh().subscribe({ error: () => {} });
-    await pass();
-    api.expectOne(REFRESH).flush(null, { status: 500, statusText: 'Server Error' });
+  // Status 0 is a request that never got an answer.
+  it.each([401, 500, 0])('frees the lock after a renewal that fails with %i', async (status) => {
+    const { second, first, later } = await renewInBothTabs();
+    const request = api.expectOne(REFRESH);
+    second.api.expectNone(REFRESH);
 
-    const other = otherTab();
+    if (status === 0) {
+      request.error(new ProgressEvent('error'));
+    } else {
+      request.flush(null, { status, statusText: 'Error' });
+    }
     await pass();
+    second.api.expectOne(REFRESH).flush(renewed);
 
-    expect(other.holds).toBe(true);
+    expect(first.failed).toHaveBeenCalledExactlyOnceWith(status);
+    expect(later).toHaveBeenCalledExactlyOnceWith('second-token');
+    second.api.verify();
+  });
+
+  it('gives up after 15 seconds, as on a network failure, and frees the lock', async () => {
+    const { second, first, later } = await renewInBothTabs();
+    const request = api.expectOne(REFRESH);
+
+    await pass(14_999);
+    expect(first.failed).not.toHaveBeenCalled();
+    second.api.expectNone(REFRESH);
+    await pass(1);
+
+    expect(first.failed).toHaveBeenCalledExactlyOnceWith(0);
+    expect(request.cancelled).toBe(true);
+    second.api.expectOne(REFRESH).flush(renewed);
+    expect(later).toHaveBeenCalledExactlyOnceWith('second-token');
+    second.api.verify();
   });
 
   it('changes the password under the same lock', async () => {
@@ -162,22 +198,6 @@ describe('sessionLockInterceptor', () => {
     api.expectOne('/api/v1/auth/logout').flush(null);
   });
 
-  it('gives up after 15 seconds, as on a network failure, and frees the lock', async () => {
-    const failed = vi.fn();
-    auth.refresh().subscribe({ error: (error) => failed(error.status) });
-    await pass();
-    const request = api.expectOne(REFRESH);
-    const other = otherTab();
-
-    await pass(14_999);
-    expect(failed).not.toHaveBeenCalled();
-    await pass(1);
-
-    expect(failed).toHaveBeenCalledExactlyOnceWith(0);
-    expect(request.cancelled).toBe(true);
-    expect(other.holds).toBe(true);
-  });
-
   it('keeps the session when the renewal takes too long', async () => {
     signIn();
     const failed = vi.fn();
@@ -219,12 +239,24 @@ describe('sessionLockInterceptor', () => {
     api.expectNone(PASSWORD);
   });
 
-  it('goes on without the lock when the browser has none, still giving up in time', async () => {
+  it('renews the session when the browser has no navigator.locks', () => {
+    Reflect.deleteProperty(navigator, 'locks');
+    expect(navigator.locks).toBeUndefined();
+    const received = vi.fn();
+    auth.refresh().subscribe(received);
+
+    // Sent at once, with nothing to wait for.
+    api.expectOne(REFRESH).flush(renewed);
+
+    expect(received).toHaveBeenCalledExactlyOnceWith('second-token');
+    expect(auth.accessToken).toBe('second-token');
+  });
+
+  it('still gives up after 15 seconds without navigator.locks', async () => {
     Reflect.deleteProperty(navigator, 'locks');
     const failed = vi.fn();
     auth.refresh().subscribe({ error: (error) => failed(error.status) });
 
-    // Sent at once.
     api.expectOne(REFRESH);
     await pass(15_000);
 
