@@ -1,23 +1,28 @@
 <div class="header">
   <h1>Dashboard</h1>
-  @if (month(); as shown) {
-    <div class="months">
-      <button mat-icon-button type="button" aria-label="Previous month" (click)="changeMonth(-1)">
-        <mat-icon>chevron_left</mat-icon>
-      </button>
-      <span class="month" aria-live="polite">{{ shown | date: 'MMMM yyyy' }}</span>
-      <!-- The months ahead would come with zeros. -->
-      <button
-        mat-icon-button
-        type="button"
-        aria-label="Next month"
-        [disabled]="shown === currentMonth()"
-        (click)="changeMonth(1)"
-      >
-        <mat-icon>chevron_right</mat-icon>
-      </button>
-    </div>
-  }
+  <!-- Always on screen. Until the API names the current month there is none to move from. -->
+  <div class="months">
+    <button
+      mat-icon-button
+      type="button"
+      aria-label="Previous month"
+      [disabled]="!month()"
+      (click)="changeMonth(-1)"
+    >
+      <mat-icon>chevron_left</mat-icon>
+    </button>
+    <span class="month" aria-live="polite">{{ month() | date: 'MMMM yyyy' }}</span>
+    <!-- The months ahead would come with zeros. -->
+    <button
+      mat-icon-button
+      type="button"
+      aria-label="Next month"
+      [disabled]="month() === currentMonth()"
+      (click)="changeMonth(1)"
+    >
+      <mat-icon>chevron_right</mat-icon>
+    </button>
+  </div>
 </div>
 
 @if (status() === 'loading') {

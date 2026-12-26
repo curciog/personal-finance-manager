@@ -28,11 +28,18 @@
   text-align: center;
 }
 
-// As many side by side as fit, down to one per row on a phone.
+// As many side by side as fit.
 .cards {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
   gap: 16px;
+}
+
+// One below the other on a small screen: the same width at which the shell hides the menu.
+@media (max-width: 768px) {
+  .cards {
+    grid-template-columns: 1fr;
+  }
 }
 
 h2,

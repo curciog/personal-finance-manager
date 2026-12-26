@@ -140,6 +140,23 @@ describe('DashboardPage', () => {
     expect(recent()).toContain('Lunch');
   });
 
+  it('keeps the totals when the recent transactions fail, and retries only those', async () => {
+    await receive();
+    fixture.destroy();
+    fixture = TestBed.createComponent(DashboardPage);
+    fixture.detectChanges();
+    api.expectOne(isTransactionList).flush(null, { status: 500, statusText: 'Server Error' });
+    await receive();
+
+    expect(recent()).toContain('Could not load the recent transactions.');
+    expect(cards().length).toBe(4);
+
+    fixture.nativeElement.querySelector('app-recent-transactions-card [role=alert] button').click();
+
+    // afterEach fails if the totals were asked for again.
+    api.expectOne(isTransactionList);
+  });
+
   describe('month', () => {
     it('names the month the API answered to a request without one', async () => {
       await receive({ month: '2026-01' });
@@ -205,6 +222,8 @@ describe('DashboardPage', () => {
       expectDashboard('2026-11').flush(null, { status: 500, statusText: 'Server Error' });
       await fixture.whenStable();
       expect(monthName()).toBe('November 2026');
+      expect(monthButton('Previous month').disabled).toBe(false);
+      expect(monthButton('Next month').disabled).toBe(false);
 
       fixture.nativeElement.querySelector('[role=alert] button').click();
       await receiveMonth('2026-11');
@@ -212,16 +231,22 @@ describe('DashboardPage', () => {
       expect(monthButton('Next month').disabled).toBe(false);
     });
 
-    it('has no month to change until the first request answers', async () => {
+    it('keeps the buttons on screen, disabled, while no month is known', async () => {
+      const buttons = (): (boolean | undefined)[] => [
+        monthButton('Previous month')?.disabled,
+        monthButton('Next month')?.disabled,
+      ];
       fixture.detectChanges();
-      expect(monthName()).toBeUndefined();
+      expect(buttons()).toEqual([true, true]);
+      expect(monthName()).toBe('');
 
       expectDashboard().flush(null, { status: 500, statusText: 'Server Error' });
       await fixture.whenStable();
-      expect(monthName()).toBeUndefined();
+      expect(buttons()).toEqual([true, true]);
 
       fixture.nativeElement.querySelector('[role=alert] button').click();
       await receive();
+      expect(buttons()).toEqual([false, true]);
       expect(monthName()).toBe('December 2026');
     });
   });

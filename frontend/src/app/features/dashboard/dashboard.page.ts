@@ -65,7 +65,7 @@ export class DashboardPage {
     });
   }
 
-  // Only the buttons call this, and they appear once the month is known.
+  // Only the buttons call this, and they are enabled once the month is known.
   changeMonth(by: -1 | 1): void {
     this.month.set(shiftMonth(this.month()!, by));
     this.load();
