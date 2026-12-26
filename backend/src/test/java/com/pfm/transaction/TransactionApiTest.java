@@ -265,6 +265,43 @@ class TransactionApiTest {
     }
 
     @Test
+    void refusesADateBefore1900WhenCreatingAndUpdating() throws Exception {
+        Owner ana = registerOwner("ana@example.com");
+        String id = createAndGetId(ana);
+
+        // The year 26 is what typing only "26" in the year of a date field gives
+        for (String date : List.of("0026-12-23", "1899-12-31")) {
+            String body = body(ana.accountId(), ana.expenseId(), "2.00", date);
+            for (MockHttpServletRequestBuilder request : List.of(
+                post("/api/v1/transactions"), put("/api/v1/transactions/{id}", id))) {
+                send(request.contentType(MediaType.APPLICATION_JSON).content(body), ana.token())
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.errors[0].field").value("transactionDate"))
+                    .andExpect(jsonPath("$.errors[0].message").value("must not be before 1900-01-01"));
+            }
+        }
+
+        assertSaved(1);
+        assertUnchanged(ana, id);
+        send(get("/api/v1/transactions/{id}", id), ana.token())
+            .andExpect(jsonPath("$.transactionDate").value("2026-12-23"));
+    }
+
+    @Test
+    void acceptsTheFirstDayOf1900WhenCreatingAndUpdating() throws Exception {
+        Owner ana = registerOwner("ana@example.com");
+        String id = createAndGetId(ana);
+        String body = body(ana.accountId(), ana.expenseId(), "2.00", "1900-01-01");
+
+        send(post("/api/v1/transactions").contentType(MediaType.APPLICATION_JSON).content(body), ana.token())
+            .andExpect(status().isCreated())
+            .andExpect(jsonPath("$.transactionDate").value("1900-01-01"));
+        send(put("/api/v1/transactions/{id}", id).contentType(MediaType.APPLICATION_JSON).content(body), ana.token())
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.transactionDate").value("1900-01-01"));
+    }
+
+    @Test
     void listsFromNewestToOldest() throws Exception {
         Owner ana = registerOwner("ana@example.com");
         // Saved out of date order; the two of the same day come back with the last saved first
@@ -439,10 +476,14 @@ class TransactionApiTest {
     }
 
     private static String body(String accountId, String categoryId, String amount) {
+        return body(accountId, categoryId, amount, "2026-12-23");
+    }
+
+    private static String body(String accountId, String categoryId, String amount, String date) {
         return """
             {"accountId": "%s", "categoryId": "%s", "description": "Lunch",
-             "amount": %s, "transactionDate": "2026-12-23"}
-            """.formatted(accountId, categoryId, amount);
+             "amount": %s, "transactionDate": "%s"}
+            """.formatted(accountId, categoryId, amount, date);
     }
 
     private ResultActions create(String token, String accountId, String categoryId, String amount)

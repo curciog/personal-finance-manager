@@ -2,7 +2,13 @@ import { Location } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, DestroyRef, inject, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import {
+  AbstractControl,
+  NonNullableFormBuilder,
+  ReactiveFormsModule,
+  ValidationErrors,
+  Validators,
+} from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
@@ -15,6 +21,12 @@ import { today } from '../../shared/today';
 import { Account, AccountService } from '../accounts/account.service';
 import { Category, CategoryService, CategoryType } from '../categories/category.service';
 import { Transaction, TransactionData, TransactionService } from './transaction.service';
+
+// A date input gives yyyy-MM-dd, so text order is date order. Typing only "26" as the year gives
+// 0026: the transaction would be outside every month of the dashboard and still change the balance.
+function notBefore1900({ value }: AbstractControl<string>): ValidationErrors | null {
+  return value && value < '1900-01-01' ? { before1900: true } : null;
+}
 
 @Component({
   selector: 'app-transaction-form-page',
@@ -60,7 +72,7 @@ export class TransactionFormPage {
     // The pattern rejects a description made only of spaces, as the API does.
     description: ['', [Validators.required, Validators.pattern(/\S/), Validators.maxLength(150)]],
     amount: ['', [Validators.required, validPositiveAmount]],
-    transactionDate: ['', Validators.required],
+    transactionDate: ['', [Validators.required, notBefore1900]],
     notes: ['', Validators.maxLength(500)],
   });
 

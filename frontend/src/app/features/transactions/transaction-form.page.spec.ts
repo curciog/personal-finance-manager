@@ -209,6 +209,8 @@ describe('TransactionFormPage', () => {
     ],
     ['amount', '1e3', 'Use 0.01 to 999999999999.99, up to 2 decimals, no thousands separator.'],
     ['transactionDate', '', 'Enter a valid date.'],
+    ['transactionDate', '0026-12-24', 'The year must be 1900 or later.'],
+    ['transactionDate', '1899-12-31', 'The year must be 1900 or later.'],
     ['notes', 'a'.repeat(501), 'Use at most 500 characters.'],
   ])('does not send with %s "%s", and says why', async (field, value, message) => {
     await openNew();
@@ -226,6 +228,7 @@ describe('TransactionFormPage', () => {
     ['amount', '0,01'],
     ['amount', '10'],
     ['amount', '999999999999,99'],
+    ['transactionDate', '1900-01-01'],
     ['notes', 'a'.repeat(500)],
   ])('sends with %s "%s"', async (field, value) => {
     await openNew();
@@ -307,6 +310,25 @@ describe('TransactionFormPage', () => {
     });
     request.flush(old);
     expect(navigate).toHaveBeenCalledWith(['/transactions']);
+  });
+
+  it('does not update a transaction saved before 1900 until its date is fixed', async () => {
+    createPage('t1');
+    receiveLists();
+    api.expectOne('/api/v1/transactions/t1').flush({ ...old, transactionDate: '0026-12-24' });
+    await fixture.whenStable();
+    expect(input('Date').min).toBe('1900-01-01');
+
+    await clickSave();
+
+    api.expectNone('/api/v1/transactions/t1');
+    expect(fieldErrors()).toEqual(['The year must be 1900 or later.']);
+
+    write('Date', '2026-12-24');
+    await clickSave();
+
+    const { request } = api.expectOne({ method: 'PUT', url: '/api/v1/transactions/t1' });
+    expect(request.body.transactionDate).toBe('2026-12-24');
   });
 
   it('sends only one request when saved twice, with the buttons disabled', async () => {
