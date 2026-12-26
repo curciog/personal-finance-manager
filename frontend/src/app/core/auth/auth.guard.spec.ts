@@ -9,6 +9,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { App } from '../../app';
 import { routes } from '../../app.routes';
+import { AccountService } from '../../features/accounts/account.service';
 import { authInterceptor } from '../http/auth.interceptor';
 
 // The whole app, with its real routes, opened at an address as after a reload.
@@ -361,19 +362,22 @@ describe('opening the app', () => {
   });
 
   it('goes to the login once when several requests find that the session ended', async () => {
-    open('/');
+    open('/accounts');
     await restore();
-    const numbers = await request('/api/v1/dashboard');
-    const accounts = await request('/api/v1/accounts');
-    for (const pending of [numbers, accounts]) {
+    const ofThePage = await request('/api/v1/accounts');
+    // A second one in flight, as a page with several requests has.
+    TestBed.inject(AccountService)
+      .list()
+      .subscribe({ error: () => undefined });
+    const another = await request('/api/v1/accounts');
+    for (const pending of [ofThePage, another]) {
       pending.flush(null, { status: 401, statusText: 'Unauthorized' });
     }
     await fail('/api/v1/auth/refresh', 401);
 
     await shows('Welcome back');
     // The second failure must not take the login itself for the page to come back to.
-    expect(location.path()).toBe('/login');
-    api.match(() => true);
+    expect(location.path()).toBe('/login?returnUrl=%2Faccounts');
   });
 
   it('forgets the page on signing out, without asking for a renewal', async () => {

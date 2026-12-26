@@ -44,23 +44,25 @@ public class DashboardService {
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public DashboardResponse get(UUID userId, YearMonth month) {
         LocalDate today = LocalDate.now(clock);
-        BigDecimal totalBalance = totalBalance(userId);
+        List<AccountResponse> accounts = accountService.list(userId);
         List<MonthlyTotalResponse> monthlyTotals = monthlyTotals(userId, month, today);
         MonthlyTotalResponse requested = monthlyTotals.getLast();
 
         return new DashboardResponse(
             month,
-            totalBalance,
+            totalBalance(accounts),
             requested.income(),
             requested.expense(),
             requested.income().subtract(requested.expense()),
             expensesByCategory(userId, month, today),
-            monthlyTotals);
+            monthlyTotals,
+            !accounts.isEmpty(),
+            dashboardRepository.existsByUserId(userId));
     }
 
     // Today's balance, whatever the requested month: the same numbers as the accounts screen
-    private BigDecimal totalBalance(UUID userId) {
-        return accountService.list(userId).stream()
+    private static BigDecimal totalBalance(List<AccountResponse> accounts) {
+        return accounts.stream()
             .map(AccountResponse::currentBalance)
             .reduce(BigDecimal.ZERO, BigDecimal::add);
     }

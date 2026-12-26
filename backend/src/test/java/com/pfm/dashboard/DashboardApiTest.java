@@ -131,7 +131,9 @@ class DashboardApiTest {
             .andExpect(jsonPath("$.income").value(0))
             .andExpect(jsonPath("$.expense").value(0))
             .andExpect(jsonPath("$.result").value(0))
-            .andExpect(jsonPath("$.expensesByCategory").isEmpty()));
+            .andExpect(jsonPath("$.expensesByCategory").isEmpty())
+            .andExpect(jsonPath("$.hasAccounts").value(false))
+            .andExpect(jsonPath("$.hasTransactions").value(false)));
 
         List<Double> zeros = Collections.nCopies(6, 0.0);
         assertEquals(zeros, amounts(response, "$.monthlyTotals[*].income"));
@@ -164,6 +166,12 @@ class DashboardApiTest {
             .andExpect(jsonPath("$.income").value(500.0))
             .andExpect(jsonPath("$.expense").value(40.0))
             .andExpect(jsonPath("$.expensesByCategory.length()").value(1));
+
+        // The accounts and transactions of the others do not make someone a user who has started
+        token = register("carla@example.com");
+        dashboard("2026-06")
+            .andExpect(jsonPath("$.hasAccounts").value(false))
+            .andExpect(jsonPath("$.hasTransactions").value(false));
     }
 
     /**

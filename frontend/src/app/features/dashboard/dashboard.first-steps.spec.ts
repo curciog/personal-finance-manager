@@ -19,8 +19,13 @@ describe('DashboardPage for someone who is starting', () => {
     result: 0,
     expensesByCategory: [],
     monthlyTotals: [],
+    hasAccounts: false,
+    hasTransactions: false,
   };
-  const account = { id: 'a1', active: true };
+  const noAccount = zeros;
+  const noTransaction = { ...zeros, hasAccounts: true };
+  const started = { ...zeros, hasAccounts: true, hasTransactions: true };
+  const failure = { status: 500, statusText: 'Server Error' };
 
   const find = (selector: string): HTMLElement | null =>
     fixture.nativeElement.querySelector(selector);
@@ -33,15 +38,10 @@ describe('DashboardPage for someone who is starting', () => {
       ?.getAttribute('href');
 
   const dashboard = () => api.expectOne((r) => r.url === '/api/v1/dashboard');
-  const accounts = () => api.expectOne('/api/v1/accounts');
-  // No filters, so that one scheduled ahead counts too.
-  const count = () => api.expectOne('/api/v1/transactions?page=0&size=1');
-  const recent = () => api.expectOne((r) => r.url === '/api/v1/transactions' && r.params.has('to'));
+  const recent = () => api.expectOne((r) => r.url === '/api/v1/transactions');
 
-  const open = async (existing: object[], transactions: number): Promise<void> => {
-    accounts().flush(existing);
-    count().flush({ totalElements: transactions });
-    dashboard().flush(zeros);
+  const open = async (answer: Dashboard): Promise<void> => {
+    dashboard().flush(answer);
     await fixture.whenStable();
   };
 
@@ -54,7 +54,7 @@ describe('DashboardPage for someone who is starting', () => {
     fixture.detectChanges();
   });
 
-  // Also fails if the recent transactions were asked for where they are not shown.
+  // Also fails on any request the test does not name, such as one for every account.
   afterEach(() => {
     try {
       api.verify();
@@ -64,7 +64,7 @@ describe('DashboardPage for someone who is starting', () => {
   });
 
   it('shows only a welcome and the way to the first account, without any account', async () => {
-    await open([], 0);
+    await open(noAccount);
 
     expect(find('h1')!.textContent).toBe('Welcome!');
     expect(linkTo('Create your first account')).toBe('/accounts/new');
@@ -75,22 +75,17 @@ describe('DashboardPage for someone who is starting', () => {
     expect(linkTo('Add your first transaction')).toBeUndefined();
   });
 
-  it('shows no zeros before knowing whether there is an account', async () => {
-    dashboard().flush(zeros);
-    await fixture.whenStable();
-
+  it('shows neither zeros nor a welcome before the answer', () => {
     expect(find('mat-spinner')).not.toBeNull();
     expect(text()).not.toContain('R$');
+    expect(text()).not.toContain('Welcome');
     expect(find('app-recent-transactions-card')).toBeNull();
 
-    accounts().flush([]);
-    count().flush({ totalElements: 0 });
-    await fixture.whenStable();
-    expect(find('h1')!.textContent).toBe('Welcome!');
+    dashboard();
   });
 
   it('shows the cards and an invitation, with an account and no transactions', async () => {
-    await open([account], 0);
+    await open(noTransaction);
 
     expect(cards()).toBe(4);
     expect(linkTo('Add your first transaction')).toBe('/transactions/new');
@@ -101,22 +96,21 @@ describe('DashboardPage for someone who is starting', () => {
     expect(text()).not.toContain('Welcome');
   });
 
-  it('keeps inviting on another month, and when the totals fail', async () => {
-    await open([account], 0);
+  it('keeps inviting while another month loads, and when it fails', async () => {
+    await open(noTransaction);
 
     find('button[aria-label="Previous month"]')!.click();
-    dashboard().flush(null, { status: 500, statusText: 'Server Error' });
-    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(linkTo('Add your first transaction')).toBe('/transactions/new');
 
+    dashboard().flush(null, failure);
+    await fixture.whenStable();
     expect(text()).toContain('Could not load the dashboard.');
     expect(linkTo('Add your first transaction')).toBe('/transactions/new');
   });
 
-  it.each([
-    ['there are transactions', [account]],
-    ['there are transactions, all the accounts being inactive', [{ ...account, active: false }]],
-  ])('shows the whole dashboard when %s', async (_, existing) => {
-    await open(existing, 1);
+  it('shows the whole dashboard when there are transactions', async () => {
+    await open(started);
     recent().flush({ items: [] });
 
     expect(cards()).toBe(4);
@@ -125,44 +119,8 @@ describe('DashboardPage for someone who is starting', () => {
     expect(text()).not.toContain('Welcome');
   });
 
-  it.each(['accounts', 'transactions'])(
-    'shows the whole dashboard when the %s cannot be read',
-    async (failing) => {
-      const requests = { accounts: accounts(), transactions: count() };
-      dashboard().flush(zeros);
-
-      // The other one is cancelled by the failure.
-      requests[failing as keyof typeof requests].flush(null, {
-        status: 500,
-        statusText: 'Server Error',
-      });
-      await fixture.whenStable();
-      recent().flush({ items: [] });
-
-      expect(cards()).toBe(4);
-      expect(find('.charts')).not.toBeNull();
-      expect(text()).not.toContain('Welcome');
-    },
-  );
-
-  const failure = { status: 500, statusText: 'Server Error' };
-
-  it('does not welcome on an empty list of accounts if the transactions cannot be read', async () => {
-    dashboard().flush(zeros);
-    accounts().flush([]);
-    count().flush(null, failure);
-    await fixture.whenStable();
-    recent().flush({ items: [] });
-
-    expect(text()).not.toContain('Welcome');
-  });
-
-  it('shows the error, and no welcome or invitation, when nothing can be loaded', async () => {
-    const numbers = dashboard();
-    const list = accounts();
-    count();
-    numbers.flush(null, failure);
-    list.flush(null, failure);
+  it('shows the error, and no welcome or invitation, when the first load fails', async () => {
+    dashboard().flush(null, failure);
     await fixture.whenStable();
     recent().flush(null, failure);
     await fixture.whenStable();
@@ -173,11 +131,14 @@ describe('DashboardPage for someone who is starting', () => {
     expect(linkTo('Add your first transaction')).toBeUndefined();
   });
 
-  it('stops asking when the page is left', () => {
-    const requests = [accounts(), count(), dashboard()];
+  it('guides after all when trying again works', async () => {
+    dashboard().flush(null, failure);
+    await fixture.whenStable();
+    recent().flush({ items: [] });
 
-    fixture.destroy();
+    find('[role=alert] button')!.click();
+    await open(noAccount);
 
-    expect(requests.map((request) => request.cancelled)).toEqual([true, true, true]);
+    expect(find('h1')!.textContent).toBe('Welcome!');
   });
 });

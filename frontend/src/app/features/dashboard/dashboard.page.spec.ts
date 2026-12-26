@@ -1,4 +1,4 @@
-import { HttpParams, provideHttpClient } from '@angular/common/http';
+import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
@@ -20,21 +20,32 @@ describe('DashboardPage', () => {
     result: 179.5,
     expensesByCategory: [],
     monthlyTotals: [],
+    hasAccounts: true,
+    hasTransactions: true,
   };
+  const lunch = {
+    id: 't1',
+    type: 'EXPENSE',
+    description: 'Lunch',
+    amount: 10.5,
+    transactionDate: '2026-12-24',
+  };
+  // The card asks for the recent transactions once, when the page first knows that it shows them.
+  let recentAnswered: boolean;
   const titles = ['Total balance', 'Income', 'Expenses', 'Result'];
 
   const text = (): string => fixture.nativeElement.textContent;
   const cards = (): HTMLElement[] => [...fixture.nativeElement.querySelectorAll('.cards mat-card')];
   const recent = (): string =>
     fixture.nativeElement.querySelector('app-recent-transactions-card').textContent;
-  // The card asks for those up to today. The page only counts them all, to guide a new user.
-  const isTransactionList = (request: { url: string; params: HttpParams }) =>
-    request.url === '/api/v1/transactions' && request.params.has('to');
-  // Someone who already has an account and a transaction.
-  const receiveFirstSteps = (): void => {
-    api.expectOne('/api/v1/accounts').flush([{ id: 'a1' }]);
-    api.expectOne('/api/v1/transactions?page=0&size=1').flush({ totalElements: 1 });
-    fixture.detectChanges();
+  const isTransactionList = (request: { url: string }) => request.url === '/api/v1/transactions';
+  // A second request for them is left unanswered, and afterEach fails.
+  const receiveRecent = async (): Promise<void> => {
+    if (!recentAnswered) {
+      recentAnswered = true;
+      api.expectOne(isTransactionList).flush({ items: [lunch] });
+      await fixture.whenStable();
+    }
   };
   const card = (title: string): HTMLElement =>
     cards().find((item) => item.querySelector('h2')!.textContent!.trim() === title)!;
@@ -46,6 +57,12 @@ describe('DashboardPage', () => {
   const receive = async (changes: Partial<Dashboard> = {}): Promise<void> => {
     expectDashboard().flush({ ...december, ...changes });
     await fixture.whenStable();
+    await receiveRecent();
+  };
+  const failFirst = async (): Promise<void> => {
+    expectDashboard().flush(null, { status: 500, statusText: 'Server Error' });
+    await fixture.whenStable();
+    await receiveRecent();
   };
   const receiveMonth = async (month: string, income = 0): Promise<void> => {
     expectDashboard(month).flush({ ...december, month, income });
@@ -70,16 +87,7 @@ describe('DashboardPage', () => {
     document.documentElement.style.setProperty('--app-expense-color', '#222222');
     fixture = TestBed.createComponent(DashboardPage);
     api = TestBed.inject(HttpTestingController);
-    // The recent transactions are asked for as soon as the page shows them.
-    receiveFirstSteps();
-    const lunch = {
-      id: 't1',
-      type: 'EXPENSE',
-      description: 'Lunch',
-      amount: 10.5,
-      transactionDate: '2026-12-24',
-    };
-    api.expectOne(isTransactionList).flush({ items: [lunch] });
+    recentAnswered = false;
   });
 
   afterEach(() => {
@@ -133,8 +141,7 @@ describe('DashboardPage', () => {
   });
 
   it('shows an error, without cards, and loads again on Try again', async () => {
-    expectDashboard().flush(null, { status: 500, statusText: 'Server Error' });
-    await fixture.whenStable();
+    await failFirst();
     expect(text()).toContain('Could not load the dashboard.');
     expect(cards()).toEqual([]);
 
@@ -157,8 +164,7 @@ describe('DashboardPage', () => {
   });
 
   it('keeps the recent transactions when the totals fail, and retries only those', async () => {
-    expectDashboard().flush(null, { status: 500, statusText: 'Server Error' });
-    await fixture.whenStable();
+    await failFirst();
 
     expect(recent()).toContain('Lunch');
 
@@ -173,9 +179,10 @@ describe('DashboardPage', () => {
     await receive();
     fixture.destroy();
     fixture = TestBed.createComponent(DashboardPage);
-    receiveFirstSteps();
+    expectDashboard().flush(december);
+    await fixture.whenStable();
     api.expectOne(isTransactionList).flush(null, { status: 500, statusText: 'Server Error' });
-    await receive();
+    await fixture.whenStable();
 
     expect(recent()).toContain('Could not load the recent transactions.');
     expect(cards().length).toBe(4);
@@ -405,8 +412,7 @@ describe('DashboardPage', () => {
       expect(buttons()).toEqual([true, true]);
       expect(monthName()).toBe('');
 
-      expectDashboard().flush(null, { status: 500, statusText: 'Server Error' });
-      await fixture.whenStable();
+      await failFirst();
       expect(buttons()).toEqual([true, true]);
 
       fixture.nativeElement.querySelector('[role=alert] button').click();

@@ -5,9 +5,7 @@ import { MatCardModule } from '@angular/material/card';
 import { MatIconModule } from '@angular/material/icon';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { RouterLink } from '@angular/router';
-import { catchError, forkJoin, map, of, Subscription } from 'rxjs';
-import { AccountService } from '../accounts/account.service';
-import { TransactionService } from '../transactions/transaction.service';
+import { Subscription } from 'rxjs';
 import { Dashboard, DashboardService } from './dashboard.service';
 import { ExpensesByCategoryCard } from './expenses-by-category.card';
 import { MonthlyTotalsCard } from './monthly-totals.card';
@@ -44,12 +42,10 @@ type Missing = 'account' | 'transaction' | 'nothing';
 })
 export class DashboardPage {
   private readonly dashboardService = inject(DashboardService);
-  private readonly accountService = inject(AccountService);
-  private readonly transactionService = inject(TransactionService);
   private request?: Subscription;
-  private firstSteps?: Subscription;
 
-  // Unknown until the API answers, so that a new user does not see the zeros first.
+  // Unknown until the API answers, so that a new user does not see the zeros first. Kept while
+  // another month loads.
   readonly missing = signal<Missing | 'unknown'>('unknown');
 
   readonly status = signal<'loading' | 'error' | 'ready'>('loading');
@@ -60,12 +56,8 @@ export class DashboardPage {
   readonly currentMonth = signal<string | null>(null);
 
   constructor() {
-    inject(DestroyRef).onDestroy(() => {
-      this.request?.unsubscribe();
-      this.firstSteps?.unsubscribe();
-    });
+    inject(DestroyRef).onDestroy(() => this.request?.unsubscribe());
     this.load();
-    this.findMissing();
   }
 
   load(): void {
@@ -80,30 +72,21 @@ export class DashboardPage {
           this.currentMonth.set(dashboard.month);
         }
         this.dashboard.set(dashboard);
+        this.missing.set(
+          !dashboard.hasAccounts
+            ? 'account'
+            : dashboard.hasTransactions
+              ? 'nothing'
+              : 'transaction',
+        );
         this.status.set('ready');
       },
-      error: () => this.status.set('error'),
+      error: () => {
+        // It cannot tell, so the recent transactions, which load by themselves, show as always.
+        this.missing.update((missing) => (missing === 'unknown' ? 'nothing' : missing));
+        this.status.set('error');
+      },
     });
-  }
-
-  // Asked once: moving between months does not change it.
-  private findMissing(): void {
-    this.firstSteps = forkJoin({
-      accounts: this.accountService.list(),
-      // Without filters: a transaction scheduled ahead counts too.
-      transactions: this.transactionService.list(0, 1),
-    })
-      .pipe(
-        map(({ accounts, transactions }): Missing => {
-          if (accounts.length === 0) {
-            return 'account';
-          }
-          return transactions.totalElements === 0 ? 'transaction' : 'nothing';
-        }),
-        // It only guides who is starting. If it cannot tell, the dashboard shows as always.
-        catchError(() => of<Missing>('nothing')),
-      )
-      .subscribe((missing) => this.missing.set(missing));
   }
 
   // Only the buttons call this, and they are enabled once the month is known.

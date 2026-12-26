@@ -11,6 +11,9 @@ public record DashboardResponse(
     BigDecimal expense,
     BigDecimal result,
     List<CategoryExpenseResponse> expensesByCategory,
-    List<MonthlyTotalResponse> monthlyTotals
+    List<MonthlyTotalResponse> monthlyTotals,
+    // Of any date and state, unlike the numbers: what tells a user who has not started yet
+    boolean hasAccounts,
+    boolean hasTransactions
 ) {
 }

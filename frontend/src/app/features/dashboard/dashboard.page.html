@@ -43,7 +43,7 @@
     </mat-card>
   }
 
-  @if (missing() === 'unknown' || status() === 'loading') {
+  @if (status() === 'loading') {
     <div class="message">
       <mat-spinner diameter="40" aria-label="Loading dashboard" />
     </div>
