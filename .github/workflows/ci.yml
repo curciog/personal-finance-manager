@@ -5,6 +5,10 @@ on:
     branches: [main]
   pull_request:
 
+# For every job: the token of the workflow can read the code, and do nothing else
+permissions:
+  contents: read
+
 jobs:
   backend:
     runs-on: ubuntu-latest
