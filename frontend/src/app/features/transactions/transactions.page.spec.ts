@@ -651,6 +651,7 @@ describe('TransactionsPage', () => {
       await confirmDelete(0);
       await remove(expectDelete('t2'));
       expectPage(1).flush(pageOf([], 20));
+      await fixture.whenStable();
       expectPage(0).flush(pageOf([pay], 20));
       await fixture.whenStable();
 
@@ -671,6 +672,7 @@ describe('TransactionsPage', () => {
       await remove(expectDelete('t2'));
       // Many more were deleted elsewhere, and only the first page is left.
       expectPage(2).flush(pageOf([], 15));
+      await fixture.whenStable();
       expectPage(0).flush(pageOf([pay], 15));
       await fixture.whenStable();
 
@@ -687,6 +689,7 @@ describe('TransactionsPage', () => {
       await confirmDelete(0);
       await remove(expectDelete('t2'));
       expectPage(1).flush(pageOf([], total));
+      await fixture.whenStable();
       expectPage(0).flush(pageOf([pay], total));
       await fixture.whenStable();
 

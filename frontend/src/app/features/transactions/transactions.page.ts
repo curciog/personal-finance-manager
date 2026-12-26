@@ -1,7 +1,7 @@
 import { CurrencyPipe, DatePipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, DestroyRef, inject, signal } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import {
   AbstractControl,
   NonNullableFormBuilder,
@@ -17,12 +17,20 @@ import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatSelectModule } from '@angular/material/select';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { MatTableModule } from '@angular/material/table';
-import { RouterLink } from '@angular/router';
-import { finalize, forkJoin, Observable, of, Subscription } from 'rxjs';
+import { ActivatedRoute, Params, Router, RouterLink } from '@angular/router';
+import { finalize, forkJoin, Observable, of, Subscription, switchMap, tap } from 'rxjs';
 import { Account, AccountService } from '../accounts/account.service';
 import { Category, CategoryService, CategoryType } from '../categories/category.service';
 import { DeleteTransactionDialog } from './delete-transaction.dialog';
-import { Transaction, TransactionFilters, TransactionService } from './transaction.service';
+import {
+  Filters,
+  knownFilters,
+  ListQuery,
+  PAGE_SIZES,
+  readQuery,
+  writeQuery,
+} from './transaction-list.query';
+import { Transaction, TransactionService } from './transaction.service';
 
 type Row = Transaction & { accountName: string; categoryName: string };
 
@@ -39,6 +47,15 @@ const CATEGORY_GROUPS: { type: CategoryType; title: string }[] = [
 
 function nameById(items: { id: string; name: string }[]): Map<string, string> {
   return new Map(items.map((item) => [item.id, item.name]));
+}
+
+function sameFilters(one: Filters, other: Filters): boolean {
+  return (Object.keys(one) as (keyof Filters)[]).every((key) => one[key] === other[key]);
+}
+
+function sameParams(one: Params, other: Params): boolean {
+  const keys = Object.keys(one);
+  return keys.length === Object.keys(other).length && keys.every((key) => one[key] === other[key]);
 }
 
 function datesInOrder(group: AbstractControl): ValidationErrors | null {
@@ -72,9 +89,11 @@ export class TransactionsPage {
   private readonly dialog = inject(MatDialog);
   private readonly snackBar = inject(MatSnackBar);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
   private request?: Subscription;
-  // The ones of the last Apply. Changing pages uses these, not what is still being edited.
-  private filters: TransactionFilters = {};
+  // The ones in the address. Changing pages uses these, not what is still being edited.
+  private filters: Filters = { from: '', to: '', accountId: '', categoryId: '', type: '' };
 
   readonly status = signal<'loading' | 'error' | 'ready'>('loading');
   readonly rows = signal<Row[]>([]);
@@ -115,7 +134,7 @@ export class TransactionsPage {
       .filter((group) => group.categories.length > 0);
   });
 
-  readonly pageSizeOptions = [10, 20, 50, 100];
+  readonly pageSizeOptions = PAGE_SIZES;
   readonly columns = ['date', 'description', 'category', 'account', 'amount', 'actions'];
 
   constructor() {
@@ -127,18 +146,17 @@ export class TransactionsPage {
         this.form.controls.categoryId.setValue('');
       }
     });
-    this.load();
+    // The list shows what the address says, also after a reload or the back button.
+    this.route.queryParamMap
+      .pipe(takeUntilDestroyed())
+      .subscribe((params) => this.show(readQuery(params)));
   }
 
   load(): void {
     // A late response must not replace the page asked for now.
     this.request?.unsubscribe();
     this.status.set('loading');
-    const lists = this.lists();
-    this.request = forkJoin({
-      result: this.transactionService.list(this.pageIndex(), this.pageSize(), this.filters),
-      lists: lists ? of(lists) : this.loadLists(),
-    }).subscribe({
+    this.request = this.fetch().subscribe({
       next: ({ result, lists }) => {
         this.lists.set(lists);
         this.total.set(result.totalElements);
@@ -147,8 +165,15 @@ export class TransactionsPage {
           // Straight to the last page the total allows, and always backwards, so that it ends
           // even when the total disagrees with the rows.
           const lastPage = Math.max(0, Math.ceil(result.totalElements / this.pageSize()) - 1);
-          this.pageIndex.set(Math.min(lastPage, this.pageIndex() - 1));
-          this.load();
+          // Replaced in the history: going back to the empty page would only lead here again.
+          this.goTo(
+            {
+              filters: this.filters,
+              pageIndex: Math.min(lastPage, this.pageIndex() - 1),
+              pageSize: this.pageSize(),
+            },
+            true,
+          );
           return;
         }
         const accounts = nameById(lists.accounts);
@@ -171,13 +196,8 @@ export class TransactionsPage {
     if (this.form.invalid || incompleteDate) {
       return;
     }
-    this.filters = this.form.getRawValue();
-    this.filtered.set(Object.values(this.filters).some(Boolean));
     // The page being shown may not exist with other filters.
-    this.pageIndex.set(0);
-    // The count belongs to the previous filters.
-    this.total.set(0);
-    this.load();
+    this.goTo({ filters: this.form.getRawValue(), pageIndex: 0, pageSize: this.pageSize() });
   }
 
   clear(): void {
@@ -190,9 +210,7 @@ export class TransactionsPage {
   }
 
   changePage({ pageIndex, pageSize }: PageEvent): void {
-    this.pageIndex.set(pageIndex);
-    this.pageSize.set(pageSize);
-    this.load();
+    this.goTo({ filters: this.filters, pageIndex, pageSize });
   }
 
   confirmDelete(transaction: Transaction): void {
@@ -212,6 +230,59 @@ export class TransactionsPage {
           this.delete(transaction.id);
         }
       });
+  }
+
+  private goTo(query: ListQuery, replaceUrl = false): void {
+    const queryParams = writeQuery(query);
+    if (sameParams(queryParams, this.route.snapshot.queryParams)) {
+      // Nothing would tell the page to load, and asking again is still expected.
+      this.load();
+      return;
+    }
+    this.router.navigate([], { relativeTo: this.route, queryParams, replaceUrl });
+  }
+
+  private show({ filters, pageIndex, pageSize }: ListQuery): void {
+    const lists = this.lists();
+    const known = lists ? knownFilters(filters, lists) : filters;
+    // Only when they change, so that moving between pages keeps what is still being edited.
+    if (!sameFilters(known, this.filters)) {
+      this.useFilters(known);
+      // The count belongs to the previous filters.
+      this.total.set(0);
+      this.incompleteDate.set(false);
+    }
+    this.pageIndex.set(pageIndex);
+    this.pageSize.set(pageSize);
+    this.load();
+  }
+
+  private useFilters(filters: Filters): void {
+    this.filters = filters;
+    this.filtered.set(Object.values(filters).some(Boolean));
+    this.form.reset(filters);
+  }
+
+  // The page of transactions, along with the names.
+  private fetch() {
+    const loaded = this.lists();
+    const names$ = loaded ? of(loaded) : this.loadLists();
+    const result$ = () =>
+      this.transactionService.list(this.pageIndex(), this.pageSize(), this.filters);
+    // An account or a category in the address can only be checked against the names, so those
+    // have to arrive first. Otherwise both are asked for at once.
+    if (!loaded && (this.filters.accountId || this.filters.categoryId)) {
+      return names$.pipe(
+        tap((lists) => {
+          const known = knownFilters(this.filters, lists);
+          if (!sameFilters(known, this.filters)) {
+            this.useFilters(known);
+          }
+        }),
+        switchMap((lists) => forkJoin({ result: result$(), lists: of(lists) })),
+      );
+    }
+    return forkJoin({ result: result$(), lists: names$ });
   }
 
   private delete(id: string): void {
