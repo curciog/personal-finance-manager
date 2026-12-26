@@ -211,6 +211,37 @@ describe('DashboardPage', () => {
     expect(months()).not.toContain('Dec 2026');
   });
 
+  it('puts the two charts together, between the totals and the recent transactions', async () => {
+    await receive();
+
+    const sections = ['.cards', '.charts', 'app-recent-transactions-card'];
+    const shown = [...fixture.nativeElement.querySelectorAll(sections.join())].map((element) =>
+      sections.find((selector) => element.matches(selector)),
+    );
+    expect(shown).toEqual(sections);
+    const charts = fixture.nativeElement.querySelector('.charts').children;
+    expect([...charts].map((chart) => chart.tagName.toLowerCase())).toEqual([
+      'app-expenses-by-category-card',
+      'app-monthly-totals-card',
+    ]);
+  });
+
+  it('takes the charts away while loading and on error, like the totals', async () => {
+    const charts = (): HTMLElement | null => fixture.nativeElement.querySelector('.charts');
+    await receive();
+
+    click('Previous month');
+    expect(charts()).toBeNull();
+
+    expectDashboard('2026-11').flush(null, { status: 500, statusText: 'Server Error' });
+    await fixture.whenStable();
+    expect(charts()).toBeNull();
+
+    fixture.nativeElement.querySelector('[role=alert] button').click();
+    await receiveMonth('2026-11');
+    expect(charts()).not.toBeNull();
+  });
+
   describe('month', () => {
     it('names the month the API answered to a request without one', async () => {
       await receive({ month: '2026-01' });
