@@ -1,4 +1,4 @@
-import { provideHttpClient } from '@angular/common/http';
+import { HttpParams, provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
@@ -27,7 +27,15 @@ describe('DashboardPage', () => {
   const cards = (): HTMLElement[] => [...fixture.nativeElement.querySelectorAll('.cards mat-card')];
   const recent = (): string =>
     fixture.nativeElement.querySelector('app-recent-transactions-card').textContent;
-  const isTransactionList = (request: { url: string }) => request.url === '/api/v1/transactions';
+  // The card asks for those up to today. The page only counts them all, to guide a new user.
+  const isTransactionList = (request: { url: string; params: HttpParams }) =>
+    request.url === '/api/v1/transactions' && request.params.has('to');
+  // Someone who already has an account and a transaction.
+  const receiveFirstSteps = (): void => {
+    api.expectOne('/api/v1/accounts').flush([{ id: 'a1' }]);
+    api.expectOne('/api/v1/transactions?page=0&size=1').flush({ totalElements: 1 });
+    fixture.detectChanges();
+  };
   const card = (title: string): HTMLElement =>
     cards().find((item) => item.querySelector('h2')!.textContent!.trim() === title)!;
   const amount = (title: string): HTMLElement => card(title).querySelector('.amount')!;
@@ -60,8 +68,8 @@ describe('DashboardPage', () => {
     FakeChart.made.length = 0;
     fixture = TestBed.createComponent(DashboardPage);
     api = TestBed.inject(HttpTestingController);
-    // The recent transactions are asked for as soon as the page shows up.
-    fixture.detectChanges();
+    // The recent transactions are asked for as soon as the page shows them.
+    receiveFirstSteps();
     const lunch = {
       id: 't1',
       type: 'EXPENSE',
@@ -160,7 +168,7 @@ describe('DashboardPage', () => {
     await receive();
     fixture.destroy();
     fixture = TestBed.createComponent(DashboardPage);
-    fixture.detectChanges();
+    receiveFirstSteps();
     api.expectOne(isTransactionList).flush(null, { status: 500, statusText: 'Server Error' });
     await receive();
 

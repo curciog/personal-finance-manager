@@ -18,6 +18,7 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { forkJoin, of, Subscription, tap } from 'rxjs';
 import { toNumber, validPositiveAmount } from '../../shared/amount';
 import { today } from '../../shared/today';
+import type { AccountCreated } from '../accounts/account-form.page';
 import { Account, AccountService } from '../accounts/account.service';
 import { Category, CategoryService, CategoryType } from '../categories/category.service';
 import { Transaction, TransactionData, TransactionService } from './transaction.service';
@@ -52,6 +53,10 @@ export class TransactionFormPage {
   // Changes when the page moves to another transaction or is closed, so a late save does not act on
   // it.
   private view = 0;
+  // The account the user has just created from the notice of this form, on the way back to it.
+  private createdAccountId = (
+    this.router.currentNavigation()?.extras.info as Partial<AccountCreated> | undefined
+  )?.createdAccountId;
   // Null until the transaction exists.
   private readonly id = signal<string | null>(null);
   // As the API has it. Its account and category stay as options even if inactive.
@@ -66,6 +71,8 @@ export class TransactionFormPage {
   // The address of the form carries the filters and the page of the list it was opened from. They
   // are dropped after creating a transaction, which they could hide as if it had not been saved.
   readonly listFilters = signal<'preserve' | ''>('preserve');
+  // Where the account form comes back to.
+  readonly address = signal('');
 
   readonly form = inject(NonNullableFormBuilder).group({
     // Only filters the categories. The API takes the type from the category.
@@ -153,6 +160,8 @@ export class TransactionFormPage {
             notes: transaction.notes ?? '',
           });
         }
+        this.chooseAccount(accounts, transaction === null);
+        this.address.set(this.router.url);
         this.status.set('ready');
       },
       error: () => this.status.set(notFound ? 'notFound' : 'error'),
@@ -200,6 +209,19 @@ export class TransactionFormPage {
         }
       },
     });
+  }
+
+  // Spares the user a choice already made: the account just created for this transaction, or else,
+  // on a new one, the only account it can take.
+  private chooseAccount(accounts: Account[], isNew: boolean): void {
+    const active = accounts.filter((account) => account.active);
+    const created = active.find((account) => account.id === this.createdAccountId);
+    const only = isNew && active.length === 1 ? active[0] : undefined;
+    const account = created ?? only;
+    if (account) {
+      this.form.controls.accountId.setValue(account.id);
+    }
+    this.createdAccountId = undefined;
   }
 
   optionLabel({ name, active }: Account | Category): string {

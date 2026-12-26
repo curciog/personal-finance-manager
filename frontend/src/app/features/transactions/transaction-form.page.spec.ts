@@ -163,6 +163,21 @@ describe('TransactionFormPage', () => {
     expect(await options('categoryId')).toEqual(['Salary']);
   });
 
+  it('chooses the account of a new transaction when only one is active', async () => {
+    await openNew();
+
+    expect(await chosen('accountId')).toBe('Wallet');
+    expect(page.form.controls.accountId.value).toBe('a1');
+  });
+
+  it('leaves the account to be chosen when more than one is active', async () => {
+    createPage();
+    receiveLists([wallet, { ...wallet, id: 'a4', name: 'Savings' }, oldBank]);
+    await fixture.whenStable();
+
+    expect(page.form.controls.accountId.value).toBe('');
+  });
+
   it('clears the category when the type changes', async () => {
     await openNew();
     await choose('categoryId', 'Food');
@@ -447,7 +462,7 @@ describe('TransactionFormPage', () => {
   });
 
   const accountLink = (): HTMLAnchorElement | null =>
-    fixture.nativeElement.querySelector('a[href="/accounts/new"]');
+    fixture.nativeElement.querySelector('a[href^="/accounts/new"]');
 
   it.each([
     ['there are no accounts', []],

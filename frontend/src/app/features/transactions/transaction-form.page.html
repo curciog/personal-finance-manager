@@ -18,7 +18,9 @@
   @if (noActiveAccount()) {
     <div class="notice" role="status">
       <span>You have no active account.</span>
-      <a mat-stroked-button routerLink="/accounts/new">Create an account</a>
+      <a mat-stroked-button routerLink="/accounts/new" [queryParams]="{ returnTo: address() }">
+        Create an account
+      </a>
     </div>
   }
 

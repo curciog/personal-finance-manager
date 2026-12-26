@@ -19,9 +19,12 @@ describe('AccountFormPage', () => {
   const sent = { ...data, description: null, initialBalance: 10.5 };
   const saved: Account = { ...sent, id: '1', currentBalance: 99, active: true };
 
-  const createPage = (id?: string): void => {
+  const createPage = (id?: string, query: Record<string, string> = {}): void => {
     TestBed.overrideProvider(ActivatedRoute, {
-      useValue: { paramMap: of(convertToParamMap(id ? { id } : {})) },
+      useValue: {
+        paramMap: of(convertToParamMap(id ? { id } : {})),
+        snapshot: { queryParamMap: convertToParamMap(query) },
+      },
     });
     navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
     fixture = TestBed.createComponent(AccountFormPage);
@@ -176,6 +179,26 @@ describe('AccountFormPage', () => {
 
     expect(fixture.nativeElement.querySelector('h1').textContent).toContain('Edit account');
     expect(TestBed.inject(Location).path()).toBe('/accounts/1/edit');
+  });
+
+  it('keeps the way back to the transaction when it cannot be opened', async () => {
+    createPage(undefined, { returnTo: '/transactions/new' });
+    navigate.mockRestore();
+    const router = TestBed.inject(Router);
+    // Without a route for the transaction form, going back to it fails.
+    router.resetConfig([{ path: 'accounts/new', children: [] }]);
+    await router.navigateByUrl('/accounts/new?returnTo=%2Ftransactions%2Fnew');
+    page.form.setValue(data);
+    page.save();
+    api.expectOne('/api/v1/accounts').flush(saved);
+    await vi.waitFor(() => expect(page.saving()).toBe(false));
+    await fixture.whenStable();
+
+    expect(fixture.nativeElement.querySelector('[role=alert]').textContent).toContain(
+      'Account saved, but the transaction could not be opened.',
+    );
+    // Reloading there saves the same account and still goes back.
+    expect(TestBed.inject(Location).path()).toBe('/accounts/1/edit?returnTo=%2Ftransactions%2Fnew');
   });
 
   describe('initial balance', () => {
