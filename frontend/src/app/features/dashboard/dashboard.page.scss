@@ -1,3 +1,24 @@
+.header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+.months {
+  display: flex;
+  align-items: center;
+}
+
+// Wide enough for the longest name, so the buttons stay put from one month to the next.
+.month {
+  min-width: 10em;
+  font: var(--mat-sys-title-medium);
+  text-align: center;
+}
+
 .message {
   display: flex;
   flex-direction: column;

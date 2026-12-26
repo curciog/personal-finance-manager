@@ -26,10 +26,24 @@ describe('DashboardPage', () => {
   const amount = (title: string): HTMLElement => card(title).querySelector('.amount')!;
   const amounts = (): string[] => titles.map((title) => amount(title).textContent!.trim());
 
-  const expectDashboard = () => api.expectOne('/api/v1/dashboard');
+  const expectDashboard = (month?: string) =>
+    api.expectOne(month ? `/api/v1/dashboard?month=${month}` : '/api/v1/dashboard');
   const receive = async (changes: Partial<Dashboard> = {}): Promise<void> => {
     expectDashboard().flush({ ...december, ...changes });
     await fixture.whenStable();
+  };
+  const receiveMonth = async (month: string, income = 0): Promise<void> => {
+    expectDashboard(month).flush({ ...december, month, income });
+    await fixture.whenStable();
+  };
+
+  const monthName = (): string | undefined =>
+    fixture.nativeElement.querySelector('.month')?.textContent.trim();
+  const monthButton = (label: 'Previous month' | 'Next month'): HTMLButtonElement =>
+    fixture.nativeElement.querySelector(`button[aria-label="${label}"]`);
+  const click = (label: 'Previous month' | 'Next month'): void => {
+    monthButton(label).click();
+    fixture.detectChanges();
   };
 
   beforeEach(() => {
@@ -92,6 +106,92 @@ describe('DashboardPage', () => {
 
     expect(amounts()[0]).toBe('R$1,234.56');
     expect(text()).not.toContain('Could not load the dashboard.');
+  });
+
+  describe('month', () => {
+    it('names the month the API answered to a request without one', async () => {
+      await receive({ month: '2026-01' });
+
+      // A Date built from this text would be December in Brazil.
+      expect(monthName()).toBe('January 2026');
+    });
+
+    it('goes back and forth, asking for each month', async () => {
+      await receive();
+
+      click('Previous month');
+      expect(monthName()).toBe('November 2026');
+      await receiveMonth('2026-11', 300);
+      expect(amount('Income').textContent!.trim()).toBe('R$300.00');
+
+      click('Next month');
+      expect(monthName()).toBe('December 2026');
+      await receiveMonth('2026-12');
+    });
+
+    it('crosses from one year to the other', async () => {
+      await receive({ month: '2027-01' });
+
+      click('Previous month');
+      await receiveMonth('2026-12');
+      expect(monthName()).toBe('December 2026');
+
+      click('Next month');
+      await receiveMonth('2027-01');
+      expect(monthName()).toBe('January 2027');
+    });
+
+    it('disables Next only on the current month', async () => {
+      await receive();
+      expect(monthButton('Next month').disabled).toBe(true);
+
+      click('Previous month');
+      await receiveMonth('2026-11');
+      expect(monthButton('Next month').disabled).toBe(false);
+
+      click('Next month');
+      await receiveMonth('2026-12');
+      expect(monthButton('Next month').disabled).toBe(true);
+    });
+
+    it('cancels the previous request when the month changes again', async () => {
+      await receive();
+      click('Previous month');
+      const november = expectDashboard('2026-11');
+
+      click('Previous month');
+
+      expect(november.cancelled).toBe(true);
+      await receiveMonth('2026-10', 70);
+      expect(monthName()).toBe('October 2026');
+      expect(amount('Income').textContent!.trim()).toBe('R$70.00');
+    });
+
+    it('asks for the same month again on Try again', async () => {
+      await receive();
+      click('Previous month');
+      expectDashboard('2026-11').flush(null, { status: 500, statusText: 'Server Error' });
+      await fixture.whenStable();
+      expect(monthName()).toBe('November 2026');
+
+      fixture.nativeElement.querySelector('[role=alert] button').click();
+      await receiveMonth('2026-11');
+
+      expect(monthButton('Next month').disabled).toBe(false);
+    });
+
+    it('has no month to change until the first request answers', async () => {
+      fixture.detectChanges();
+      expect(monthName()).toBeUndefined();
+
+      expectDashboard().flush(null, { status: 500, statusText: 'Server Error' });
+      await fixture.whenStable();
+      expect(monthName()).toBeUndefined();
+
+      fixture.nativeElement.querySelector('[role=alert] button').click();
+      await receive();
+      expect(monthName()).toBe('December 2026');
+    });
   });
 
   it('cancels the load when the page is left', () => {
