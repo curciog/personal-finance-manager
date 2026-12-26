@@ -44,7 +44,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @Import(TestcontainersConfiguration.class)
 class AuthRateLimitApiTest {
 
-    private static final String RIGHT = "Password123";
+    private static final String RIGHT = "Test-passphrase-42";
     private static final String WRONG = "wrong-password";
 
     private static int addresses;

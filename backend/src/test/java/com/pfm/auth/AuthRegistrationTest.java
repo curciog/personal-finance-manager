@@ -4,6 +4,8 @@ import com.pfm.TestcontainersConfiguration;
 import com.pfm.user.UserRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -12,6 +14,7 @@ import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -35,7 +38,7 @@ class AuthRegistrationTest {
 
     @Test
     void registersUserAndStoresHashedPassword() throws Exception {
-        register("Ana", "Ana@Example.com", "Password123")
+        register("Ana", "Ana@Example.com", "Test-passphrase-42")
             .andExpect(status().isCreated())
             .andExpect(jsonPath("$.email").value("ana@example.com"))
             .andExpect(jsonPath("$.passwordHash").doesNotExist());
@@ -46,10 +49,10 @@ class AuthRegistrationTest {
 
     @Test
     void rejectsDuplicatedEmail() throws Exception {
-        register("Ana", "ana@example.com", "Password123")
+        register("Ana", "ana@example.com", "Test-passphrase-42")
             .andExpect(status().isCreated());
 
-        register("Other", "ANA@example.com", "Password123")
+        register("Other", "ANA@example.com", "Test-passphrase-42")
             .andExpect(status().isConflict())
             .andExpect(jsonPath("$.detail").value("Email already registered"));
     }
@@ -59,6 +62,27 @@ class AuthRegistrationTest {
         register("", "not-an-email", "123")
             .andExpect(status().isBadRequest())
             .andExpect(jsonPath("$.errors").isNotEmpty());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"password", "PassWord123", "12345678"})
+    void rejectsCommonPasswordIgnoringCase(String password) throws Exception {
+        register("Ana", "ana@example.com", password)
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.errors[0].field").value("password"))
+            .andExpect(jsonPath("$.errors[0].message").value("is too easy to guess"));
+
+        assertEquals(0, userRepository.count());
+    }
+
+    @Test
+    void rejectsPasswordEqualToTheEmailIgnoringCase() throws Exception {
+        register("Ana", "Ana@Example.com", "aNa@example.COM")
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.errors[0].field").value("password"))
+            .andExpect(jsonPath("$.errors[0].message").value("is too easy to guess"));
+
+        assertEquals(0, userRepository.count());
     }
 
     private ResultActions register(String name, String email, String password) throws Exception {

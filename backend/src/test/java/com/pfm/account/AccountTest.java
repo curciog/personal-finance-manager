@@ -221,14 +221,14 @@ class AccountTest {
         mockMvc.perform(post("/api/v1/auth/register")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""
-                    {"name": "Test user", "email": "%s", "password": "Password123"}
+                    {"name": "Test user", "email": "%s", "password": "Test-passphrase-42"}
                     """.formatted(email)))
             .andExpect(status().isCreated());
 
         String response = mockMvc.perform(post("/api/v1/auth/login")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""
-                    {"email": "%s", "password": "Password123"}
+                    {"email": "%s", "password": "Test-passphrase-42"}
                     """.formatted(email)))
             .andExpect(status().isOk())
             .andReturn().getResponse().getContentAsString();

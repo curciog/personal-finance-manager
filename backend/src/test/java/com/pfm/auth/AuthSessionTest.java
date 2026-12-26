@@ -36,7 +36,7 @@ class AuthSessionTest {
         mockMvc.perform(post("/api/v1/auth/register")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""
-                                {"name": "Ana", "email": "ana@example.com", "password": "Password123"}
+                                {"name": "Ana", "email": "ana@example.com", "password": "Test-passphrase-42"}
                                 """))
             .andExpect(status().isCreated());
     }
@@ -88,7 +88,7 @@ class AuthSessionTest {
         return mockMvc.perform(post("/api/v1/auth/login")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""
-                                {"email": "ana@example.com", "password": "Password123"}
+                                {"email": "ana@example.com", "password": "Test-passphrase-42"}
                                 """))
             .andExpect(status().isOk())
             .andReturn().getResponse().getCookie(RefreshTokenCookie.NAME);

@@ -218,7 +218,7 @@ class DashboardApiTest {
 
     private String register(String email) throws Exception {
         String credentials = """
-            {"name": "Name", "email": "%s", "password": "Password123"}
+            {"name": "Name", "email": "%s", "password": "Test-passphrase-42"}
             """.formatted(email);
         mockMvc.perform(post("/api/v1/auth/register")
                 .contentType(MediaType.APPLICATION_JSON)

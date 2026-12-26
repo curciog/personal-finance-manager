@@ -59,7 +59,7 @@ class AccountBalanceTest {
     void registerUser() throws Exception {
         userRepository.deleteAll();
         String credentials = """
-            {"name": "Ana", "email": "ana@example.com", "password": "Password123"}
+            {"name": "Ana", "email": "ana@example.com", "password": "Test-passphrase-42"}
             """;
         mockMvc.perform(post("/api/v1/auth/register")
                 .contentType(MediaType.APPLICATION_JSON)
