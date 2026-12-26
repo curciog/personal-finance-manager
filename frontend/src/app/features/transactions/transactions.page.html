@@ -89,6 +89,34 @@
       }}
     </p>
   </div>
+} @else if (smallScreen()) {
+  <!-- role: Safari stops calling it a list once the bullets are gone. -->
+  <ul class="items" role="list">
+    @for (row of rows(); track row.id) {
+      <li>
+        <div class="main">
+          <span class="name">{{ row.description }}</span>
+          <span class="value">
+            <ng-container
+              [ngTemplateOutlet]="amount"
+              [ngTemplateOutletContext]="{ $implicit: row }"
+            />
+          </span>
+        </div>
+        <div class="details">
+          <span>{{ row.transactionDate | date }}</span>
+          <span><span class="visually-hidden">Category:</span> {{ row.categoryName }}</span>
+          <span><span class="visually-hidden">Account:</span> {{ row.accountName }}</span>
+        </div>
+        <div class="item-actions">
+          <ng-container
+            [ngTemplateOutlet]="actions"
+            [ngTemplateOutletContext]="{ $implicit: row }"
+          />
+        </div>
+      </li>
+    }
+  </ul>
 } @else {
   <div class="table">
     <table mat-table [dataSource]="rows()">
@@ -115,33 +143,20 @@
       <ng-container matColumnDef="amount">
         <th mat-header-cell *matHeaderCellDef class="number">Amount</th>
         <td mat-cell *matCellDef="let row" class="number">
-          <!-- The sign says the same as the color, for who cannot tell the colors apart. -->
-          <span [class]="row.type === 'INCOME' ? 'income' : 'expense'">
-            {{ row.type === 'INCOME' ? '+' : '-' }}{{ row.amount | currency: 'BRL' }}
-          </span>
+          <ng-container
+            [ngTemplateOutlet]="amount"
+            [ngTemplateOutletContext]="{ $implicit: row }"
+          />
         </td>
       </ng-container>
 
       <ng-container matColumnDef="actions">
         <th mat-header-cell *matHeaderCellDef>Actions</th>
         <td mat-cell *matCellDef="let row" class="actions">
-          <a
-            mat-button
-            [routerLink]="['/transactions', row.id, 'edit']"
-            queryParamsHandling="preserve"
-            [attr.aria-label]="'Edit ' + row.description"
-          >
-            Edit
-          </a>
-          <button
-            mat-button
-            type="button"
-            [disabled]="deleting().has(row.id)"
-            [attr.aria-label]="'Delete ' + row.description"
-            (click)="confirmDelete(row)"
-          >
-            Delete
-          </button>
+          <ng-container
+            [ngTemplateOutlet]="actions"
+            [ngTemplateOutletContext]="{ $implicit: row }"
+          />
         </td>
       </ng-container>
 
@@ -150,6 +165,34 @@
     </table>
   </div>
 }
+
+<!-- The same in the table and in the list. -->
+<ng-template #amount let-row>
+  <!-- The sign says the same as the color, for who cannot tell the colors apart. -->
+  <span [class]="row.type === 'INCOME' ? 'income' : 'expense'">
+    {{ row.type === 'INCOME' ? '+' : '-' }}{{ row.amount | currency: 'BRL' }}
+  </span>
+</ng-template>
+
+<ng-template #actions let-row>
+  <a
+    mat-button
+    [routerLink]="['/transactions', row.id, 'edit']"
+    queryParamsHandling="preserve"
+    [attr.aria-label]="'Edit ' + row.description"
+  >
+    Edit
+  </a>
+  <button
+    mat-button
+    type="button"
+    [disabled]="deleting().has(row.id)"
+    [attr.aria-label]="'Delete ' + row.description"
+    (click)="confirmDelete(row)"
+  >
+    Delete
+  </button>
+</ng-template>
 
 <!-- Stays while another page loads, so the page can be changed again. -->
 @if (total() > 0) {

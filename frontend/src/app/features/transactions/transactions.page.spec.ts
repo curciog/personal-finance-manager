@@ -11,6 +11,7 @@ import { MatSelectHarness } from '@angular/material/select/testing';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { provideRouter } from '@angular/router';
 import { Account } from '../accounts/account.service';
+import { fakeScreen } from '../../shared/screen.fake';
 import { Category } from '../categories/category.service';
 import { PageResponse, Transaction } from './transaction.service';
 import { TransactionsPage } from './transactions.page';
@@ -18,6 +19,7 @@ import { TransactionsPage } from './transactions.page';
 describe('TransactionsPage', () => {
   let fixture: ComponentFixture<TransactionsPage>;
   let api: HttpTestingController;
+  let screen: ReturnType<typeof fakeScreen>;
 
   const wallet: Account = {
     id: 'a1',
@@ -144,8 +146,14 @@ describe('TransactionsPage', () => {
   beforeEach(() => {
     // Behind UTC, where reading a day as UTC midnight shows the day before.
     vi.stubEnv('TZ', 'America/Sao_Paulo');
+    screen = fakeScreen();
     TestBed.configureTestingModule({
-      providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()],
+      providers: [
+        provideRouter([]),
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        screen.provider,
+      ],
     });
     fixture = TestBed.createComponent(TransactionsPage);
     api = TestBed.inject(HttpTestingController);
@@ -530,6 +538,83 @@ describe('TransactionsPage', () => {
 
       await nextPage();
       expectPage(1);
+    });
+  });
+
+  describe('on a small screen', () => {
+    const items = (): HTMLElement[] => [...fixture.nativeElement.querySelectorAll('li')];
+    const parts = (item: HTMLElement, selector: string): string[] =>
+      [...item.querySelectorAll(selector)].map((part) =>
+        part.textContent!.replace(/\s+/g, ' ').trim(),
+      );
+    const table = (): HTMLElement | null => fixture.nativeElement.querySelector('table');
+
+    beforeEach(() => screen.resize(390));
+
+    it('lists the transactions, with description and amount first', async () => {
+      await receiveFirstPage([pay, lunch]);
+
+      expect(table()).toBeNull();
+      expect(items().map((item) => item.parentElement!.tagName)).toEqual(['UL', 'UL']);
+      expect(parts(items()[0], '.main > *')).toEqual(['December pay', '+R$1,234.50']);
+      expect(parts(items()[1], '.main > *')).toEqual(['Lunch', '-R$10.50']);
+      // Said to a screen reader, now that there are no column headers.
+      expect(parts(items()[1], '.details > *')).toEqual([
+        'Jan 1, 2026',
+        'Category: Food',
+        'Account: Old bank',
+      ]);
+      expect(items()[1].querySelector('.main .expense')).not.toBeNull();
+    });
+
+    it('has the Edit and Delete of each transaction, and they work', async () => {
+      await receiveFirstPage([pay, lunch]);
+
+      const actions = items()[1].querySelectorAll('.item-actions > *');
+      expect([...actions].map((action) => action.getAttribute('aria-label'))).toEqual([
+        'Edit Lunch',
+        'Delete Lunch',
+      ]);
+      expect(actions[0].getAttribute('href')).toBe('/transactions/t2/edit');
+      (actions[1] as HTMLButtonElement).click();
+      await fixture.whenStable();
+      const confirm = [...document.querySelectorAll('mat-dialog-container button')].find(
+        (item) => item.textContent!.trim() === 'Delete',
+      ) as HTMLButtonElement;
+      confirm.click();
+      await vi.waitFor(() => api.expectOne({ method: 'DELETE', url: '/api/v1/transactions/t2' }));
+    });
+
+    it('keeps the paginator', async () => {
+      await receiveFirstPage([pay], 45);
+
+      await nextPage();
+
+      expectPage(1);
+    });
+
+    it.each([
+      [768, false],
+      [769, true],
+    ])('at %s px shows a table: %s', async (width, isTable) => {
+      screen.resize(width);
+      await receiveFirstPage([pay]);
+
+      expect(table() !== null).toBe(isTable);
+      expect(items().length).toBe(isTable ? 0 : 1);
+    });
+
+    it('changes with the size of the screen, without loading again', async () => {
+      await receiveFirstPage([pay]);
+
+      screen.resize(1280);
+      await fixture.whenStable();
+      expect(table()).not.toBeNull();
+      expect(items()).toEqual([]);
+
+      screen.resize(390);
+      await fixture.whenStable();
+      expect(table()).toBeNull();
     });
   });
 

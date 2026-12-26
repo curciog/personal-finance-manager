@@ -1,4 +1,4 @@
-import { CurrencyPipe, DatePipe } from '@angular/common';
+import { CurrencyPipe, DatePipe, NgTemplateOutlet } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, DestroyRef, inject, signal } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
@@ -19,6 +19,7 @@ import { MatSnackBar } from '@angular/material/snack-bar';
 import { MatTableModule } from '@angular/material/table';
 import { ActivatedRoute, NavigationSkipped, Params, Router, RouterLink } from '@angular/router';
 import { filter, finalize, forkJoin, Observable, of, Subscription, switchMap, tap } from 'rxjs';
+import { injectSmallScreen } from '../../shared/small-screen';
 import { Account, AccountService } from '../accounts/account.service';
 import { Category, CategoryService, CategoryType } from '../categories/category.service';
 import { DeleteTransactionDialog } from './delete-transaction.dialog';
@@ -72,6 +73,7 @@ function datesInOrder(group: AbstractControl): ValidationErrors | null {
   imports: [
     CurrencyPipe,
     DatePipe,
+    NgTemplateOutlet,
     ReactiveFormsModule,
     RouterLink,
     MatButtonModule,
@@ -95,6 +97,7 @@ export class TransactionsPage {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private request?: Subscription;
+  readonly smallScreen = injectSmallScreen();
   // The ones in the address. Changing pages uses these, not what is still being edited.
   private filters: Filters = { from: '', to: '', accountId: '', categoryId: '', type: '' };
 

@@ -3,12 +3,14 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { provideRouter } from '@angular/router';
+import { fakeScreen } from '../../shared/screen.fake';
 import { CategoriesPage } from './categories.page';
 import { Category } from './category.service';
 
 describe('CategoriesPage', () => {
   let fixture: ComponentFixture<CategoriesPage>;
   let api: HttpTestingController;
+  let screen: ReturnType<typeof fakeScreen>;
 
   const food: Category = {
     id: '1',
@@ -49,14 +51,78 @@ describe('CategoriesPage', () => {
   };
 
   beforeEach(() => {
+    screen = fakeScreen();
     TestBed.configureTestingModule({
-      providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()],
+      providers: [
+        provideRouter([]),
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        screen.provider,
+      ],
     });
     fixture = TestBed.createComponent(CategoriesPage);
     api = TestBed.inject(HttpTestingController);
   });
 
   afterEach(() => api.verify());
+
+  describe('on a small screen', () => {
+    const items = (): HTMLElement[] => [...fixture.nativeElement.querySelectorAll('li')];
+    const parts = (item: HTMLElement, selector: string): string[] =>
+      [...item.querySelectorAll(selector)].map((part) =>
+        part.textContent!.replace(/\s+/g, ' ').trim(),
+      );
+    const table = (): HTMLElement | null => fixture.nativeElement.querySelector('table');
+
+    beforeEach(() => screen.resize(390));
+
+    it('lists each section, with icon, name and status', async () => {
+      await receiveCategories([food, salary, pets]);
+
+      expect(table()).toBeNull();
+      const lists = [...fixture.nativeElement.querySelectorAll('section ul')];
+      expect(lists.map((list: HTMLElement) => parts(list, '.name'))).toEqual([
+        ['Food Default', 'Pets'],
+        ['Salary Default'],
+      ]);
+      expect(items().map((item) => parts(item, 'mat-icon')[0])).toEqual([
+        'restaurant',
+        'restaurant',
+        'restaurant',
+      ]);
+      expect(items().map((item) => parts(item, '.details')[0])).toEqual([
+        'Active',
+        'Inactive',
+        'Active',
+      ]);
+      expect(items()[0].querySelector<HTMLElement>('.circle')!.style.backgroundColor).toBe(
+        'rgb(239, 108, 0)',
+      );
+    });
+
+    it('has the Edit and Deactivate of each category, and they work', async () => {
+      await receiveCategories([food]);
+
+      const actions = items()[0].querySelectorAll('.item-actions > *');
+      expect(actions[0].getAttribute('href')).toBe('/categories/1/edit');
+      (actions[1] as HTMLButtonElement).click();
+      api.expectOne('/api/v1/categories/1/deactivate').flush({ ...food, active: false });
+      await fixture.whenStable();
+
+      expect(parts(items()[0], '.details')).toEqual(['Inactive']);
+    });
+
+    it.each([
+      [768, false],
+      [769, true],
+    ])('at %s px shows a table: %s', async (width, isTable) => {
+      screen.resize(width);
+      await receiveCategories([food]);
+
+      expect(table() !== null).toBe(isTable);
+      expect(items().length).toBe(isTable ? 0 : 1);
+    });
+  });
 
   it('lists each category in the section of its type', async () => {
     await receiveCategories([food, salary, pets]);
