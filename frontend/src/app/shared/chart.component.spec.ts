@@ -1,41 +1,26 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { Chart } from 'chart.js';
+import { Chart as FakeChart } from './chart-js.fake';
 import { ChartComponent, ChartData, ChartOptions, ChartType } from './chart.component';
 
-// jsdom cannot draw. With a context that accepts everything, the library itself runs.
-function drawNothing(this: HTMLCanvasElement) {
-  const canvas = this;
-  return new Proxy({} as Record<string | symbol, unknown>, {
-    get: (context, key) => {
-      if (key === 'canvas') {
-        return canvas;
-      }
-      return key in context ? context[key] : () => ({ width: 0 });
-    },
-  });
-}
-
-// jsdom lacks it, and the library uses it to follow the size of the screen.
-class NoResizeObserver {
-  observe(): void {}
-  unobserve(): void {}
-  disconnect(): void {}
-}
+vi.mock('chart.js', () => import('./chart-js.fake'));
 
 describe('ChartComponent', () => {
   let fixture: ComponentFixture<ChartComponent>;
 
   const january: ChartData = { labels: ['January'], datasets: [{ data: [10] }] };
   const february: ChartData = { labels: ['February'], datasets: [{ data: [20] }] };
-  const still: ChartOptions = { animation: false };
 
   const canvas = (): HTMLCanvasElement => fixture.nativeElement.querySelector('canvas');
-  const chart = () => Chart.getChart(canvas())!;
+  // The one on screen: there must be exactly one.
+  const chart = (): FakeChart => {
+    expect(FakeChart.shown.length).toBe(1);
+    return FakeChart.shown[0];
+  };
   const set = async (name: string, value: unknown): Promise<void> => {
     fixture.componentRef.setInput(name, value);
     await fixture.whenStable();
   };
-  const create = async (type: ChartType, options: ChartOptions = still): Promise<void> => {
+  const create = async (type: ChartType, options: ChartOptions = {}): Promise<void> => {
     fixture = TestBed.createComponent(ChartComponent);
     fixture.componentRef.setInput('type', type);
     fixture.componentRef.setInput('data', january);
@@ -45,25 +30,28 @@ describe('ChartComponent', () => {
   };
 
   beforeEach(() => {
-    vi.stubGlobal('ResizeObserver', NoResizeObserver);
-    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(drawNothing as never);
+    FakeChart.made.length = 0;
   });
 
-  afterEach(() => {
-    fixture.destroy();
-    vi.restoreAllMocks();
-    vi.unstubAllGlobals();
+  it('registers the parts of a doughnut and of a bar chart, and no others', () => {
+    expect([...FakeChart.registered].sort()).toEqual([
+      'arc',
+      'bar',
+      'barController',
+      'category',
+      'doughnutController',
+      'legend',
+      'linear',
+      'tooltip',
+    ]);
   });
 
-  // The library throws for a type whose parts are not registered.
-  it.each(['bar', 'doughnut'] as const)('draws a %s chart with the data', async (type) => {
+  it.each(['bar', 'doughnut'] as const)('gives a %s chart its data and canvas', async (type) => {
     await create(type);
 
-    expect((chart().config as { type: ChartType }).type).toBe(type);
-    expect(chart().data.labels).toEqual(['January']);
-    expect(chart().data.datasets[0].data).toEqual([10]);
-    expect(chart().legend).toBeDefined();
-    expect(chart().tooltip).toBeDefined();
+    expect(chart().type).toBe(type);
+    expect(chart().data).toEqual(january);
+    expect(chart().canvas).toBe(canvas());
   });
 
   it('describes the chart on the canvas, as an image', async () => {
@@ -79,31 +67,30 @@ describe('ChartComponent', () => {
   it('updates the same chart when the data changes', async () => {
     await create('bar');
     const first = chart();
-    const update = vi.spyOn(first, 'update');
 
     await set('data', february);
 
     expect(chart()).toBe(first);
-    expect(update).toHaveBeenCalled();
-    expect(first.data.labels).toEqual(['February']);
+    expect(first.data).toEqual(february);
+    expect(first.updates).toBe(1);
   });
 
   it('applies new options', async () => {
     await create('bar');
 
-    await set('options', { ...still, indexAxis: 'y' });
+    await set('options', { indexAxis: 'y' });
 
-    expect(chart().options.indexAxis).toBe('y');
+    expect(chart().options).toMatchObject({ indexAxis: 'y' });
   });
 
   it('draws another chart when the type changes', async () => {
     await create('bar');
-    const destroy = vi.spyOn(chart(), 'destroy');
+    const first = chart();
 
     await set('type', 'doughnut');
 
-    expect(destroy).toHaveBeenCalled();
-    expect((chart().config as { type: ChartType }).type).toBe('doughnut');
+    expect(first.destroyed).toBe(true);
+    expect(chart().type).toBe('doughnut');
   });
 
   it('does not write into the options it receives', async () => {
@@ -116,13 +103,10 @@ describe('ChartComponent', () => {
 
   it('destroys the chart when it leaves the screen', async () => {
     await create('doughnut');
-    const element = canvas();
-    const destroy = vi.spyOn(chart(), 'destroy');
+    const drawn = chart();
 
     fixture.destroy();
 
-    expect(destroy).toHaveBeenCalled();
-    expect(Chart.getChart(element)).toBeUndefined();
-    expect(Object.keys(Chart.instances)).toEqual([]);
+    expect(drawn.destroyed).toBe(true);
   });
 });

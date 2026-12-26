@@ -1,9 +1,9 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { By } from '@angular/platform-browser';
-import { ChartComponent } from '../../shared/chart.component';
-import { ChartStubComponent } from '../../shared/chart.component.stub';
+import { Chart as FakeChart } from '../../shared/chart-js.fake';
 import { MonthlyTotal } from './dashboard.service';
 import { MonthlyTotalsCard } from './monthly-totals.card';
+
+vi.mock('chart.js', () => import('../../shared/chart-js.fake'));
 
 describe('MonthlyTotalsCard', () => {
   let fixture: ComponentFixture<MonthlyTotalsCard>;
@@ -29,8 +29,7 @@ describe('MonthlyTotalsCard', () => {
     [...table()!.querySelectorAll('tr')].map((row) =>
       [...row.querySelectorAll('th, td')].map((cell) => cell.textContent!.trim()),
     );
-  const chart = (): ChartStubComponent | undefined =>
-    fixture.debugElement.query(By.directive(ChartStubComponent))?.componentInstance;
+  const chart = (): FakeChart | undefined => FakeChart.shown[0];
   const show = async (value: MonthlyTotal[]): Promise<void> => {
     fixture.componentRef.setInput('totals', value);
     await fixture.whenStable();
@@ -41,17 +40,14 @@ describe('MonthlyTotalsCard', () => {
   };
 
   beforeEach(() => {
-    TestBed.overrideComponent(MonthlyTotalsCard, {
-      remove: { imports: [ChartComponent] },
-      add: { imports: [ChartStubComponent] },
-    });
+    FakeChart.made.length = 0;
   });
 
   it('draws income in green beside expenses in red, month by month, with a legend', async () => {
     await create(totals);
 
-    expect(chart()!.type()).toBe('bar');
-    expect(chart()!.data()).toEqual({
+    expect(chart()!.type).toBe('bar');
+    expect(chart()!.data).toEqual({
       labels: names,
       datasets: [
         {
@@ -62,14 +58,16 @@ describe('MonthlyTotalsCard', () => {
         { label: 'Expenses', data: [0, 10, 20, 30, 40, 50], backgroundColor: '#ba1a1a' },
       ],
     });
-    expect(chart()!.options().plugins!.legend?.display).not.toBe(false);
-    expect(chart()!.description()).toContain('The table that follows has the values.');
+    expect(chart()!.options.plugins!.legend?.display).not.toBe(false);
+    expect(chart()!.canvas.getAttribute('aria-label')).toContain(
+      'The table that follows has the values.',
+    );
   });
 
   it('shows the values in BRL when hovering the chart', async () => {
     await create(totals);
 
-    const label = chart()!.options().plugins!.tooltip!.callbacks!.label as unknown as (item: {
+    const label = chart()!.options.plugins!.tooltip!.callbacks!.label as unknown as (item: {
       dataset: { label: string };
       raw: number;
     }) => string;
@@ -107,7 +105,20 @@ describe('MonthlyTotalsCard', () => {
 
     await show(totals);
 
-    expect(chart()!.data().labels).toEqual(names);
+    expect(chart()!.data.labels).toEqual(names);
     expect(rows().length).toBe(7);
+  });
+
+  it('destroys the chart when the totals run out, and when it leaves the screen', async () => {
+    await create(totals);
+    const first = chart()!;
+
+    await show(zeros);
+    expect(first.destroyed).toBe(true);
+
+    await show(totals);
+    const second = chart()!;
+    fixture.destroy();
+    expect(second.destroyed).toBe(true);
   });
 });

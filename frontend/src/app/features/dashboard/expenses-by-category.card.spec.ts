@@ -1,9 +1,9 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { By } from '@angular/platform-browser';
-import { ChartComponent } from '../../shared/chart.component';
-import { ChartStubComponent } from '../../shared/chart.component.stub';
+import { Chart as FakeChart } from '../../shared/chart-js.fake';
 import { CategoryExpense } from './dashboard.service';
 import { ExpensesByCategoryCard } from './expenses-by-category.card';
+
+vi.mock('chart.js', () => import('../../shared/chart-js.fake'));
 
 describe('ExpensesByCategoryCard', () => {
   let fixture: ComponentFixture<ExpensesByCategoryCard>;
@@ -18,8 +18,7 @@ describe('ExpensesByCategoryCard', () => {
     [...fixture.nativeElement.querySelectorAll('li')].map((row) =>
       [...row.querySelectorAll('span:not(.color)')].map((cell) => cell.textContent.trim()),
     );
-  const chart = (): ChartStubComponent | undefined =>
-    fixture.debugElement.query(By.directive(ChartStubComponent))?.componentInstance;
+  const chart = (): FakeChart | undefined => FakeChart.shown[0];
   const show = async (expenses: CategoryExpense[]): Promise<void> => {
     fixture.componentRef.setInput('expenses', expenses);
     await fixture.whenStable();
@@ -30,10 +29,7 @@ describe('ExpensesByCategoryCard', () => {
   };
 
   beforeEach(() => {
-    TestBed.overrideComponent(ExpensesByCategoryCard, {
-      remove: { imports: [ChartComponent] },
-      add: { imports: [ChartStubComponent] },
-    });
+    FakeChart.made.length = 0;
   });
 
   it('lists name, value in BRL and percentage of each category, in the order received', async () => {
@@ -67,19 +63,21 @@ describe('ExpensesByCategoryCard', () => {
   it('draws a doughnut with the colors of the categories, without a legend of its own', async () => {
     await create([food, fun]);
 
-    expect(chart()!.type()).toBe('doughnut');
-    expect(chart()!.data()).toEqual({
+    expect(chart()!.type).toBe('doughnut');
+    expect(chart()!.data).toEqual({
       labels: ['Food', 'Fun'],
       datasets: [{ data: [1200, 200], backgroundColor: ['#e53935', '#1e88e5'] }],
     });
-    expect(chart()!.options().plugins!.legend!.display).toBe(false);
-    expect(chart()!.description()).toContain('The list that follows has the values.');
+    expect(chart()!.options.plugins!.legend!.display).toBe(false);
+    expect(chart()!.canvas.getAttribute('aria-label')).toContain(
+      'The list that follows has the values.',
+    );
   });
 
   it('shows the values in BRL when hovering the chart', async () => {
     await create([food]);
 
-    const label = chart()!.options().plugins!.tooltip!.callbacks!.label as unknown as (item: {
+    const label = chart()!.options.plugins!.tooltip!.callbacks!.label as unknown as (item: {
       raw: number;
     }) => string;
 
@@ -100,6 +98,19 @@ describe('ExpensesByCategoryCard', () => {
     await show([bills]);
 
     expect(rows()).toEqual([['Bills', 'R$600.00', '100%']]);
-    expect(chart()!.data().labels).toEqual(['Bills']);
+    expect(chart()!.data.labels).toEqual(['Bills']);
+  });
+
+  it('destroys the chart when the expenses run out, and when it leaves the screen', async () => {
+    await create([food]);
+    const first = chart()!;
+
+    await show([]);
+    expect(first.destroyed).toBe(true);
+
+    await show([fun]);
+    const second = chart()!;
+    fixture.destroy();
+    expect(second.destroyed).toBe(true);
   });
 });

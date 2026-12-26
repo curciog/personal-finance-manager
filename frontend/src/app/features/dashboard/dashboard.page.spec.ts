@@ -2,12 +2,11 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { ChartComponent } from '../../shared/chart.component';
-import { ChartStubComponent } from '../../shared/chart.component.stub';
+import { Chart as FakeChart } from '../../shared/chart-js.fake';
 import { DashboardPage } from './dashboard.page';
 import { Dashboard } from './dashboard.service';
-import { ExpensesByCategoryCard } from './expenses-by-category.card';
-import { MonthlyTotalsCard } from './monthly-totals.card';
+
+vi.mock('chart.js', () => import('../../shared/chart-js.fake'));
 
 describe('DashboardPage', () => {
   let fixture: ComponentFixture<DashboardPage>;
@@ -58,12 +57,7 @@ describe('DashboardPage', () => {
     TestBed.configureTestingModule({
       providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()],
     });
-    for (const card of [ExpensesByCategoryCard, MonthlyTotalsCard]) {
-      TestBed.overrideComponent(card, {
-        remove: { imports: [ChartComponent] },
-        add: { imports: [ChartStubComponent] },
-      });
-    }
+    FakeChart.made.length = 0;
     fixture = TestBed.createComponent(DashboardPage);
     api = TestBed.inject(HttpTestingController);
     // The recent transactions are asked for as soon as the page shows up.
@@ -240,6 +234,77 @@ describe('DashboardPage', () => {
     fixture.nativeElement.querySelector('[role=alert] button').click();
     await receiveMonth('2026-11');
     expect(charts()).not.toBeNull();
+  });
+
+  describe('charts', () => {
+    const food = { categoryId: 'c1', name: 'Food', color: '#e53935', total: 300 };
+    const bills = { categoryId: 'c2', name: 'Bills', color: '#1e88e5', total: 20.5 };
+    const filled: Partial<Dashboard> = {
+      expensesByCategory: [food, bills],
+      monthlyTotals: [{ month: '2026-12', income: 500, expense: 320.5 }],
+    };
+    const drawn = (type: 'bar' | 'doughnut'): FakeChart =>
+      FakeChart.shown.find((chart) => chart.type === type)!;
+    const goBack = async (changes: Partial<Dashboard>): Promise<void> => {
+      click('Previous month');
+      expectDashboard('2026-11').flush({ ...december, ...changes, month: '2026-11' });
+      await fixture.whenStable();
+    };
+
+    it('hands the data and colors of the month to both charts', async () => {
+      await receive(filled);
+
+      expect(FakeChart.shown.length).toBe(2);
+      expect(drawn('doughnut').data).toEqual({
+        labels: ['Food', 'Bills'],
+        datasets: [{ data: [300, 20.5], backgroundColor: ['#e53935', '#1e88e5'] }],
+      });
+      expect(drawn('bar').data).toEqual({
+        labels: ['Dec 2026'],
+        datasets: [
+          { label: 'Income', data: [500], backgroundColor: '#146c2e' },
+          { label: 'Expenses', data: [320.5], backgroundColor: '#ba1a1a' },
+        ],
+      });
+    });
+
+    it('redraws both with the new month, leaving none of the old ones', async () => {
+      await receive(filled);
+      const before = FakeChart.shown;
+
+      await goBack({
+        expensesByCategory: [{ ...bills, total: 70 }],
+        monthlyTotals: [{ month: '2026-11', income: 0, expense: 70 }],
+      });
+
+      expect(before.map((chart) => chart.destroyed)).toEqual([true, true]);
+      expect(FakeChart.shown.length).toBe(2);
+      expect(drawn('doughnut').data.labels).toEqual(['Bills']);
+      expect(drawn('bar').data.labels).toEqual(['Nov 2026']);
+    });
+
+    it('shows the empty messages instead of the charts for a month without money', async () => {
+      await receive(filled);
+
+      await goBack({
+        expensesByCategory: [],
+        monthlyTotals: [{ month: '2026-11', income: 0, expense: 0 }],
+      });
+
+      expect(text()).toContain('No expenses in this month.');
+      expect(text()).toContain('No income or expenses in these six months.');
+      expect(FakeChart.shown).toEqual([]);
+    });
+
+    it('destroys both charts when the page is left', async () => {
+      await receive(filled);
+      const charts = FakeChart.shown;
+      expect(charts.length).toBe(2);
+
+      fixture.destroy();
+
+      expect(charts.map((chart) => chart.destroyed)).toEqual([true, true]);
+    });
   });
 
   describe('month', () => {
