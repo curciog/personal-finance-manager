@@ -2,13 +2,7 @@ import { Location } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, DestroyRef, inject, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
-import {
-  AbstractControl,
-  NonNullableFormBuilder,
-  ReactiveFormsModule,
-  ValidationErrors,
-  Validators,
-} from '@angular/forms';
+import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
@@ -16,26 +10,11 @@ import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatSelectModule } from '@angular/material/select';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { forkJoin, of, Subscription, tap } from 'rxjs';
+import { toNumber, validPositiveAmount } from '../../shared/amount';
 import { today } from '../../shared/today';
 import { Account, AccountService } from '../accounts/account.service';
 import { Category, CategoryService, CategoryType } from '../categories/category.service';
 import { Transaction, TransactionData, TransactionService } from './transaction.service';
-
-// Up to 999999999999.99, far below where a JavaScript number starts losing cents. A comma or a dot
-// separates the cents, and there is no thousands separator.
-const AMOUNT_PATTERN = /^\d{1,12}([.,]\d{1,2})?$/;
-
-function toNumber(amount: string): number {
-  return Number(amount.trim().replace(',', '.'));
-}
-
-// The amount is typed as text: a number input reads "10,50" as 1050 in a browser set to English.
-function validAmount({ value }: AbstractControl<string>): ValidationErrors | null {
-  if (!value) {
-    return null;
-  }
-  return AMOUNT_PATTERN.test(value.trim()) && toNumber(value) > 0 ? null : { amount: true };
-}
 
 @Component({
   selector: 'app-transaction-form-page',
@@ -80,7 +59,7 @@ export class TransactionFormPage {
     categoryId: ['', Validators.required],
     // The pattern rejects a description made only of spaces, as the API does.
     description: ['', [Validators.required, Validators.pattern(/\S/), Validators.maxLength(150)]],
-    amount: ['', [Validators.required, validAmount]],
+    amount: ['', [Validators.required, validPositiveAmount]],
     transactionDate: ['', Validators.required],
     notes: ['', Validators.maxLength(500)],
   });

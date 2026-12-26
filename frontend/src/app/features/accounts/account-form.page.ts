@@ -1,13 +1,7 @@
 import { Location } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, DestroyRef, inject, signal } from '@angular/core';
-import {
-  AbstractControl,
-  NonNullableFormBuilder,
-  ReactiveFormsModule,
-  ValidationErrors,
-  Validators,
-} from '@angular/forms';
+import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
@@ -15,15 +9,8 @@ import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatSelectModule } from '@angular/material/select';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { Subscription } from 'rxjs';
+import { toNumber, validAmount } from '../../shared/amount';
 import { ACCOUNT_TYPE_LABELS, AccountData, AccountService, AccountType } from './account.service';
-
-// One trillion, far below the tens of trillions where a JavaScript number starts losing cents.
-const BALANCE_LIMIT = 1_000_000_000_000;
-
-function atMostTwoDecimals(control: AbstractControl<number | null>): ValidationErrors | null {
-  const value = control.value;
-  return value === null || Number(value.toFixed(2)) === value ? null : { decimals: true };
-}
 
 @Component({
   selector: 'app-account-form-page',
@@ -59,15 +46,7 @@ export class AccountFormPage {
     name: ['', [Validators.required, Validators.pattern(/\S/), Validators.maxLength(100)]],
     description: ['', Validators.maxLength(255)],
     type: ['' as AccountType | '', Validators.required],
-    initialBalance: [
-      0 as number | null,
-      [
-        Validators.required,
-        Validators.min(-BALANCE_LIMIT),
-        Validators.max(BALANCE_LIMIT),
-        atMostTwoDecimals,
-      ],
-    ],
+    initialBalance: ['0.00', [Validators.required, validAmount]],
   });
 
   readonly types = Object.keys(ACCOUNT_TYPE_LABELS) as AccountType[];
@@ -101,7 +80,12 @@ export class AccountFormPage {
     this.status.set('loading');
     this.request = this.accountService.get(id).subscribe({
       next: ({ name, description, type, initialBalance }) => {
-        this.form.reset({ name, description: description ?? '', type, initialBalance });
+        this.form.reset({
+          name,
+          description: description ?? '',
+          type,
+          initialBalance: initialBalance.toFixed(2),
+        });
         this.status.set('ready');
       },
       error: (error: HttpErrorResponse) =>
@@ -118,8 +102,13 @@ export class AccountFormPage {
     this.errorMessage.set('');
 
     const { name, description, type, initialBalance } = this.form.getRawValue();
-    // The validators guarantee a chosen type and a number.
-    const data = { name, description: description || null, type, initialBalance } as AccountData;
+    // The validators guarantee a chosen type and a valid amount.
+    const data = {
+      name,
+      description: description || null,
+      type,
+      initialBalance: toNumber(initialBalance),
+    } as AccountData;
     const view = this.view;
     const id = this.id();
     const request =
