@@ -21,9 +21,13 @@ export const authInterceptor: HttpInterceptorFn = (request, next) => {
         return throwError(() => error);
       }
       return auth.refresh().pipe(
-        catchError((refreshError) => {
-          auth.clearSession();
-          router.navigate(['/login']);
+        catchError((refreshError: HttpErrorResponse) => {
+          // Only a 401 says that the session ended. After a network or server failure the session
+          // is kept, and the screen gets that failure to show.
+          if (refreshError.status === 401) {
+            auth.clearSession();
+            router.navigate(['/login']);
+          }
           return throwError(() => refreshError);
         }),
         switchMap((token) => next(withToken(token))),

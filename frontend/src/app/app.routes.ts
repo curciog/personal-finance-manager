@@ -1,5 +1,6 @@
 import { Routes } from '@angular/router';
 import { authGuard } from './core/auth/auth.guard';
+import { UnreachablePage } from './features/auth/unreachable.page';
 
 export const routes: Routes = [
   {
@@ -9,6 +10,11 @@ export const routes: Routes = [
   {
     path: 'register',
     loadComponent: () => import('./features/auth/register.page').then((m) => m.RegisterPage),
+  },
+  {
+    // Not loaded on demand: it is shown when requests are failing.
+    path: 'unreachable',
+    component: UnreachablePage,
   },
   {
     path: '',

@@ -1,9 +1,10 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { inject } from '@angular/core';
-import { CanActivateFn, Router } from '@angular/router';
+import { CanActivateFn, RedirectCommand, Router } from '@angular/router';
 import { catchError, map, of } from 'rxjs';
 import { AuthService } from './auth.service';
 
-export const authGuard: CanActivateFn = () => {
+export const authGuard: CanActivateFn = (_route, state) => {
   const auth = inject(AuthService);
   const router = inject(Router);
 
@@ -12,6 +13,16 @@ export const authGuard: CanActivateFn = () => {
   }
   return auth.restoreSession().pipe(
     map(() => true),
-    catchError(() => of(router.createUrlTree(['/login']))),
+    catchError((error: HttpErrorResponse) => {
+      if (error.status === 401) {
+        return of(router.createUrlTree(['/login']));
+      }
+      // The service failed, which says nothing about the session. The address bar keeps the page
+      // that was asked for, so reloading tries it again too.
+      const unreachable = router.createUrlTree(['/unreachable'], {
+        queryParams: { returnUrl: state.url },
+      });
+      return of(new RedirectCommand(unreachable, { skipLocationChange: true }));
+    }),
   );
 };

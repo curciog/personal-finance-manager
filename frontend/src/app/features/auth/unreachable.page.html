@@ -1,0 +1,10 @@
+@if (retrying()) {
+  <div class="message">
+    <mat-spinner diameter="40" aria-label="Trying again" />
+  </div>
+} @else {
+  <div class="message" role="alert">
+    <p>Could not reach the service.</p>
+    <button mat-flat-button type="button" (click)="retry()">Try again</button>
+  </div>
+}
