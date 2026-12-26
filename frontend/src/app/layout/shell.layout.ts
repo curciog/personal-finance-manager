@@ -7,6 +7,7 @@ import { MatSnackBar } from '@angular/material/snack-bar';
 import { MatToolbarModule } from '@angular/material/toolbar';
 import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { AuthService } from '../core/auth/auth.service';
+import { SIGNED_OUT } from '../core/auth/return-url';
 import { injectSmallScreen } from '../shared/small-screen';
 
 @Component({
@@ -33,7 +34,7 @@ export class ShellLayout {
 
   logout(): void {
     this.auth.logout().subscribe({
-      next: () => this.router.navigate(['/login']),
+      next: () => this.router.navigate(['/login'], { info: SIGNED_OUT }),
       error: () =>
         this.snackBar.open('Could not sign out. Please try again.', 'Close', { duration: 5000 }),
     });

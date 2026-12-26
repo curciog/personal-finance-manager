@@ -44,7 +44,7 @@ describe('LoginPage', () => {
   });
 
   it('releases the button when the dashboard cannot be opened', async () => {
-    vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(false);
+    vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(false);
     page.form.setValue({ email: 'test@example.com', password: 'password123' });
     page.submit();
 

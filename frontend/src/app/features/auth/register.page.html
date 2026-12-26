@@ -32,7 +32,9 @@
         <button mat-flat-button type="submit" [disabled]="loading()">
           {{ loading() ? 'Creating...' : 'Create account' }}
         </button>
-        <a mat-button routerLink="/login">I already have an account</a>
+        <a mat-button routerLink="/login" queryParamsHandling="preserve"
+          >I already have an account</a
+        >
       </form>
     </mat-card-content>
   </mat-card>

@@ -32,7 +32,14 @@ describe('opening the app', () => {
     location = TestBed.inject(Location);
   });
 
-  afterEach(() => api.verify());
+  afterEach(() => {
+    // A failed check must not leave the test module behind for the next test.
+    try {
+      api.verify();
+    } finally {
+      TestBed.resetTestingModule();
+    }
+  });
 
   const open = (url: string): void => {
     location.go(url);
@@ -152,7 +159,9 @@ describe('opening the app', () => {
     open('/accounts');
     await fail('/api/v1/auth/refresh', 401);
 
-    await vi.waitFor(() => expect(location.path()).toBe('/login'));
+    // afterEach fails if the login asked for another renewal.
+    await shows('Welcome back');
+    expect(location.path()).toBe('/login?returnUrl=%2Faccounts');
     expect(text()).not.toContain('Could not reach the service.');
   });
 
@@ -163,7 +172,7 @@ describe('opening the app', () => {
     await tryAgain();
     await fail('/api/v1/auth/refresh', 401);
 
-    await vi.waitFor(() => expect(location.path()).toBe('/login'));
+    await vi.waitFor(() => expect(location.path()).toBe('/login?returnUrl=%2Faccounts'));
   });
 
   it('keeps what was typed when the service fails while saving', async () => {
@@ -191,5 +200,191 @@ describe('opening the app', () => {
     expect(location.path()).toBe('/accounts/new');
     expect(name().value).toBe('Wallet');
     expect(text()).toContain('Test User');
+  });
+
+  // Fills the login page and answers it. What the next page asks for is left to the test.
+  const signIn = async (): Promise<void> => {
+    await shows('Welcome back');
+    // The title is there before the form is bound.
+    await fixture.whenStable();
+    for (const [type, value] of [
+      ['email', user.email],
+      ['password', 'password123'],
+    ]) {
+      const input: HTMLInputElement = fixture.nativeElement.querySelector(`input[type=${type}]`);
+      input.value = value;
+      input.dispatchEvent(new Event('input'));
+    }
+    fixture.nativeElement.querySelector('button[type=submit]').click();
+    (await request('/api/v1/auth/login')).flush(token);
+    (await request('/api/v1/users/me')).flush(user);
+  };
+  // Waits for the address, and leaves unanswered what the page there asks for.
+  const arrivesAt = async (path: string): Promise<void> => {
+    await vi.waitFor(() => expect(location.path()).toBe(path));
+    await fixture.whenStable();
+    api.match(() => true);
+  };
+  const link = (label: string): HTMLAnchorElement =>
+    [...fixture.nativeElement.querySelectorAll('a')].find(
+      (element: HTMLAnchorElement) => element.textContent!.trim() === label,
+    ) as HTMLAnchorElement;
+
+  it.each(['/login', '/register', '/login?returnUrl=%2Faccounts'])(
+    'goes to the dashboard from %s when the session is open',
+    async (url) => {
+      open(url);
+      await restore();
+
+      await arrivesAt('');
+      expect(text()).toContain('Test User');
+    },
+  );
+
+  it.each([
+    ['/login', 'Welcome back'],
+    ['/register', 'Create your account'],
+  ])('shows %s when there is no session', async (url, title) => {
+    open(url);
+    await fail('/api/v1/auth/refresh', 401);
+
+    await shows(title);
+    expect(location.path()).toBe(url);
+  });
+
+  it.each(['/login', '/register'])(
+    'does not show %s while it cannot tell whether the session is open',
+    async (url) => {
+      open(url);
+      await fail('/api/v1/auth/refresh', 502);
+      await shows('Could not reach the service.');
+      expect(location.path()).toBe(url);
+
+      await tryAgain();
+      await restore();
+
+      await arrivesAt('');
+    },
+  );
+
+  it.each(['/accounts/a1/edit', '/transactions?type=EXPENSE&page=2'])(
+    'opens %s after the login, having been asked for it',
+    async (url) => {
+      open(url);
+      await fail('/api/v1/auth/refresh', 401);
+
+      await signIn();
+
+      await arrivesAt(url);
+    },
+  );
+
+  it('keeps the address of the login clean when the dashboard was asked for', async () => {
+    open('/');
+    await fail('/api/v1/auth/refresh', 401);
+
+    await shows('Welcome back');
+    expect(location.path()).toBe('/login');
+  });
+
+  // The router would take "//accounts" for a path of its own, but a browser reads another site.
+  it.each(['https://evil.example/accounts', '//accounts', '/\\accounts'])(
+    'opens the dashboard after the login, not %s',
+    async (address) => {
+      open(`/login?returnUrl=${encodeURIComponent(address)}`);
+      await fail('/api/v1/auth/refresh', 401);
+
+      await signIn();
+
+      await arrivesAt('');
+    },
+  );
+
+  it('does not take an address outside the app from the page for trying again', async () => {
+    open('/unreachable?returnUrl=%2F%2Faccounts');
+
+    await tryAgain();
+    await restore();
+
+    await arrivesAt('');
+  });
+
+  it('goes to the dashboard when the login is opened again after signing in', async () => {
+    open('/accounts');
+    await fail('/api/v1/auth/refresh', 401);
+    await signIn();
+    await arrivesAt('/accounts');
+
+    await TestBed.inject(Router).navigateByUrl('/login');
+
+    await arrivesAt('');
+  });
+
+  it('still knows the page asked for after going to the register page and back', async () => {
+    open('/accounts');
+    await fail('/api/v1/auth/refresh', 401);
+    await shows('Welcome back');
+
+    link('Create an account').click();
+    await fail('/api/v1/auth/refresh', 401);
+    await shows('Create your account');
+    link('I already have an account').click();
+    await fail('/api/v1/auth/refresh', 401);
+    await signIn();
+
+    await arrivesAt('/accounts');
+  });
+
+  it('comes back to the page where the session ended', async () => {
+    open('/accounts');
+    await restore();
+    await fail('/api/v1/accounts', 401);
+    await fail('/api/v1/auth/refresh', 401);
+    await shows('Welcome back');
+    expect(location.path()).toBe('/login?returnUrl=%2Faccounts');
+
+    await signIn();
+
+    await arrivesAt('/accounts');
+  });
+
+  it('keeps the page being opened when the session ends before it shows', async () => {
+    open('/accounts');
+    (await request('/api/v1/auth/refresh')).flush(token);
+    await fail('/api/v1/users/me', 401);
+    await fail('/api/v1/auth/refresh', 401);
+
+    await shows('Welcome back');
+    expect(location.path()).toBe('/login?returnUrl=%2Faccounts');
+  });
+
+  it('goes to the login once when several requests find that the session ended', async () => {
+    open('/');
+    await restore();
+    const numbers = await request('/api/v1/dashboard');
+    const accounts = await request('/api/v1/accounts');
+    for (const pending of [numbers, accounts]) {
+      pending.flush(null, { status: 401, statusText: 'Unauthorized' });
+    }
+    await fail('/api/v1/auth/refresh', 401);
+
+    await shows('Welcome back');
+    // The second failure must not take the login itself for the page to come back to.
+    expect(location.path()).toBe('/login');
+    api.match(() => true);
+  });
+
+  it('forgets the page on signing out, without asking for a renewal', async () => {
+    open('/accounts');
+    await restore();
+    (await request('/api/v1/accounts')).flush([]);
+    await shows('You do not have any accounts yet.');
+
+    fixture.nativeElement.querySelector('button[aria-label="Sign out"]').click();
+    (await request('/api/v1/auth/logout')).flush(null);
+
+    // afterEach fails if the login asked for a renewal.
+    await shows('Welcome back');
+    expect(location.path()).toBe('/login');
   });
 });

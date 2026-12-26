@@ -5,8 +5,9 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
-import { Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { AuthService } from '../../core/auth/auth.service';
+import { appUrl } from '../../core/auth/return-url';
 
 @Component({
   selector: 'app-login-page',
@@ -24,6 +25,7 @@ import { AuthService } from '../../core/auth/auth.service';
 export class LoginPage {
   private readonly auth = inject(AuthService);
   private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
 
   readonly form = inject(NonNullableFormBuilder).group({
     email: ['', [Validators.required, Validators.email]],
@@ -42,7 +44,7 @@ export class LoginPage {
 
     const { email, password } = this.form.getRawValue();
     this.auth.login(email, password).subscribe({
-      next: () => this.openDashboard(),
+      next: () => this.openAskedPage(),
       error: (error: HttpErrorResponse) => {
         this.loading.set(false);
         this.errorMessage.set(
@@ -54,8 +56,10 @@ export class LoginPage {
     });
   }
 
-  private async openDashboard(): Promise<void> {
-    const opened = await this.router.navigate(['/']).catch(() => false);
+  // The page the person was on the way to, or else the dashboard.
+  private async openAskedPage(): Promise<void> {
+    const asked = appUrl(this.route.snapshot.queryParamMap.get('returnUrl'));
+    const opened = await this.router.navigateByUrl(asked).catch(() => false);
     if (!opened) {
       this.loading.set(false);
       this.errorMessage.set('Signed in, but the page could not be opened. Please reload.');

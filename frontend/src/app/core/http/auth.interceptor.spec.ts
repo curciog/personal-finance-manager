@@ -8,6 +8,7 @@ import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import type { MockInstance } from 'vitest';
 import { AuthService } from '../auth/auth.service';
+import { SIGNED_OUT } from '../auth/return-url';
 import { authInterceptor } from './auth.interceptor';
 
 describe('authInterceptor', () => {
@@ -73,7 +74,7 @@ describe('authInterceptor', () => {
 
     expect(auth.user()).toBeNull();
     expect(auth.accessToken).toBeNull();
-    expect(navigate).toHaveBeenCalledWith(['/login']);
+    expect(navigate).toHaveBeenCalledWith(['/login'], { queryParams: {}, info: SIGNED_OUT });
     expect(status).toHaveBeenCalledWith(401);
   });
 
