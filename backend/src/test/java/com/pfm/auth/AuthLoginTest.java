@@ -10,8 +10,13 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.web.servlet.MockMvc;
 
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.startsWith;
+import static org.mockito.Mockito.verify;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -27,6 +32,9 @@ class AuthLoginTest {
 
     @Autowired
     private UserRepository userRepository;
+
+    @MockitoSpyBean
+    private PasswordEncoder passwordEncoder;
 
     @BeforeEach
     void createUser() throws Exception {
@@ -63,6 +71,19 @@ class AuthLoginTest {
                                 {"email": "ana@example.com", "password": "wrong-password"}
                                 """))
             .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void checksThePasswordOfAnUnknownEmailBeforeRejectingIt() throws Exception {
+        mockMvc.perform(post("/api/v1/auth/login")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                                {"email": "nobody@example.com", "password": "Password123"}
+                                """))
+            .andExpect(status().isUnauthorized())
+            .andExpect(jsonPath("$.detail").value("Invalid email or password"));
+
+        verify(passwordEncoder).matches(eq("Password123"), startsWith("{bcrypt}"));
     }
 
     @Test
