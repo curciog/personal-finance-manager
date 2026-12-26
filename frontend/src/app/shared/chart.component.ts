@@ -5,6 +5,7 @@ import {
   ElementRef,
   inject,
   input,
+  LOCALE_ID,
   viewChild,
 } from '@angular/core';
 import {
@@ -64,10 +65,15 @@ export class ChartComponent {
   private readonly canvas = viewChild.required<ElementRef<HTMLCanvasElement>>('canvas');
   private chart?: Chart;
   private shownType?: ChartType;
+  // Unless told, the library writes its numbers, such as the ones of an axis, the way the
+  // language of the browser does, where 7.000 can stand beside an R$7,000.00 of the app.
+  private readonly locale = inject(LOCALE_ID);
 
   constructor() {
     // Runs once the canvas exists, and again when the type, the data or the options change.
-    afterRenderEffect(() => this.draw(this.type(), this.data(), { ...this.options() }));
+    afterRenderEffect(() =>
+      this.draw(this.type(), this.data(), { locale: this.locale, ...this.options() }),
+    );
     // Without this the library keeps the chart, its canvas and its listeners in memory.
     inject(DestroyRef).onDestroy(() => this.chart?.destroy());
   }

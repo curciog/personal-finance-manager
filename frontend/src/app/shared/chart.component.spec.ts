@@ -1,3 +1,4 @@
+import { LOCALE_ID } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Chart as FakeChart } from './chart-js.fake';
 import { ChartComponent, ChartData, ChartOptions, ChartType } from './chart.component';
@@ -52,6 +53,17 @@ describe('ChartComponent', () => {
     expect(chart().type).toBe(type);
     expect(chart().data).toEqual(january);
     expect(chart().canvas).toBe(canvas());
+  });
+
+  // Without it the library formats the numbers of the axis in the language of the browser.
+  it.each(['en-US', 'pt-BR'])('gives the library the language of the app, %s', async (locale) => {
+    TestBed.overrideProvider(LOCALE_ID, { useValue: locale });
+    await create('bar');
+    expect(chart().options.locale).toBe(locale);
+
+    await set('options', { indexAxis: 'y' });
+
+    expect(chart().options.locale).toBe(locale);
   });
 
   it('describes the chart on the canvas, as an image', async () => {
