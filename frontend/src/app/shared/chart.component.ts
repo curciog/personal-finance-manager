@@ -71,9 +71,15 @@ export class ChartComponent {
 
   constructor() {
     // Runs once the canvas exists, and again when the type, the data or the options change.
-    afterRenderEffect(() =>
-      this.draw(this.type(), this.data(), { locale: this.locale, ...this.options() }),
-    );
+    afterRenderEffect(() => {
+      // Nor does it write in the font of the page by itself.
+      const family = getComputedStyle(this.canvas().nativeElement).fontFamily;
+      this.draw(this.type(), this.data(), {
+        locale: this.locale,
+        ...(family && { font: { family } }),
+        ...this.options(),
+      });
+    });
     // Without this the library keeps the chart, its canvas and its listeners in memory.
     inject(DestroyRef).onDestroy(() => this.chart?.destroy());
   }

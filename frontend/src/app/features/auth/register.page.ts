@@ -7,12 +7,14 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { Router, RouterLink } from '@angular/router';
 import { AuthService } from '../../core/auth/auth.service';
+import { BrandComponent } from '../../shared/brand.component';
 
 @Component({
   selector: 'app-register-page',
   imports: [
     ReactiveFormsModule,
     RouterLink,
+    BrandComponent,
     MatButtonModule,
     MatCardModule,
     MatFormFieldModule,

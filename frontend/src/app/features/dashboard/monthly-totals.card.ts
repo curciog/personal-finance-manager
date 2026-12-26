@@ -2,11 +2,8 @@ import { CurrencyPipe, DatePipe } from '@angular/common';
 import { Component, computed, inject, input, LOCALE_ID } from '@angular/core';
 import { MatCardModule } from '@angular/material/card';
 import { ChartComponent, ChartData, ChartOptions } from '../../shared/chart.component';
+import { themeColor } from '../../shared/theme-color';
 import { MonthlyTotal } from './dashboard.service';
-
-// The green and the red of the signed amounts. A canvas cannot read the variables of the theme.
-const INCOME_COLOR = '#146c2e';
-const EXPENSE_COLOR = '#ba1a1a';
 
 @Component({
   selector: 'app-monthly-totals-card',
@@ -34,12 +31,12 @@ export class MonthlyTotalsCard {
       {
         label: 'Income',
         data: this.months().map(({ income }) => income),
-        backgroundColor: INCOME_COLOR,
+        backgroundColor: themeColor('--app-income-color'),
       },
       {
         label: 'Expenses',
         data: this.months().map(({ expense }) => expense),
-        backgroundColor: EXPENSE_COLOR,
+        backgroundColor: themeColor('--app-expense-color'),
       },
     ],
   }));

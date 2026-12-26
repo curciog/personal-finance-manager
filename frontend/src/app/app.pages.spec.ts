@@ -76,6 +76,9 @@ describe('identifying the pages', () => {
     await fixture.whenStable();
     expect(all('h1').map((h1) => h1.textContent!.trim())).toEqual([heading]);
     expect(all('main h1').length).toBe(1);
+    // Outside the layout, so the page itself says which app this is.
+    expect(all('app-brand')[0].textContent!.trim()).toBe('Finance Manager');
+    expect(all('app-brand img')[0].getAttribute('src')).toBe('favicon.svg');
   });
 
   it('names the tab when the service cannot be reached', async () => {

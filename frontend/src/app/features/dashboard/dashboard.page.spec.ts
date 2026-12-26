@@ -66,6 +66,8 @@ describe('DashboardPage', () => {
       providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()],
     });
     FakeChart.made.length = 0;
+    document.documentElement.style.setProperty('--app-income-color', '#111111');
+    document.documentElement.style.setProperty('--app-expense-color', '#222222');
     fixture = TestBed.createComponent(DashboardPage);
     api = TestBed.inject(HttpTestingController);
     // The recent transactions are asked for as soon as the page shows them.
@@ -80,7 +82,10 @@ describe('DashboardPage', () => {
     api.expectOne(isTransactionList).flush({ items: [lunch] });
   });
 
-  afterEach(() => api.verify());
+  afterEach(() => {
+    document.documentElement.style.cssText = '';
+    api.verify();
+  });
 
   it('shows the four totals in BRL, each on its card', async () => {
     await receive();
@@ -270,8 +275,8 @@ describe('DashboardPage', () => {
       expect(drawn('bar').data).toEqual({
         labels: ['Dec 2026'],
         datasets: [
-          { label: 'Income', data: [500], backgroundColor: '#146c2e' },
-          { label: 'Expenses', data: [320.5], backgroundColor: '#ba1a1a' },
+          { label: 'Income', data: [500], backgroundColor: '#111111' },
+          { label: 'Expenses', data: [320.5], backgroundColor: '#222222' },
         ],
       });
     });

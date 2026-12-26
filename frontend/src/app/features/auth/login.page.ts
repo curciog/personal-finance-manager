@@ -7,6 +7,7 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { AuthService } from '../../core/auth/auth.service';
+import { BrandComponent } from '../../shared/brand.component';
 import { appUrl } from '../../core/auth/return-url';
 
 @Component({
@@ -14,6 +15,7 @@ import { appUrl } from '../../core/auth/return-url';
   imports: [
     ReactiveFormsModule,
     RouterLink,
+    BrandComponent,
     MatButtonModule,
     MatCardModule,
     MatFormFieldModule,
