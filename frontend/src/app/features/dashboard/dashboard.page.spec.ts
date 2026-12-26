@@ -92,6 +92,12 @@ describe('DashboardPage', () => {
     expect(amount('Result').classList).toContain('negative');
   });
 
+  it('keeps the minus sign of a negative balance', async () => {
+    await receive({ totalBalance: -50 });
+
+    expect(amounts()[0]).toBe('-R$50.00');
+  });
+
   it.each([179.5, 0])('does not paint a result of %s in red', async (result) => {
     await receive({ result });
 
@@ -133,10 +139,16 @@ describe('DashboardPage', () => {
     expect(recent()).toContain('Lunch');
   });
 
-  it('keeps the recent transactions when the totals fail', async () => {
+  it('keeps the recent transactions when the totals fail, and retries only those', async () => {
     expectDashboard().flush(null, { status: 500, statusText: 'Server Error' });
     await fixture.whenStable();
 
+    expect(recent()).toContain('Lunch');
+
+    fixture.nativeElement.querySelector('[role=alert] button').click();
+
+    api.expectNone(isTransactionList);
+    await receive();
     expect(recent()).toContain('Lunch');
   });
 
@@ -193,6 +205,8 @@ describe('DashboardPage', () => {
     it('disables Next only on the current month', async () => {
       await receive();
       expect(monthButton('Next month').disabled).toBe(true);
+      click('Next month');
+      api.expectNone((request) => request.url === '/api/v1/dashboard');
 
       click('Previous month');
       await receiveMonth('2026-11');
