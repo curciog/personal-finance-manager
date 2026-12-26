@@ -5,6 +5,7 @@ import com.pfm.auth.dto.LoginRequest;
 import com.pfm.auth.dto.RegisterRequest;
 import com.pfm.category.CategoryService;
 import com.pfm.shared.error.InvalidFieldException;
+import com.pfm.user.Credentials;
 import com.pfm.user.User;
 import com.pfm.user.UserRepository;
 import com.pfm.user.dto.UserResponse;
@@ -69,11 +70,16 @@ public class AuthService {
 
     @Transactional
     public AuthSession login(LoginRequest request) {
-        Optional<User> account = userRepository.findSharedByEmail(request.email().toLowerCase(Locale.ROOT));
-        boolean passwordMatches = passwordEncoder.matches(
-            request.password(), account.map(User::getPasswordHash).orElse(dummyPasswordHash));
+        Optional<Credentials> account =
+            userRepository.findCredentialsByEmail(request.email().toLowerCase(Locale.ROOT));
+        String passwordHash = account.map(Credentials::passwordHash).orElse(dummyPasswordHash);
+        boolean passwordMatches = passwordEncoder.matches(request.password(), passwordHash);
+        // Locked only after the slow check. The password may have been changed during it, and then
+        // the session would be one that the change did not end
         User user = account
             .filter(found -> passwordMatches)
+            .flatMap(found -> userRepository.findSharedById(found.id()))
+            .filter(locked -> locked.getPasswordHash().equals(passwordHash))
             .orElseThrow(() -> new ResponseStatusException(
                 HttpStatus.UNAUTHORIZED, "Invalid email or password"));
 

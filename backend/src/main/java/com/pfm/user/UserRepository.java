@@ -13,15 +13,14 @@ public interface UserRepository extends JpaRepository<User, UUID> {
 
     Optional<User> findByEmail(String email);
 
+    Optional<Credentials> findCredentialsByEmail(String email);
+
     // The locks below last until the transaction ends. Whoever starts a session reads the user with
     // a shared lock, and a password change with an exclusive one: the change waits for the sessions
     // being started, so that it can end them, and later ones wait to see the new password
 
     @Lock(LockModeType.PESSIMISTIC_READ)
     Optional<User> findSharedById(UUID id);
-
-    @Lock(LockModeType.PESSIMISTIC_READ)
-    Optional<User> findSharedByEmail(String email);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     Optional<User> findForUpdateById(UUID id);
