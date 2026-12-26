@@ -1,0 +1,32 @@
+// The card is as tall as the one beside it.
+:host {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+h2 {
+  margin: 0;
+  color: var(--mat-sys-on-surface-variant);
+  font: var(--mat-sys-title-medium);
+}
+
+.empty {
+  margin: 0;
+  padding: 24px 0;
+  text-align: center;
+}
+
+.chart {
+  height: 280px;
+  margin-top: 16px;
+}
+
+// Read aloud but not seen. On a box around the table, because a table does not shrink to 1px.
+.screen-reader-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

@@ -1,0 +1,30 @@
+<mat-card appearance="outlined">
+  <mat-card-content>
+    <h2>Expenses by category</h2>
+
+    @if (expenses().length === 0) {
+      <p class="empty">No expenses in this month.</p>
+    } @else {
+      <div class="content">
+        <app-chart
+          class="chart"
+          type="doughnut"
+          [data]="chartData()"
+          [options]="chartOptions"
+          description="Doughnut chart of the expenses by category. The list that follows has the values."
+        />
+        <!-- Says which slice is which even when two categories have the same color. -->
+        <ul>
+          @for (row of rows(); track row.categoryId) {
+            <li>
+              <span class="color" aria-hidden="true" [style.background-color]="row.color"></span>
+              <span class="name">{{ row.name }}</span>
+              <span class="value">{{ row.total | currency: 'BRL' }}</span>
+              <span class="share">{{ row.share | percent: '1.0-1' }}</span>
+            </li>
+          }
+        </ul>
+      </div>
+    }
+  </mat-card-content>
+</mat-card>

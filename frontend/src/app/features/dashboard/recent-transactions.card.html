@@ -1,0 +1,35 @@
+<mat-card appearance="outlined">
+  <mat-card-content>
+    <div class="header">
+      <h2>Recent transactions</h2>
+      <a mat-button routerLink="/transactions">View all</a>
+    </div>
+
+    @if (status() === 'loading') {
+      <div class="message">
+        <mat-spinner diameter="32" aria-label="Loading recent transactions" />
+      </div>
+    } @else if (status() === 'error') {
+      <div class="message" role="alert">
+        <p>Could not load the recent transactions.</p>
+        <button mat-stroked-button type="button" (click)="load()">Try again</button>
+      </div>
+    } @else if (transactions().length === 0) {
+      <p class="message">No transactions up to today.</p>
+    } @else {
+      <ul>
+        @for (transaction of transactions(); track transaction.id) {
+          <li>
+            <span class="date">{{ transaction.transactionDate | date }}</span>
+            <span class="description">{{ transaction.description }}</span>
+            <!-- The sign says the same as the color, for who cannot tell the colors apart. -->
+            <span class="amount" [class]="transaction.type === 'INCOME' ? 'income' : 'expense'">
+              {{ transaction.type === 'INCOME' ? '+' : '-'
+              }}{{ transaction.amount | currency: 'BRL' }}
+            </span>
+          </li>
+        }
+      </ul>
+    }
+  </mat-card-content>
+</mat-card>

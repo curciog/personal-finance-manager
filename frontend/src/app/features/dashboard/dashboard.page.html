@@ -1,0 +1,78 @@
+<div class="header">
+  <h1>Dashboard</h1>
+  <!-- Always on screen. Until the API names the current month there is none to move from. -->
+  <div class="months">
+    <button
+      mat-icon-button
+      type="button"
+      aria-label="Previous month"
+      [disabled]="!month()"
+      (click)="changeMonth(-1)"
+    >
+      <mat-icon>chevron_left</mat-icon>
+    </button>
+    <span class="month" aria-live="polite">{{ month() | date: 'MMMM yyyy' }}</span>
+    <!-- The months ahead would come with zeros. -->
+    <button
+      mat-icon-button
+      type="button"
+      aria-label="Next month"
+      [disabled]="month() === currentMonth()"
+      (click)="changeMonth(1)"
+    >
+      <mat-icon>chevron_right</mat-icon>
+    </button>
+  </div>
+</div>
+
+@if (status() === 'loading') {
+  <div class="message">
+    <mat-spinner diameter="40" aria-label="Loading dashboard" />
+  </div>
+} @else if (status() === 'error') {
+  <div class="message" role="alert">
+    <p>Could not load the dashboard.</p>
+    <button mat-flat-button type="button" (click)="load()">Try again</button>
+  </div>
+} @else if (dashboard(); as data) {
+  <div class="cards">
+    <mat-card appearance="outlined">
+      <mat-card-content>
+        <h2>Total balance</h2>
+        <p class="amount">{{ data.totalBalance | currency: 'BRL' }}</p>
+        <!-- The API gives the balance of today, whatever the month of the other cards. -->
+        <p class="hint">As of today</p>
+      </mat-card-content>
+    </mat-card>
+
+    <mat-card appearance="outlined">
+      <mat-card-content>
+        <h2>Income</h2>
+        <p class="amount">{{ data.income | currency: 'BRL' }}</p>
+      </mat-card-content>
+    </mat-card>
+
+    <mat-card appearance="outlined">
+      <mat-card-content>
+        <h2>Expenses</h2>
+        <p class="amount">{{ data.expense | currency: 'BRL' }}</p>
+      </mat-card-content>
+    </mat-card>
+
+    <mat-card appearance="outlined">
+      <mat-card-content>
+        <h2>Result</h2>
+        <p class="amount" [class.negative]="data.result < 0">
+          {{ data.result | currency: 'BRL' }}
+        </p>
+      </mat-card-content>
+    </mat-card>
+  </div>
+
+  <div class="charts">
+    <app-expenses-by-category-card [expenses]="data.expensesByCategory" />
+    <app-monthly-totals-card [totals]="data.monthlyTotals" />
+  </div>
+}
+
+<app-recent-transactions-card />

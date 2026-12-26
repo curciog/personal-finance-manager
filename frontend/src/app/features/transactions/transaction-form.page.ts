@@ -1,4 +1,4 @@
-import { formatDate, Location } from '@angular/common';
+import { Location } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, DestroyRef, inject, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
@@ -16,6 +16,7 @@ import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatSelectModule } from '@angular/material/select';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { forkJoin, of, Subscription, tap } from 'rxjs';
+import { today } from '../../shared/today';
 import { Account, AccountService } from '../accounts/account.service';
 import { Category, CategoryService, CategoryType } from '../categories/category.service';
 import { Transaction, TransactionData, TransactionService } from './transaction.service';
@@ -34,11 +35,6 @@ function validAmount({ value }: AbstractControl<string>): ValidationErrors | nul
     return null;
   }
   return AMOUNT_PATTERN.test(value.trim()) && toNumber(value) > 0 ? null : { amount: true };
-}
-
-// The local day. toISOString() gives the UTC one, which at night in Brazil is already tomorrow.
-function today(): string {
-  return formatDate(new Date(), 'yyyy-MM-dd', 'en-US');
 }
 
 @Component({
