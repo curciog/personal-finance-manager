@@ -1,5 +1,6 @@
 package com.pfm.auth;
 
+import com.pfm.user.UserRepository;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -21,12 +22,15 @@ public class RefreshTokenService {
 
     private final RefreshTokenRepository repository;
     private final RefreshTokenProperties properties;
+    private final UserRepository userRepository;
     private final SecureRandom random = new SecureRandom();
 
     public RefreshTokenService(RefreshTokenRepository repository,
-                               RefreshTokenProperties properties) {
+                               RefreshTokenProperties properties,
+                               UserRepository userRepository) {
         this.repository = repository;
         this.properties = properties;
+        this.userRepository = userRepository;
     }
 
     @Transactional
@@ -34,13 +38,25 @@ public class RefreshTokenService {
         return save(userId, UUID.randomUUID());
     }
 
+    /** Ends every session of the user and starts one, for the device that asked. */
+    @Transactional
+    public String replaceAll(UUID userId) {
+        repository.revokeAllOfUser(userId, Instant.now());
+        return create(userId);
+    }
+
     @Transactional(noRollbackFor = ResponseStatusException.class)
     public Rotation rotate(String token) {
         if (token == null) {
             throw invalidToken();
         }
+        String tokenHash = hash(token);
+        // The user is locked before the token, the same order as a password change, which would
+        // otherwise deadlock with this
+        repository.findUserIdByTokenHash(tokenHash)
+            .ifPresent(userRepository::findSharedById);
         Instant now = Instant.now();
-        RefreshToken current = repository.findByTokenHash(hash(token))
+        RefreshToken current = repository.findByTokenHash(tokenHash)
             .orElseThrow(this::invalidToken);
 
         if (current.isRevoked()) {

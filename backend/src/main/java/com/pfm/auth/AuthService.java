@@ -69,7 +69,7 @@ public class AuthService {
 
     @Transactional
     public AuthSession login(LoginRequest request) {
-        Optional<User> account = userRepository.findByEmail(request.email().toLowerCase(Locale.ROOT));
+        Optional<User> account = userRepository.findSharedByEmail(request.email().toLowerCase(Locale.ROOT));
         boolean passwordMatches = passwordEncoder.matches(
             request.password(), account.map(User::getPasswordHash).orElse(dummyPasswordHash));
         User user = account
@@ -83,11 +83,11 @@ public class AuthService {
     }
 
     @Transactional
-    public void changePassword(UUID userId, ChangePasswordRequest request) {
-        User user = userRepository.findById(userId)
-            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found"));
-
+    public String changePassword(UUID userId, ChangePasswordRequest request) {
+        // Counted before the lock, so that refused requests do not queue for it
         AuthRateLimiter.PasswordAttempt attempt = rateLimiter.countPasswordChange(userId);
+        User user = userRepository.findForUpdateById(userId)
+            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found"));
         // No account has a password that long, and the encoder does not take it
         if (isTooLong(request.currentPassword())
             || !passwordEncoder.matches(request.currentPassword(), user.getPasswordHash())) {
@@ -107,6 +107,7 @@ public class AuthService {
             throw new InvalidFieldException("newPassword", "must be different from the current password");
         }
         user.changePasswordHash(passwordEncoder.encode(newPassword));
+        return refreshTokenService.replaceAll(userId);
     }
 
     public AuthSession refresh(String refreshToken) {
