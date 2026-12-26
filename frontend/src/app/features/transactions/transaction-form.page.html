@@ -12,13 +12,15 @@
 } @else if (status() === 'notFound') {
   <div class="message" role="alert">
     <p>Transaction not found.</p>
-    <a mat-button routerLink="/transactions">Back to transactions</a>
+    <a mat-button routerLink="/transactions" queryParamsHandling="preserve">Back to transactions</a>
   </div>
 } @else {
   @if (noActiveAccount()) {
     <div class="notice" role="status">
       <span>You have no active account.</span>
-      <a mat-stroked-button routerLink="/accounts/new">Create an account</a>
+      <a mat-stroked-button routerLink="/accounts/new" [queryParams]="{ returnTo: address() }">
+        Create an account
+      </a>
     </div>
   }
 
@@ -79,8 +81,20 @@
     <mat-form-field>
       <mat-label>Date</mat-label>
       <!-- The max keeps the year with four digits, which is what the API reads. -->
-      <input matInput type="date" max="9999-12-31" formControlName="transactionDate" />
-      <mat-error>Enter a valid date.</mat-error>
+      <input
+        matInput
+        type="date"
+        min="1900-01-01"
+        max="9999-12-31"
+        formControlName="transactionDate"
+      />
+      <mat-error>
+        @if (form.controls.transactionDate.hasError('before1900')) {
+          The year must be 1900 or later.
+        } @else {
+          Enter a valid date.
+        }
+      </mat-error>
     </mat-form-field>
 
     <mat-form-field>
@@ -96,7 +110,13 @@
     <button mat-flat-button type="submit" [disabled]="saving()">
       {{ saving() ? 'Saving...' : 'Save' }}
     </button>
-    <button mat-button type="button" routerLink="/transactions" [disabled]="saving()">
+    <button
+      mat-button
+      type="button"
+      routerLink="/transactions"
+      [queryParamsHandling]="listFilters()"
+      [disabled]="saving()"
+    >
       Cancel
     </button>
   </form>

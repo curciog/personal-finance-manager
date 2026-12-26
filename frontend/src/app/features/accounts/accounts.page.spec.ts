@@ -3,12 +3,14 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { provideRouter } from '@angular/router';
+import { fakeScreen } from '../../shared/screen.fake';
 import { Account } from './account.service';
 import { AccountsPage } from './accounts.page';
 
 describe('AccountsPage', () => {
   let fixture: ComponentFixture<AccountsPage>;
   let api: HttpTestingController;
+  let screen: ReturnType<typeof fakeScreen>;
 
   const wallet: Account = {
     id: '1',
@@ -37,14 +39,80 @@ describe('AccountsPage', () => {
   };
 
   beforeEach(() => {
+    screen = fakeScreen();
     TestBed.configureTestingModule({
-      providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()],
+      providers: [
+        provideRouter([]),
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        screen.provider,
+      ],
     });
     fixture = TestBed.createComponent(AccountsPage);
     api = TestBed.inject(HttpTestingController);
   });
 
   afterEach(() => api.verify());
+
+  describe('on a small screen', () => {
+    const items = (): HTMLElement[] => [...fixture.nativeElement.querySelectorAll('li')];
+    const parts = (item: HTMLElement, selector: string): string[] =>
+      [...item.querySelectorAll(selector)].map((part) =>
+        part.textContent!.replace(/\s+/g, ' ').trim(),
+      );
+    const table = (): HTMLElement | null => fixture.nativeElement.querySelector('table');
+
+    beforeEach(() => screen.resize(390));
+
+    it('lists the accounts, with name and current balance first', async () => {
+      await receiveAccounts([wallet, { ...savings, currentBalance: -20 }]);
+
+      expect(table()).toBeNull();
+      expect(items().map((item) => item.parentElement!.tagName)).toEqual(['UL', 'UL']);
+      expect(parts(items()[0], '.main > *')).toEqual(['Wallet', 'Current balance: R$1,234.56']);
+      expect(parts(items()[0], '.details > *')).toEqual([
+        'Cash',
+        'Initial balance: R$10.50',
+        'Active',
+      ]);
+      expect(parts(items()[1], '.main > *')).toEqual(['Savings', 'Current balance: -R$20.00']);
+      expect(parts(items()[1], '.details > *')).toEqual([
+        'Savings',
+        'Initial balance: R$10.50',
+        'Inactive',
+      ]);
+    });
+
+    it('keeps the description with the name', async () => {
+      await receiveAccounts([{ ...wallet, description: 'In my pocket' }]);
+
+      expect(parts(items()[0], '.main .description')).toEqual(['In my pocket']);
+    });
+
+    it('has the Edit and Deactivate of each account, and they work', async () => {
+      await receiveAccounts([wallet, savings]);
+
+      const actions = items()[0].querySelectorAll('.item-actions > *');
+      expect(actions[0].getAttribute('href')).toBe('/accounts/1/edit');
+      (actions[1] as HTMLButtonElement).click();
+      api.expectOne('/api/v1/accounts/1/deactivate').flush({ ...wallet, active: false });
+      await fixture.whenStable();
+
+      expect(parts(items()[0], '.details > *')).toContain('Inactive');
+      expect(parts(items()[0], '.item-actions > *')).toEqual(['Edit', 'Reactivate']);
+    });
+
+    it.each([
+      [768, false],
+      [769, true],
+    ])('at %s px shows a table: %s', async (width, isTable) => {
+      screen.resize(width);
+      await receiveAccounts([wallet]);
+
+      expect(table() !== null).toBe(isTable);
+      expect(items().length).toBe(isTable ? 0 : 1);
+    });
+  });
 
   it('shows the accounts received from the API', async () => {
     await receiveAccounts([wallet, savings]);

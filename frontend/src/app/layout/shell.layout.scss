@@ -13,8 +13,20 @@
   flex: 1;
 }
 
+// A long name is cut short instead of pushing the sign out button off the screen.
 .user {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
   font-size: 14px;
+}
+
+// Room for the title, the name and both buttons on a phone.
+@media (max-width: 768px) {
+  .header {
+    gap: 4px;
+    padding: 0 8px;
+  }
 }
 
 .container {
@@ -26,5 +38,12 @@ mat-sidenav {
 }
 
 .content {
-  padding: 24px;
+  padding: 32px;
+}
+
+// Less at the sides on a phone, where the width is short. Stays after the rule it overrides.
+@media (max-width: 768px) {
+  .content {
+    padding: 24px 16px;
+  }
 }

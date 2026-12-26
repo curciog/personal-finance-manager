@@ -1,4 +1,4 @@
-import { CurrencyPipe } from '@angular/common';
+import { CurrencyPipe, NgTemplateOutlet } from '@angular/common';
 import { Component, inject, signal } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
@@ -6,11 +6,19 @@ import { MatSnackBar } from '@angular/material/snack-bar';
 import { MatTableModule } from '@angular/material/table';
 import { RouterLink } from '@angular/router';
 import { finalize } from 'rxjs';
+import { injectSmallScreen } from '../../shared/small-screen';
 import { Account, ACCOUNT_TYPE_LABELS, AccountService, AccountType } from './account.service';
 
 @Component({
   selector: 'app-accounts-page',
-  imports: [CurrencyPipe, RouterLink, MatButtonModule, MatProgressSpinnerModule, MatTableModule],
+  imports: [
+    CurrencyPipe,
+    NgTemplateOutlet,
+    RouterLink,
+    MatButtonModule,
+    MatProgressSpinnerModule,
+    MatTableModule,
+  ],
   templateUrl: './accounts.page.html',
   styleUrl: './accounts.page.scss',
 })
@@ -23,6 +31,7 @@ export class AccountsPage {
   // Ids of the accounts waiting for the server, so only their buttons are disabled.
   readonly updating = signal<ReadonlySet<string>>(new Set());
 
+  readonly smallScreen = injectSmallScreen();
   readonly columns = ['name', 'type', 'initialBalance', 'currentBalance', 'active', 'actions'];
 
   constructor() {

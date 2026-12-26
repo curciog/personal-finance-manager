@@ -66,6 +66,17 @@ describe('ChartComponent', () => {
     expect(chart().options.locale).toBe(locale);
   });
 
+  // A canvas does not take the font of the page by itself.
+  it('writes in the font of the app', async () => {
+    const style = document.head.appendChild(document.createElement('style'));
+    style.textContent = 'canvas { font-family: Inter }';
+
+    await create('bar');
+
+    expect(chart().options.font).toEqual({ family: 'Inter' });
+    style.remove();
+  });
+
   it('describes the chart on the canvas, as an image', async () => {
     await create('bar');
     expect(canvas().getAttribute('role')).toBe('img');

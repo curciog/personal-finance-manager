@@ -163,6 +163,21 @@ describe('TransactionFormPage', () => {
     expect(await options('categoryId')).toEqual(['Salary']);
   });
 
+  it('chooses the account of a new transaction when only one is active', async () => {
+    await openNew();
+
+    expect(await chosen('accountId')).toBe('Wallet');
+    expect(page.form.controls.accountId.value).toBe('a1');
+  });
+
+  it('leaves the account to be chosen when more than one is active', async () => {
+    createPage();
+    receiveLists([wallet, { ...wallet, id: 'a4', name: 'Savings' }, oldBank]);
+    await fixture.whenStable();
+
+    expect(page.form.controls.accountId.value).toBe('');
+  });
+
   it('clears the category when the type changes', async () => {
     await openNew();
     await choose('categoryId', 'Food');
@@ -197,6 +212,7 @@ describe('TransactionFormPage', () => {
     ['amount', '0,00', 'Use 0.01 to 999999999999.99, up to 2 decimals, no thousands separator.'],
     ['amount', '-1', 'Use 0.01 to 999999999999.99, up to 2 decimals, no thousands separator.'],
     ['amount', '10,505', 'Use 0.01 to 999999999999.99, up to 2 decimals, no thousands separator.'],
+    ['amount', '10.505', 'Use 0.01 to 999999999999.99, up to 2 decimals, no thousands separator.'],
     [
       'amount',
       '1000000000000',
@@ -209,6 +225,8 @@ describe('TransactionFormPage', () => {
     ],
     ['amount', '1e3', 'Use 0.01 to 999999999999.99, up to 2 decimals, no thousands separator.'],
     ['transactionDate', '', 'Enter a valid date.'],
+    ['transactionDate', '0026-12-24', 'The year must be 1900 or later.'],
+    ['transactionDate', '1899-12-31', 'The year must be 1900 or later.'],
     ['notes', 'a'.repeat(501), 'Use at most 500 characters.'],
   ])('does not send with %s "%s", and says why', async (field, value, message) => {
     await openNew();
@@ -226,6 +244,7 @@ describe('TransactionFormPage', () => {
     ['amount', '0,01'],
     ['amount', '10'],
     ['amount', '999999999999,99'],
+    ['transactionDate', '1900-01-01'],
     ['notes', 'a'.repeat(500)],
   ])('sends with %s "%s"', async (field, value) => {
     await openNew();
@@ -269,7 +288,8 @@ describe('TransactionFormPage', () => {
     expect(request.request.body).toEqual(sent);
     request.flush({ ...old, ...sent });
 
-    expect(navigate).toHaveBeenCalledWith(['/transactions']);
+    // Without the filters of the list, which could hide what was just created.
+    expect(navigate).toHaveBeenCalledWith(['/transactions'], { queryParamsHandling: '' });
   });
 
   it('keeps the cents of the largest amount', async () => {
@@ -306,7 +326,26 @@ describe('TransactionFormPage', () => {
       notes: 'Paid in cash',
     });
     request.flush(old);
-    expect(navigate).toHaveBeenCalledWith(['/transactions']);
+    expect(navigate).toHaveBeenCalledWith(['/transactions'], { queryParamsHandling: 'preserve' });
+  });
+
+  it('does not update a transaction saved before 1900 until its date is fixed', async () => {
+    createPage('t1');
+    receiveLists();
+    api.expectOne('/api/v1/transactions/t1').flush({ ...old, transactionDate: '0026-12-24' });
+    await fixture.whenStable();
+    expect(input('Date').min).toBe('1900-01-01');
+
+    await clickSave();
+
+    api.expectNone('/api/v1/transactions/t1');
+    expect(fieldErrors()).toEqual(['The year must be 1900 or later.']);
+
+    write('Date', '2026-12-24');
+    await clickSave();
+
+    const { request } = api.expectOne({ method: 'PUT', url: '/api/v1/transactions/t1' });
+    expect(request.body.transactionDate).toBe('2026-12-24');
   });
 
   it('sends only one request when saved twice, with the buttons disabled', async () => {
@@ -351,7 +390,9 @@ describe('TransactionFormPage', () => {
 
     page.save();
 
-    api.expectOne({ method: 'PUT', url: '/api/v1/transactions/t1' });
+    api.expectOne({ method: 'PUT', url: '/api/v1/transactions/t1' }).flush({ ...old, ...sent });
+    // Still a transaction created here, so the list opens without filters.
+    expect(navigate).toHaveBeenLastCalledWith(['/transactions'], { queryParamsHandling: '' });
   });
 
   it('cancels the load when the page is left', () => {
@@ -421,7 +462,7 @@ describe('TransactionFormPage', () => {
   });
 
   const accountLink = (): HTMLAnchorElement | null =>
-    fixture.nativeElement.querySelector('a[href="/accounts/new"]');
+    fixture.nativeElement.querySelector('a[href^="/accounts/new"]');
 
   it.each([
     ['there are no accounts', []],

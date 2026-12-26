@@ -4,6 +4,7 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
 import { MatIconModule } from '@angular/material/icon';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
+import { RouterLink } from '@angular/router';
 import { Subscription } from 'rxjs';
 import { Dashboard, DashboardService } from './dashboard.service';
 import { ExpensesByCategoryCard } from './expenses-by-category.card';
@@ -19,11 +20,15 @@ function shiftMonth(month: string, by: number): string {
   return `${Math.floor(count / 12)}-${shifted}`;
 }
 
+// What a new user still lacks, without which the dashboard has only zeros to show.
+type Missing = 'account' | 'transaction' | 'nothing';
+
 @Component({
   selector: 'app-dashboard-page',
   imports: [
     CurrencyPipe,
     DatePipe,
+    RouterLink,
     MatButtonModule,
     MatCardModule,
     MatIconModule,
@@ -38,6 +43,10 @@ function shiftMonth(month: string, by: number): string {
 export class DashboardPage {
   private readonly dashboardService = inject(DashboardService);
   private request?: Subscription;
+
+  // Unknown until the API answers, so that a new user does not see the zeros first. Kept while
+  // another month loads.
+  readonly missing = signal<Missing | 'unknown'>('unknown');
 
   readonly status = signal<'loading' | 'error' | 'ready'>('loading');
   readonly dashboard = signal<Dashboard | null>(null);
@@ -63,9 +72,20 @@ export class DashboardPage {
           this.currentMonth.set(dashboard.month);
         }
         this.dashboard.set(dashboard);
+        this.missing.set(
+          !dashboard.hasAccounts
+            ? 'account'
+            : dashboard.hasTransactions
+              ? 'nothing'
+              : 'transaction',
+        );
         this.status.set('ready');
       },
-      error: () => this.status.set('error'),
+      error: () => {
+        // It cannot tell, so the recent transactions, which load by themselves, show as always.
+        this.missing.update((missing) => (missing === 'unknown' ? 'nothing' : missing));
+        this.status.set('error');
+      },
     });
   }
 

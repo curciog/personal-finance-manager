@@ -1,22 +1,26 @@
-// Include theming for Angular Material with `mat.theme()`.
-// This Sass mixin will define CSS variables that are used for styling Angular Material
-// components according to the Material 3 design spec.
-// Learn more about theming and how to use it for your application's
-// custom components at https://material.angular.dev/guide/theming
+// The look of the app is decided here: the theme of Angular Material, the font, the colors of money
+// and the space between the parts of a page.
+@use 'sass:string';
 @use '@angular/material' as mat;
+@use '@fontsource-variable/inter';
 
 html {
   height: 100%;
   @include mat.theme(
     (
-      color: (
-        primary: mat.$azure-palette,
-        tertiary: mat.$blue-palette,
-      ),
-      typography: Roboto,
+      // Violet, which is not taken for the green of income nor the red of expenses.
+      color: mat.$violet-palette,
+      // Unquoted as a whole, so that the fallback stays a second family.
+      typography: string.unquote("'Inter Variable', sans-serif"),
       density: 0,
     )
   );
+
+  // Money in and money out, in the lists and in the chart. Plain colors, which a canvas can take.
+  --app-income-color: #146c2e;
+  --app-expense-color: #ba1a1a;
+  // Between the title of a page, its filters and its list.
+  --app-section-gap: 32px;
 }
 
 body {
@@ -36,4 +40,26 @@ body {
   margin: 0;
   height: 100%;
 }
-/* You can add global styles to this file, and also import other style files */
+
+.income {
+  color: var(--app-income-color);
+}
+
+.expense {
+  color: var(--app-expense-color);
+}
+
+// The title of a page and, at the other end, what goes with it, such as a button to add.
+.page-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  // The first one is for when what goes with the title does not fit beside it.
+  gap: 16px 8px;
+  margin-bottom: var(--app-section-gap);
+
+  h1 {
+    margin: 0;
+  }
+}

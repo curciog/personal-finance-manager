@@ -1,7 +1,9 @@
 <main class="login">
+  <app-brand />
+
   <mat-card class="login-card">
     <mat-card-header>
-      <mat-card-title>Create your account</mat-card-title>
+      <h1 mat-card-title>Create your account</h1>
       <mat-card-subtitle>Start managing your money</mat-card-subtitle>
     </mat-card-header>
 
@@ -32,7 +34,9 @@
         <button mat-flat-button type="submit" [disabled]="loading()">
           {{ loading() ? 'Creating...' : 'Create account' }}
         </button>
-        <a mat-button routerLink="/login">I already have an account</a>
+        <a mat-button routerLink="/login" queryParamsHandling="preserve"
+          >I already have an account</a
+        >
       </form>
     </mat-card-content>
   </mat-card>

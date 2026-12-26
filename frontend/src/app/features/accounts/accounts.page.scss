@@ -1,10 +1,4 @@
-.header {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-}
+@use '../../shared/item-list';
 
 .actions {
   white-space: nowrap;

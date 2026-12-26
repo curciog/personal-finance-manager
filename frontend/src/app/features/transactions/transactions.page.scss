@@ -1,17 +1,11 @@
-.header {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-}
+@use '../../shared/item-list';
 
 .filters {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 12px;
-  margin-bottom: 16px;
+  margin-bottom: var(--app-section-gap);
 
   mat-form-field {
     flex: 1 1 150px;
@@ -24,7 +18,9 @@
   gap: 8px;
 }
 
+// Close to the filters it is about, inside the space that follows them.
 .error {
+  margin: -20px 0 var(--app-section-gap);
   color: var(--mat-sys-error);
 }
 
@@ -57,12 +53,4 @@ table {
 
 .number {
   text-align: right;
-}
-
-.income {
-  color: #146c2e;
-}
-
-.expense {
-  color: var(--mat-sys-error);
 }

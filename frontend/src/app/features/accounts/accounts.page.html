@@ -1,4 +1,4 @@
-<div class="header">
+<div class="page-header">
   <h1>Accounts</h1>
   <a mat-flat-button routerLink="/accounts/new">New account</a>
 </div>
@@ -16,6 +16,37 @@
   <div class="message">
     <p>You do not have any accounts yet.</p>
   </div>
+} @else if (smallScreen()) {
+  <!-- role: Safari stops calling it a list once the bullets are gone. -->
+  <ul class="items" role="list">
+    @for (account of accounts(); track account.id) {
+      <li>
+        <div class="main">
+          <span class="name">
+            {{ account.name }}
+            @if (account.description) {
+              <div class="description">{{ account.description }}</div>
+            }
+          </span>
+          <span class="value">
+            <span class="visually-hidden">Current balance:</span>
+            {{ account.currentBalance | currency: 'BRL' }}
+          </span>
+        </div>
+        <div class="details">
+          <span>{{ typeLabel(account.type) }}</span>
+          <span>Initial balance: {{ account.initialBalance | currency: 'BRL' }}</span>
+          <span>{{ account.active ? 'Active' : 'Inactive' }}</span>
+        </div>
+        <div class="item-actions">
+          <ng-container
+            [ngTemplateOutlet]="actions"
+            [ngTemplateOutletContext]="{ $implicit: account }"
+          />
+        </div>
+      </li>
+    }
+  </ul>
 } @else {
   <div class="table">
     <table mat-table [dataSource]="accounts()">
@@ -56,22 +87,10 @@
       <ng-container matColumnDef="actions">
         <th mat-header-cell *matHeaderCellDef>Actions</th>
         <td mat-cell *matCellDef="let account" class="actions">
-          <a
-            mat-button
-            [routerLink]="['/accounts', account.id, 'edit']"
-            [attr.aria-label]="'Edit ' + account.name"
-          >
-            Edit
-          </a>
-          <button
-            mat-button
-            type="button"
-            [disabled]="updating().has(account.id)"
-            [attr.aria-label]="(account.active ? 'Deactivate ' : 'Reactivate ') + account.name"
-            (click)="toggleActive(account)"
-          >
-            {{ account.active ? 'Deactivate' : 'Reactivate' }}
-          </button>
+          <ng-container
+            [ngTemplateOutlet]="actions"
+            [ngTemplateOutletContext]="{ $implicit: account }"
+          />
         </td>
       </ng-container>
 
@@ -80,3 +99,23 @@
     </table>
   </div>
 }
+
+<!-- The same in the table and in the list. -->
+<ng-template #actions let-account>
+  <a
+    mat-button
+    [routerLink]="['/accounts', account.id, 'edit']"
+    [attr.aria-label]="'Edit ' + account.name"
+  >
+    Edit
+  </a>
+  <button
+    mat-button
+    type="button"
+    [disabled]="updating().has(account.id)"
+    [attr.aria-label]="(account.active ? 'Deactivate ' : 'Reactivate ') + account.name"
+    (click)="toggleActive(account)"
+  >
+    {{ account.active ? 'Deactivate' : 'Reactivate' }}
+  </button>
+</ng-template>

@@ -39,11 +39,16 @@ describe('MonthlyTotalsCard', () => {
     await show(value);
   };
 
+  // Made-up colors, which the chart can only have read from the variables of the app.
+  const root = document.documentElement.style;
   beforeEach(() => {
     FakeChart.made.length = 0;
+    root.setProperty('--app-income-color', '#111111');
+    root.setProperty('--app-expense-color', '#222222');
   });
+  afterEach(() => (root.cssText = ''));
 
-  it('draws income in green beside expenses in red, month by month, with a legend', async () => {
+  it('draws income beside expenses, in their colors, month by month, with a legend', async () => {
     await create(totals);
 
     expect(chart()!.type).toBe('bar');
@@ -53,9 +58,9 @@ describe('MonthlyTotalsCard', () => {
         {
           label: 'Income',
           data: [1000, 1001, 1002, 1003, 1004, 1005],
-          backgroundColor: '#146c2e',
+          backgroundColor: '#111111',
         },
-        { label: 'Expenses', data: [0, 10, 20, 30, 40, 50], backgroundColor: '#ba1a1a' },
+        { label: 'Expenses', data: [0, 10, 20, 30, 40, 50], backgroundColor: '#222222' },
       ],
     });
     expect(chart()!.options.plugins!.legend?.display).not.toBe(false);

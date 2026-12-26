@@ -16,25 +16,17 @@ import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatSelectModule } from '@angular/material/select';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { forkJoin, of, Subscription, tap } from 'rxjs';
+import { toNumber, validPositiveAmount } from '../../shared/amount';
 import { today } from '../../shared/today';
+import type { AccountCreated } from '../accounts/account-form.page';
 import { Account, AccountService } from '../accounts/account.service';
 import { Category, CategoryService, CategoryType } from '../categories/category.service';
 import { Transaction, TransactionData, TransactionService } from './transaction.service';
 
-// Up to 999999999999.99, far below where a JavaScript number starts losing cents. A comma or a dot
-// separates the cents, and there is no thousands separator.
-const AMOUNT_PATTERN = /^\d{1,12}([.,]\d{1,2})?$/;
-
-function toNumber(amount: string): number {
-  return Number(amount.trim().replace(',', '.'));
-}
-
-// The amount is typed as text: a number input reads "10,50" as 1050 in a browser set to English.
-function validAmount({ value }: AbstractControl<string>): ValidationErrors | null {
-  if (!value) {
-    return null;
-  }
-  return AMOUNT_PATTERN.test(value.trim()) && toNumber(value) > 0 ? null : { amount: true };
+// A date input gives yyyy-MM-dd, so text order is date order. Typing only "26" as the year gives
+// 0026: the transaction would be outside every month of the dashboard and still change the balance.
+function notBefore1900({ value }: AbstractControl<string>): ValidationErrors | null {
+  return value && value < '1900-01-01' ? { before1900: true } : null;
 }
 
 @Component({
@@ -61,6 +53,10 @@ export class TransactionFormPage {
   // Changes when the page moves to another transaction or is closed, so a late save does not act on
   // it.
   private view = 0;
+  // The account the user has just created from the notice of this form, on the way back to it.
+  private createdAccountId = (
+    this.router.currentNavigation()?.extras.info as Partial<AccountCreated> | undefined
+  )?.createdAccountId;
   // Null until the transaction exists.
   private readonly id = signal<string | null>(null);
   // As the API has it. Its account and category stay as options even if inactive.
@@ -72,6 +68,11 @@ export class TransactionFormPage {
   readonly status = signal<'loading' | 'error' | 'notFound' | 'ready'>('loading');
   readonly saving = signal(false);
   readonly errorMessage = signal('');
+  // The address of the form carries the filters and the page of the list it was opened from. They
+  // are dropped after creating a transaction, which they could hide as if it had not been saved.
+  readonly listFilters = signal<'preserve' | ''>('preserve');
+  // Where the account form comes back to.
+  readonly address = signal('');
 
   readonly form = inject(NonNullableFormBuilder).group({
     // Only filters the categories. The API takes the type from the category.
@@ -80,8 +81,8 @@ export class TransactionFormPage {
     categoryId: ['', Validators.required],
     // The pattern rejects a description made only of spaces, as the API does.
     description: ['', [Validators.required, Validators.pattern(/\S/), Validators.maxLength(150)]],
-    amount: ['', [Validators.required, validAmount]],
-    transactionDate: ['', Validators.required],
+    amount: ['', [Validators.required, validPositiveAmount]],
+    transactionDate: ['', [Validators.required, notBefore1900]],
     notes: ['', Validators.maxLength(500)],
   });
 
@@ -119,6 +120,7 @@ export class TransactionFormPage {
     this.view++;
     this.saving.set(false);
     this.errorMessage.set('');
+    this.listFilters.set('preserve');
     this.stored.set(null);
     this.form.reset({ transactionDate: today() });
     this.status.set('loading');
@@ -158,6 +160,8 @@ export class TransactionFormPage {
             notes: transaction.notes ?? '',
           });
         }
+        this.chooseAccount(accounts, transaction === null);
+        this.address.set(this.router.url);
         this.status.set('ready');
       },
       error: () => this.status.set(notFound ? 'notFound' : 'error'),
@@ -189,6 +193,9 @@ export class TransactionFormPage {
     request.subscribe({
       next: (transaction) => {
         if (view === this.view) {
+          if (id === null) {
+            this.listFilters.set('');
+          }
           // Saving again after a failed navigation must not create a second transaction.
           this.id.set(transaction.id);
           this.stored.set(transaction);
@@ -202,6 +209,19 @@ export class TransactionFormPage {
         }
       },
     });
+  }
+
+  // Spares the user a choice already made: the account just created for this transaction, or else,
+  // on a new one, the only account it can take.
+  private chooseAccount(accounts: Account[], isNew: boolean): void {
+    const active = accounts.filter((account) => account.active);
+    const created = active.find((account) => account.id === this.createdAccountId);
+    const only = isNew && active.length === 1 ? active[0] : undefined;
+    const account = created ?? only;
+    if (account) {
+      this.form.controls.accountId.setValue(account.id);
+    }
+    this.createdAccountId = undefined;
   }
 
   optionLabel({ name, active }: Account | Category): string {
@@ -219,11 +239,17 @@ export class TransactionFormPage {
 
   private async openList(): Promise<void> {
     const view = this.view;
-    const opened = await this.router.navigate(['/transactions']).catch(() => false);
+    const queryParamsHandling = this.listFilters();
+    const opened = await this.router
+      .navigate(['/transactions'], { queryParamsHandling })
+      .catch(() => false);
     if (!opened && view === this.view) {
       // Reloading must reopen the saved transaction, not an empty form. This has to run after the
       // failed navigation, because the router restores the previous URL when one fails.
-      this.location.replaceState(`/transactions/${this.id()}/edit`);
+      const form = this.router.createUrlTree(['/transactions', this.id(), 'edit'], {
+        queryParamsHandling,
+      });
+      this.location.replaceState(this.router.serializeUrl(form));
       this.saving.set(false);
       this.errorMessage.set(
         'Transaction saved, but the list could not be opened. Please reload and open Transactions.',

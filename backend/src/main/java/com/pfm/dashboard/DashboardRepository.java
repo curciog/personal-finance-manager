@@ -11,12 +11,15 @@ import java.util.List;
 import java.util.UUID;
 
 /**
- * Read only: it sums in the database, so the transactions of a period are never loaded. Both queries
+ * Read only: it sums in the database, so the transactions of a period are never loaded. Both sums
  * take the period, with both dates included, and today, because a transaction dated in the future
  * only counts when its day arrives, as in the account balance.
  */
 @Transactional(readOnly = true)
 public interface DashboardRepository extends Repository<Transaction, UUID> {
+
+    /** Of any date, so one dated in the future counts too. */
+    boolean existsByUserId(UUID userId);
 
     /** A month or type with nothing to sum has no entry. */
     @Query("""

@@ -30,6 +30,9 @@ export interface Dashboard {
   expensesByCategory: CategoryExpense[];
   // Six months, oldest first, ending at the month above. One without transactions comes with zeros.
   monthlyTotals: MonthlyTotal[];
+  // Of any date and state, unlike the numbers: what tells a user who has not started yet.
+  hasAccounts: boolean;
+  hasTransactions: boolean;
 }
 
 @Injectable({ providedIn: 'root' })

@@ -15,7 +15,7 @@ public record UpdateTransactionRequest(
     @NotNull UUID categoryId,
     @NotBlank @Size(max = 150) String description,
     @NotNull @DecimalMin("0.01") @Digits(integer = 17, fraction = 2) BigDecimal amount,
-    @NotNull LocalDate transactionDate,
+    @NotNull @NotBefore1900 LocalDate transactionDate,
     @Size(max = 500) String notes
 ) {
 }

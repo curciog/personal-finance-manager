@@ -14,13 +14,17 @@ describe('AccountFormPage', () => {
   let api: HttpTestingController;
   let navigate: MockInstance<Router['navigate']>;
 
-  const data = { name: 'Wallet', description: '', type: 'CASH' as const, initialBalance: 10.5 };
-  const sent = { ...data, description: null };
+  // As typed on the form, and as sent to the API.
+  const data = { name: 'Wallet', description: '', type: 'CASH' as const, initialBalance: '10,50' };
+  const sent = { ...data, description: null, initialBalance: 10.5 };
   const saved: Account = { ...sent, id: '1', currentBalance: 99, active: true };
 
-  const createPage = (id?: string): void => {
+  const createPage = (id?: string, query: Record<string, string> = {}): void => {
     TestBed.overrideProvider(ActivatedRoute, {
-      useValue: { paramMap: of(convertToParamMap(id ? { id } : {})) },
+      useValue: {
+        paramMap: of(convertToParamMap(id ? { id } : {})),
+        snapshot: { queryParamMap: convertToParamMap(query) },
+      },
     });
     navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
     fixture = TestBed.createComponent(AccountFormPage);
@@ -85,20 +89,20 @@ describe('AccountFormPage', () => {
   it('updates the account with the changed fields and returns to the list', () => {
     createPage('1');
     api.expectOne('/api/v1/accounts/1').flush(saved);
-    expect(page.form.getRawValue()).toEqual(data);
+    expect(page.form.getRawValue()).toEqual({ ...data, initialBalance: '10.50' });
 
     const changes = {
       name: 'Trip fund',
       description: 'Next summer',
       type: 'SAVINGS' as const,
-      initialBalance: -7.25,
+      initialBalance: '-7,25',
     };
     page.form.setValue(changes);
     page.save();
 
     const request = api.expectOne({ method: 'PUT', url: '/api/v1/accounts/1' });
-    expect(request.request.body).toEqual(changes);
-    request.flush({ ...saved, ...changes });
+    expect(request.request.body).toEqual({ ...changes, initialBalance: -7.25 });
+    request.flush({ ...saved, ...changes, initialBalance: -7.25 });
 
     expect(navigate).toHaveBeenCalledWith(['/accounts']);
   });
@@ -175,6 +179,101 @@ describe('AccountFormPage', () => {
 
     expect(fixture.nativeElement.querySelector('h1').textContent).toContain('Edit account');
     expect(TestBed.inject(Location).path()).toBe('/accounts/1/edit');
+  });
+
+  it('keeps the way back to the transaction when it cannot be opened', async () => {
+    createPage(undefined, { returnTo: '/transactions/new' });
+    navigate.mockRestore();
+    const router = TestBed.inject(Router);
+    // Without a route for the transaction form, going back to it fails.
+    router.resetConfig([{ path: 'accounts/new', children: [] }]);
+    await router.navigateByUrl('/accounts/new?returnTo=%2Ftransactions%2Fnew');
+    page.form.setValue(data);
+    page.save();
+    api.expectOne('/api/v1/accounts').flush(saved);
+    await vi.waitFor(() => expect(page.saving()).toBe(false));
+    await fixture.whenStable();
+
+    expect(fixture.nativeElement.querySelector('[role=alert]').textContent).toContain(
+      'Account saved, but the transaction could not be opened.',
+    );
+    // Reloading there saves the same account and still goes back.
+    expect(TestBed.inject(Location).path()).toBe('/accounts/1/edit?returnTo=%2Ftransactions%2Fnew');
+  });
+
+  describe('initial balance', () => {
+    // Found by the label, as a user would.
+    const balance = (): HTMLInputElement =>
+      [...fixture.nativeElement.querySelectorAll('mat-form-field')]
+        .find(
+          (field: HTMLElement) =>
+            field.querySelector('mat-label')!.textContent!.trim() === 'Initial balance',
+        )
+        .querySelector('input');
+    const typeAndSave = async (value: string): Promise<void> => {
+      createPage();
+      page.form.patchValue({ name: 'Wallet', type: 'CASH' });
+      await fixture.whenStable();
+      balance().value = value;
+      balance().dispatchEvent(new Event('input'));
+      submitButton().click();
+      await fixture.whenStable();
+    };
+    const error = (): string | undefined =>
+      fixture.nativeElement.querySelector('mat-error')?.textContent.replace(/\s+/g, ' ').trim();
+
+    it('is a text field that starts at zero', async () => {
+      createPage();
+      await fixture.whenStable();
+
+      expect(balance().type).toBe('text');
+      expect(balance().value).toBe('0.00');
+    });
+
+    it.each([
+      ['10,50', 10.5],
+      ['10.50', 10.5],
+      [' 1234,5 ', 1234.5],
+      ['0', 0],
+      ['-7,25', -7.25],
+      ['-999999999999.99', -999999999999.99],
+    ])('sends "%s" as %s', async (typed, amount) => {
+      await typeAndSave(typed);
+
+      const request = api.expectOne('/api/v1/accounts');
+      expect(request.request.body.initialBalance).toBe(amount);
+    });
+
+    it.each(['1.234,56', '1,234.56', '10,505', '10.505', '1e3', '--5', 'abc', '1000000000000'])(
+      'does not send "%s", and says why',
+      async (typed) => {
+        await typeAndSave(typed);
+
+        api.expectNone('/api/v1/accounts');
+        expect(error()).toBe(
+          'Use up to 999999999999.99, with up to 2 decimals and no thousands separator.',
+        );
+      },
+    );
+
+    it('is required', async () => {
+      await typeAndSave('');
+
+      api.expectNone('/api/v1/accounts');
+      expect(error()).toBe('Initial balance is required.');
+    });
+
+    it.each([
+      [10.5, '10.50'],
+      [0, '0.00'],
+      [-7, '-7.00'],
+    ])('shows a stored %s as "%s" when editing', async (stored, shown) => {
+      createPage('1');
+      api.expectOne('/api/v1/accounts/1').flush({ ...saved, initialBalance: stored });
+      await fixture.whenStable();
+
+      expect(balance().value).toBe(shown);
+    });
   });
 
   it('cancels the account load when the page is left', () => {

@@ -1,28 +1,20 @@
 import { Location } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, DestroyRef, inject, signal } from '@angular/core';
-import {
-  AbstractControl,
-  NonNullableFormBuilder,
-  ReactiveFormsModule,
-  ValidationErrors,
-  Validators,
-} from '@angular/forms';
+import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatSelectModule } from '@angular/material/select';
-import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink, UrlTree } from '@angular/router';
 import { Subscription } from 'rxjs';
+import { toNumber, validAmount } from '../../shared/amount';
 import { ACCOUNT_TYPE_LABELS, AccountData, AccountService, AccountType } from './account.service';
 
-// One trillion, far below the tens of trillions where a JavaScript number starts losing cents.
-const BALANCE_LIMIT = 1_000_000_000_000;
-
-function atMostTwoDecimals(control: AbstractControl<number | null>): ValidationErrors | null {
-  const value = control.value;
-  return value === null || Number(value.toFixed(2)) === value ? null : { decimals: true };
+// Goes with the navigation back to the page that asked for a new account.
+export interface AccountCreated {
+  createdAccountId: string;
 }
 
 @Component({
@@ -43,6 +35,7 @@ export class AccountFormPage {
   private readonly accountService = inject(AccountService);
   private readonly router = inject(Router);
   private readonly location = inject(Location);
+  private readonly route = inject(ActivatedRoute);
   private request?: Subscription;
   // Changes when the page moves to another account or is closed, so a late save does not act on it.
   private view = 0;
@@ -59,28 +52,27 @@ export class AccountFormPage {
     name: ['', [Validators.required, Validators.pattern(/\S/), Validators.maxLength(100)]],
     description: ['', Validators.maxLength(255)],
     type: ['' as AccountType | '', Validators.required],
-    initialBalance: [
-      0 as number | null,
-      [
-        Validators.required,
-        Validators.min(-BALANCE_LIMIT),
-        Validators.max(BALANCE_LIMIT),
-        atMostTwoDecimals,
-      ],
-    ],
+    initialBalance: ['0.00', [Validators.required, validAmount]],
   });
+
+  // Set when another page sent the user here to create an account and wants them back, as the
+  // notice of the transaction form does.
+  readonly returnTo: UrlTree | null;
 
   readonly types = Object.keys(ACCOUNT_TYPE_LABELS) as AccountType[];
   readonly typeLabels = ACCOUNT_TYPE_LABELS;
 
   constructor() {
+    const returnTo = this.route.snapshot.queryParamMap.get('returnTo');
+    // Anyone can type an address, so only the transaction form is accepted.
+    this.returnTo = returnTo?.startsWith('/transactions/') ? this.router.parseUrl(returnTo) : null;
     inject(DestroyRef).onDestroy(() => {
       this.view++;
       // A save keeps running, because it was already sent and may have changed data.
       this.request?.unsubscribe();
     });
     // Subscribes because the router reuses the page when only the id changes.
-    inject(ActivatedRoute).paramMap.subscribe((params) => {
+    this.route.paramMap.subscribe((params) => {
       this.id.set(params.get('id'));
       this.load();
     });
@@ -101,7 +93,12 @@ export class AccountFormPage {
     this.status.set('loading');
     this.request = this.accountService.get(id).subscribe({
       next: ({ name, description, type, initialBalance }) => {
-        this.form.reset({ name, description: description ?? '', type, initialBalance });
+        this.form.reset({
+          name,
+          description: description ?? '',
+          type,
+          initialBalance: initialBalance.toFixed(2),
+        });
         this.status.set('ready');
       },
       error: (error: HttpErrorResponse) =>
@@ -118,8 +115,13 @@ export class AccountFormPage {
     this.errorMessage.set('');
 
     const { name, description, type, initialBalance } = this.form.getRawValue();
-    // The validators guarantee a chosen type and a number.
-    const data = { name, description: description || null, type, initialBalance } as AccountData;
+    // The validators guarantee a chosen type and a valid amount.
+    const data = {
+      name,
+      description: description || null,
+      type,
+      initialBalance: toNumber(initialBalance),
+    } as AccountData;
     const view = this.view;
     const id = this.id();
     const request =
@@ -129,7 +131,7 @@ export class AccountFormPage {
         if (view === this.view) {
           // Saving again after a failed navigation must not create a second account.
           this.id.set(account.id);
-          this.openList();
+          this.leave(account.id);
         }
       },
       error: (error: HttpErrorResponse) => {
@@ -145,16 +147,29 @@ export class AccountFormPage {
     });
   }
 
-  private async openList(): Promise<void> {
+  // To the page that asked for the account, or else to the list.
+  private async leave(accountId: string): Promise<void> {
     const view = this.view;
-    const opened = await this.router.navigate(['/accounts']).catch(() => false);
+    const navigation = this.returnTo
+      ? // Takes the place of this form in the history, so that "back" does not offer it again.
+        this.router.navigateByUrl(this.returnTo, {
+          replaceUrl: true,
+          info: { createdAccountId: accountId } satisfies AccountCreated,
+        })
+      : this.router.navigate(['/accounts']);
+    const opened = await navigation.catch(() => false);
     if (!opened && view === this.view) {
       // Reloading must reopen the saved account, not an empty form. This has to run after the
       // failed navigation, because the router restores the previous URL when one fails.
-      this.location.replaceState(`/accounts/${this.id()}/edit`);
+      const form = this.router.createUrlTree(['/accounts', accountId, 'edit'], {
+        queryParamsHandling: 'preserve',
+      });
+      this.location.replaceState(this.router.serializeUrl(form));
       this.saving.set(false);
       this.errorMessage.set(
-        'Account saved, but the list could not be opened. Please reload and open Accounts.',
+        this.returnTo
+          ? 'Account saved, but the transaction could not be opened. Please reload and open Transactions.'
+          : 'Account saved, but the list could not be opened. Please reload and open Accounts.',
       );
     }
   }

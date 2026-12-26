@@ -15,6 +15,8 @@ describe('DashboardService', () => {
     result: 20,
     expensesByCategory: [{ categoryId: 'c1', name: 'Food', color: '#000000', total: 30 }],
     monthlyTotals: [{ month: '2026-12', income: 50, expense: 30 }],
+    hasAccounts: true,
+    hasTransactions: true,
   };
 
   beforeEach(() => {

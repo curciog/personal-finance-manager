@@ -35,6 +35,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doAnswer;
 
@@ -182,6 +183,27 @@ class DashboardServiceTest {
         assertAmount("100.00", response.totalBalance());
         assertAmount("0", response.expense());
         assertEquals(List.of(), response.expensesByCategory());
+        assertFalse(response.hasTransactions());
+    }
+
+    @Test
+    void anInactiveAccountIsStillAnAccount() {
+        accountService.deactivate(userId, wallet);
+
+        DashboardResponse response = dashboardService.get(userId, JUNE);
+
+        assertTrue(response.hasAccounts());
+        assertFalse(response.hasTransactions());
+    }
+
+    @Test
+    void aTransactionDatedAheadIsStillATransaction() {
+        record(wallet, food, CategoryType.EXPENSE, "30.00", TODAY.plusYears(1));
+
+        DashboardResponse response = dashboardService.get(userId, JUNE);
+
+        assertTrue(response.hasTransactions());
+        assertAmount("0", response.expense());
     }
 
     private UUID createAccount(String name, String initialBalance) {
