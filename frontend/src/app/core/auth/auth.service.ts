@@ -1,4 +1,4 @@
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpContext } from '@angular/common/http';
 import { inject, Injectable, signal } from '@angular/core';
 import {
   catchError,
@@ -14,6 +14,7 @@ import {
   throwError,
   throwIfEmpty,
 } from 'rxjs';
+import { REPLACES_SESSION_COOKIE } from '../http/session-lock.interceptor';
 
 export interface User {
   id: string;
@@ -26,6 +27,8 @@ interface TokenResponse {
   tokenType: string;
   expiresIn: number;
 }
+
+const replacesSessionCookie = () => new HttpContext().set(REPLACES_SESSION_COOKIE, true);
 
 @Injectable({ providedIn: 'root' })
 export class AuthService {
@@ -73,25 +76,31 @@ export class AuthService {
 
   // The API ends every session and answers with the cookie of a new one, so this one goes on.
   changePassword(currentPassword: string, newPassword: string): Observable<void> {
-    return this.http.put<void>('/api/v1/users/me/password', { currentPassword, newPassword });
+    return this.http.put<void>(
+      '/api/v1/users/me/password',
+      { currentPassword, newPassword },
+      { context: replacesSessionCookie() },
+    );
   }
 
   refresh(): Observable<string> {
     const version = this.sessionVersion;
-    this.refreshInFlight ??= this.http.post<TokenResponse>('/api/v1/auth/refresh', {}).pipe(
-      map((response) => response.accessToken),
-      tap((token) => {
-        if (version === this.sessionVersion) {
-          this.token.set(token);
-        }
-      }),
-      finalize(() => {
-        if (version === this.sessionVersion) {
-          this.refreshInFlight = null;
-        }
-      }),
-      shareReplay(1),
-    );
+    this.refreshInFlight ??= this.http
+      .post<TokenResponse>('/api/v1/auth/refresh', {}, { context: replacesSessionCookie() })
+      .pipe(
+        map((response) => response.accessToken),
+        tap((token) => {
+          if (version === this.sessionVersion) {
+            this.token.set(token);
+          }
+        }),
+        finalize(() => {
+          if (version === this.sessionVersion) {
+            this.refreshInFlight = null;
+          }
+        }),
+        shareReplay(1),
+      );
     return this.refreshInFlight;
   }
 
