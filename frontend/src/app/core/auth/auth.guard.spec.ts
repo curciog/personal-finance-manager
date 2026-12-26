@@ -230,16 +230,18 @@ describe('opening the app', () => {
       (element: HTMLAnchorElement) => element.textContent!.trim() === label,
     ) as HTMLAnchorElement;
 
-  it.each(['/login', '/register', '/login?returnUrl=%2Faccounts'])(
-    'goes to the dashboard from %s when the session is open',
-    async (url) => {
-      open(url);
-      await restore();
+  it.each([
+    '/login',
+    '/register',
+    '/login?returnUrl=%2Faccounts',
+    '/login?returnUrl=%2F%2Fsite.com',
+  ])('goes to the dashboard from %s when the session is open', async (url) => {
+    open(url);
+    await restore();
 
-      await arrivesAt('');
-      expect(text()).toContain('Test User');
-    },
-  );
+    await arrivesAt('');
+    expect(text()).toContain('Test User');
+  });
 
   it.each([
     ['/login', 'Welcome back'],
@@ -288,7 +290,7 @@ describe('opening the app', () => {
   });
 
   // The router would take "//accounts" for a path of its own, but a browser reads another site.
-  it.each(['https://evil.example/accounts', '//accounts', '/\\accounts'])(
+  it.each(['https://evil.example/accounts', '//site.com', '//accounts', '/\\accounts'])(
     'opens the dashboard after the login, not %s',
     async (address) => {
       open(`/login?returnUrl=${encodeURIComponent(address)}`);

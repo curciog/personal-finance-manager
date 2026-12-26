@@ -141,8 +141,37 @@ describe('DashboardPage for someone who is starting', () => {
 
       expect(cards()).toBe(4);
       expect(find('.charts')).not.toBeNull();
+      expect(text()).not.toContain('Welcome');
     },
   );
+
+  const failure = { status: 500, statusText: 'Server Error' };
+
+  it('does not welcome on an empty list of accounts if the transactions cannot be read', async () => {
+    dashboard().flush(zeros);
+    accounts().flush([]);
+    count().flush(null, failure);
+    await fixture.whenStable();
+    recent().flush({ items: [] });
+
+    expect(text()).not.toContain('Welcome');
+  });
+
+  it('shows the error, and no welcome or invitation, when nothing can be loaded', async () => {
+    const numbers = dashboard();
+    const list = accounts();
+    count();
+    numbers.flush(null, failure);
+    list.flush(null, failure);
+    await fixture.whenStable();
+    recent().flush(null, failure);
+    await fixture.whenStable();
+
+    expect(text()).toContain('Could not load the dashboard.');
+    expect(text()).not.toContain('Welcome');
+    expect(linkTo('Create your first account')).toBeUndefined();
+    expect(linkTo('Add your first transaction')).toBeUndefined();
+  });
 
   it('stops asking when the page is left', () => {
     const requests = [accounts(), count(), dashboard()];
