@@ -3,6 +3,7 @@ package com.pfm.auth;
 import com.pfm.user.UserRepository;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.http.HttpStatus;
+import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
@@ -77,6 +78,13 @@ public class RefreshTokenService {
         }
         repository.findByTokenHash(hash(token))
             .ifPresent(found -> repository.revokeFamily(found.getFamilyId(), Instant.now()));
+    }
+
+    // Only by expiry: a revoked token still in time is what tells that it was used again
+    @Scheduled(cron = "${app.refresh-token.cleanup-cron}", zone = "${app.time-zone}")
+    @Transactional
+    public void deleteExpired() {
+        repository.deleteExpired(Instant.now());
     }
 
     private String save(UUID userId, UUID familyId) {
