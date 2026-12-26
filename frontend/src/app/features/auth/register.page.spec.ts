@@ -32,11 +32,62 @@ describe('RegisterPage', () => {
     page.form.setValue(data);
     page.submit();
 
-    api
-      .expectOne('/api/v1/auth/register')
-      .flush(null, { status: 500, statusText: 'Server Error' });
+    api.expectOne('/api/v1/auth/register').flush(null, { status: 500, statusText: 'Server Error' });
 
     expect(page.errorMessage()).toBe('Could not reach the service. Please try again later.');
+  });
+
+  it('says how long to wait after too many attempts', () => {
+    page.form.setValue(data);
+    page.submit();
+
+    api.expectOne('/api/v1/auth/register').flush(null, {
+      status: 429,
+      statusText: 'Too Many Requests',
+      headers: { 'Retry-After': '3600' },
+    });
+
+    expect(page.errorMessage()).toBe('Too many attempts. Try again in 60 minutes.');
+  });
+
+  it('shows on the password field that the password is too common', async () => {
+    const fixture = TestBed.createComponent(RegisterPage);
+    const element: HTMLElement = fixture.nativeElement;
+    await fixture.whenStable();
+    fixture.componentInstance.form.setValue(data);
+    element.querySelector('form')!.dispatchEvent(new Event('submit'));
+
+    api
+      .expectOne('/api/v1/auth/register')
+      .flush(
+        { errors: [{ field: 'password', message: 'is too easy to guess' }] },
+        { status: 400, statusText: 'Bad Request' },
+      );
+    await fixture.whenStable();
+
+    expect(element.querySelector('mat-error')?.textContent?.trim()).toBe(
+      'This password is too common. Choose another one.',
+    );
+    expect(element.querySelector('[role="alert"]')).toBeNull();
+
+    fixture.componentInstance.form.controls.password.setValue('another-password');
+    expect(fixture.componentInstance.form.valid).toBe(true);
+  });
+
+  it('keeps the general message when the password is refused for another reason', () => {
+    page.form.setValue(data);
+    page.submit();
+
+    api
+      .expectOne('/api/v1/auth/register')
+      .flush(
+        { errors: [{ field: 'password', message: 'size must be between 8 and 72' }] },
+        { status: 400, statusText: 'Bad Request' },
+      );
+
+    expect(page.errorMessage()).toBe(
+      'Could not create your account. Check the data and try again.',
+    );
   });
 
   it.each([

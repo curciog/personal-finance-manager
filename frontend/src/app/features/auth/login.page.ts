@@ -9,6 +9,7 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { AuthService } from '../../core/auth/auth.service';
 import { BrandComponent } from '../../shared/brand.component';
 import { appUrl } from '../../core/auth/return-url';
+import { tooManyAttemptsMessage } from '../../core/auth/too-many-attempts';
 
 @Component({
   selector: 'app-login-page',
@@ -52,7 +53,9 @@ export class LoginPage {
         this.errorMessage.set(
           error.status === 401
             ? 'Invalid email or password.'
-            : 'Something went wrong. Please try again.',
+            : error.status === 429
+              ? tooManyAttemptsMessage(error)
+              : 'Something went wrong. Please try again.',
         );
       },
     });

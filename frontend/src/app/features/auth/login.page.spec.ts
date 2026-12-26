@@ -36,11 +36,26 @@ describe('LoginPage', () => {
     page.form.setValue({ email: 'test@example.com', password: 'wrong-password' });
     page.submit();
 
-    api
-      .expectOne('/api/v1/auth/login')
-      .flush(null, { status: 401, statusText: 'Unauthorized' });
+    api.expectOne('/api/v1/auth/login').flush(null, { status: 401, statusText: 'Unauthorized' });
 
     expect(page.errorMessage()).toBe('Invalid email or password.');
+  });
+
+  it.each([
+    ['900', 'Too many attempts. Try again in 15 minutes.'],
+    ['61', 'Too many attempts. Try again in 2 minutes.'],
+    ['1', 'Too many attempts. Try again in 1 minute.'],
+  ])('says how long to wait when the server asks for %s seconds', (seconds, message) => {
+    page.form.setValue({ email: 'test@example.com', password: 'wrong-password' });
+    page.submit();
+
+    api.expectOne('/api/v1/auth/login').flush(null, {
+      status: 429,
+      statusText: 'Too Many Requests',
+      headers: { 'Retry-After': seconds },
+    });
+
+    expect(page.errorMessage()).toBe(message);
   });
 
   it('releases the button when the dashboard cannot be opened', async () => {
@@ -56,8 +71,6 @@ describe('LoginPage', () => {
       .flush({ id: '1', name: 'Test User', email: 'test@example.com' });
 
     await vi.waitFor(() => expect(page.loading()).toBe(false));
-    expect(page.errorMessage()).toBe(
-      'Signed in, but the page could not be opened. Please reload.',
-    );
+    expect(page.errorMessage()).toBe('Signed in, but the page could not be opened. Please reload.');
   });
 });

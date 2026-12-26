@@ -21,10 +21,17 @@
           <mat-error>Enter a valid email.</mat-error>
         </mat-form-field>
 
-        <mat-form-field>
+        <!-- Grows with its error, which can take two lines, instead of letting it cover the button. -->
+        <mat-form-field subscriptSizing="dynamic">
           <mat-label>Password</mat-label>
           <input matInput type="password" formControlName="password" autocomplete="new-password" />
-          <mat-error>Use at least 8 characters.</mat-error>
+          <mat-error>
+            @if (form.controls.password.hasError('tooCommon')) {
+              This password is too common. Choose another one.
+            } @else {
+              Use at least 8 characters.
+            }
+          </mat-error>
         </mat-form-field>
 
         @if (errorMessage()) {
