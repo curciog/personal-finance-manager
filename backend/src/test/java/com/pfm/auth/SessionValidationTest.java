@@ -65,12 +65,25 @@ class SessionValidationTest {
     }
 
     @Test
-    void acceptsTheTokenIssuedBeforeARefresh() throws Exception {
+    void acceptsTheTokensFromBeforeAndAfterARefresh() throws Exception {
         MvcResult login = login();
 
-        refresh(login);
+        MvcResult refreshed = refresh(login);
 
         expectAccepted(accessToken(login));
+        expectAccepted(accessToken(refreshed));
+    }
+
+    @Test
+    void refusesTheTokensAfterARefreshTokenIsUsedTwice() throws Exception {
+        MvcResult login = login();
+        MvcResult refreshed = refresh(login);
+
+        mockMvc.perform(post("/api/v1/auth/refresh").cookie(cookie(login)))
+            .andExpect(status().isUnauthorized());
+
+        expectRefused(accessToken(login));
+        expectRefused(accessToken(refreshed));
     }
 
     @Test
