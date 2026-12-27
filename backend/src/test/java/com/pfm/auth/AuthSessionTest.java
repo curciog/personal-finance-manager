@@ -53,8 +53,12 @@ class AuthSessionTest {
     void loginSetsProtectedCookie() throws Exception {
         Cookie cookie = login();
 
+        // Written out, so that a change of the name does not go unnoticed
+        assertEquals("__Secure-refresh_token", cookie.getName());
         assertTrue(cookie.isHttpOnly());
         assertTrue(cookie.getSecure());
+        assertEquals("Strict", cookie.getAttribute("SameSite"));
+        assertEquals("/api/v1/auth", cookie.getPath());
     }
 
     @Test

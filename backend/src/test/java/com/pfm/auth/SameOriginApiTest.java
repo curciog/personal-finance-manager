@@ -6,7 +6,6 @@ import com.pfm.user.UserRepository;
 import jakarta.servlet.http.Cookie;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
-import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -29,6 +28,10 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @Import(TestcontainersConfiguration.class)
 class SameOriginApiTest {
 
+    private static final String CREDENTIALS = """
+        {"email": "ana@example.com", "password": "Test-passphrase-42"}
+        """;
+
     @Autowired
     private MockMvc mockMvc;
 
@@ -50,7 +53,7 @@ class SameOriginApiTest {
         "           ,                             , app.example.com"
     })
     void letsThrough(String fetchSite, String origin, String host) throws Exception {
-        mockMvc.perform(logout(fetchSite, origin, host))
+        mockMvc.perform(from("logout", fetchSite, origin, host))
             .andExpect(status().isNoContent());
     }
 
@@ -71,7 +74,7 @@ class SameOriginApiTest {
         "          ,  https://app.example.com,        "
     })
     void refuses(String fetchSite, String origin, String host) throws Exception {
-        mockMvc.perform(logout(fetchSite, origin, host))
+        mockMvc.perform(from("logout", fetchSite, origin, host))
             .andExpect(status().isForbidden())
             .andExpect(jsonPath("$.detail").value("Request from another origin"))
             // So a forged logout cannot clear the cookie either
@@ -79,8 +82,60 @@ class SameOriginApiTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"refresh", "logout", "login"})
-    void leavesTheSessionAsItWasWhenItRefuses(String endpoint) throws Exception {
+    @CsvSource({
+        "refresh, same-site",
+        "refresh, cross-site",
+        "logout,  same-site",
+        "logout,  cross-site",
+        "login,   same-site",
+        "login,   cross-site"
+    })
+    void leavesTheSessionAsItWasWhenItRefuses(String endpoint, String fetchSite) throws Exception {
+        MvcResult session = signIn();
+
+        // With all that would let each endpoint act on the session
+        mockMvc.perform(post("/api/v1/auth/" + endpoint)
+                .header("Sec-Fetch-Site", fetchSite)
+                .cookie(cookie(session))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(CREDENTIALS))
+            .andExpect(status().isForbidden())
+            .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
+            .andExpect(jsonPath("$.status").value(403))
+            .andExpect(jsonPath("$.title").value("Forbidden"))
+            .andExpect(header().doesNotExist("Set-Cookie"));
+
+        String accessToken =
+            JsonPath.read(session.getResponse().getContentAsString(), "$.accessToken");
+        mockMvc.perform(get("/api/v1/users/me").header("Authorization", "Bearer " + accessToken))
+            .andExpect(status().isOk());
+        // A rotated or revoked token would be refused here
+        mockMvc.perform(post("/api/v1/auth/refresh").cookie(cookie(session)))
+            .andExpect(status().isOk());
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+        "same-origin, ,                        app.example.com",
+        "           , https://app.example.com, app.example.com",
+        "           ,                        , app.example.com"
+    })
+    void refreshesAndLogsOutWhenItLetsThrough(String fetchSite, String origin, String host)
+        throws Exception {
+        Cookie first = cookie(signIn());
+
+        Cookie renewed = cookie(mockMvc
+            .perform(from("refresh", fetchSite, origin, host).cookie(first))
+            .andExpect(status().isOk())
+            .andReturn());
+        mockMvc.perform(from("logout", fetchSite, origin, host).cookie(renewed))
+            .andExpect(status().isNoContent());
+
+        mockMvc.perform(post("/api/v1/auth/refresh").cookie(renewed))
+            .andExpect(status().isUnauthorized());
+    }
+
+    private MvcResult signIn() throws Exception {
         userRepository.deleteAll();
         mockMvc.perform(post("/api/v1/auth/register")
                 .contentType(MediaType.APPLICATION_JSON)
@@ -88,40 +143,20 @@ class SameOriginApiTest {
                     {"name": "Ana", "email": "ana@example.com", "password": "Test-passphrase-42"}
                     """))
             .andExpect(status().isCreated());
-        String credentials = """
-            {"email": "ana@example.com", "password": "Test-passphrase-42"}
-            """;
-        MvcResult session = mockMvc.perform(post("/api/v1/auth/login")
+        return mockMvc.perform(post("/api/v1/auth/login")
                 .contentType(MediaType.APPLICATION_JSON)
-                .content(credentials))
+                .content(CREDENTIALS))
             .andExpect(status().isOk())
             .andReturn();
-        Cookie cookie = session.getResponse().getCookie(RefreshTokenCookie.NAME);
-        String accessToken =
-            JsonPath.read(session.getResponse().getContentAsString(), "$.accessToken");
-
-        // With all that would let each endpoint act on the session
-        mockMvc.perform(post("/api/v1/auth/" + endpoint)
-                .header("Sec-Fetch-Site", "cross-site")
-                .cookie(cookie)
-                .contentType(MediaType.APPLICATION_JSON)
-                .content(credentials))
-            .andExpect(status().isForbidden())
-            .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
-            .andExpect(jsonPath("$.status").value(403))
-            .andExpect(jsonPath("$.title").value("Forbidden"))
-            .andExpect(header().doesNotExist("Set-Cookie"));
-
-        mockMvc.perform(get("/api/v1/users/me").header("Authorization", "Bearer " + accessToken))
-            .andExpect(status().isOk());
-        // A rotated or revoked token would be refused here
-        mockMvc.perform(post("/api/v1/auth/refresh").cookie(cookie))
-            .andExpect(status().isOk());
     }
 
-    private static MockHttpServletRequestBuilder logout(String fetchSite, String origin,
-                                                        String host) {
-        MockHttpServletRequestBuilder request = post("/api/v1/auth/logout");
+    private static Cookie cookie(MvcResult result) {
+        return result.getResponse().getCookie(RefreshTokenCookie.NAME);
+    }
+
+    private static MockHttpServletRequestBuilder from(String endpoint, String fetchSite,
+                                                      String origin, String host) {
+        MockHttpServletRequestBuilder request = post("/api/v1/auth/" + endpoint);
         if (fetchSite != null) {
             request.header("Sec-Fetch-Site", fetchSite);
         }
