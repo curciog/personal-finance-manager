@@ -109,12 +109,28 @@ describe('ShellLayout', () => {
       expect(find('mat-nav-list')).toBeNull();
     });
 
-    it('keeps an archived account while it has money, so that the list adds up', async () => {
+    it('lists the accounts in use, and the archived ones in one line that the total counts', async () => {
       await open();
-      await receive([wallet, account('Old bank', -20, false), account('Closed', 0, false)]);
+      await receive([wallet, account('Old bank', -20, false), account('Older', 50, false)]);
 
-      expect(balances()).toEqual(['Wallet R$\u00a01.234,56', 'Old bank Arquivada -R$\u00a020,00']);
-      expect(total()).toBe('R$\u00a01.214,56');
+      expect(balances()).toEqual(['Wallet R$\u00a01.234,56', 'Arquivadas R$\u00a030,00']);
+      expect(total()).toBe('R$\u00a01.264,56');
+      // Unlike an account in use, the line opens nothing.
+      expect(all('app-sidebar li a').length).toBe(1);
+    });
+
+    it.each<[string, number[]]>([
+      ['there are no archived accounts', []],
+      ['they are empty', [0, 0]],
+      ['what they have cancels out', [20, -20]],
+      // In fractions, this sum is a little under zero.
+      ['the cents cancel out', [-0.1, -0.2, 0.3]],
+    ])('has no line for the archived accounts when %s', async (_, left) => {
+      await open();
+      await receive([wallet, ...left.map((balance, i) => account(`Old ${i}`, balance, false))]);
+
+      expect(balances()).toEqual(['Wallet R$\u00a01.234,56']);
+      expect(total()).toBe('R$\u00a01.234,56');
     });
 
     it('does not show a total of nothing as negative', async () => {

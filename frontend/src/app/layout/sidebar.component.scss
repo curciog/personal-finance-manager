@@ -93,18 +93,21 @@ ul {
   }
 }
 
+// In line with the accounts, but quieter: it opens nothing.
+.archived {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 10px;
+  color: var(--tinta-2);
+}
+
 // A long name is cut short, and the balance stays whole.
 .name {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-
-  // Under the name, so that a long one does not cut it.
-  small {
-    display: block;
-    color: var(--tinta-3);
-  }
 }
 
 .value {

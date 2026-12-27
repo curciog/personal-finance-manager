@@ -74,7 +74,7 @@
   } @else {
     <!-- role: Safari stops calling it a list once the bullets are gone. -->
     <ul role="list">
-      @for (account of listed(); track account.id) {
+      @for (account of inUse(); track account.id) {
         <li>
           <!-- The list of transactions, filtered by this account. -->
           <a
@@ -84,14 +84,16 @@
             routerLinkActive
             [ariaCurrentWhenActive]="true"
           >
-            <span class="name" [title]="account.name">
-              {{ account.name }}
-              @if (!account.active) {
-                <small>Arquivada</small>
-              }</span
-            >&ngsp;
+            <span class="name" [title]="account.name">{{ account.name }}</span>&ngsp;
             <span class="value">{{ account.currentBalance | currency: 'BRL' }}</span>
           </a>
+        </li>
+      }
+      <!-- What is left in the archived accounts, which the total counts. -->
+      @if (archivedBalance() !== 0) {
+        <li class="archived">
+          <span>Arquivadas</span>&ngsp;
+          <span class="value">{{ archivedBalance() | currency: 'BRL' }}</span>
         </li>
       }
     </ul>

@@ -5,6 +5,13 @@ import { RouterLink, RouterLinkActive } from '@angular/router';
 import { catchError, merge, of, startWith, Subject, switchMap } from 'rxjs';
 import { Account, AccountService } from '../features/accounts/account.service';
 
+// Summed in cents: in fractions, 0.3 minus 0.1 and 0.2 would be shown as -R$ 0,00.
+function sumOfBalances(accounts: Account[]): number {
+  return (
+    accounts.reduce((cents, account) => cents + Math.round(account.currentBalance * 100), 0) / 100
+  );
+}
+
 // The menu of a computer, with what each account has.
 @Component({
   selector: 'app-sidebar',
@@ -24,18 +31,13 @@ export class SidebarComponent {
   readonly accounts = signal<Account[] | null>(null);
   readonly failed = signal(false);
 
-  // An archived account stays while it has money, because the total counts it, as the summary does.
-  readonly listed = computed(() =>
-    (this.accounts() ?? []).filter((account) => account.active || account.currentBalance !== 0),
+  readonly inUse = computed(() => (this.accounts() ?? []).filter((account) => account.active));
+  // The archived ones have one line between them.
+  readonly archivedBalance = computed(() =>
+    sumOfBalances((this.accounts() ?? []).filter((account) => !account.active)),
   );
-  // Summed in cents: in fractions, 0.3 minus 0.1 and 0.2 would be shown as -R$ 0,00.
-  readonly total = computed(
-    () =>
-      this.listed().reduce(
-        (cents, account) => cents + Math.round(account.currentBalance * 100),
-        0,
-      ) / 100,
-  );
+  // Counts the archived ones, as the summary does.
+  readonly total = computed(() => sumOfBalances(this.accounts() ?? []));
 
   constructor() {
     merge(this.accountService.balancesChanged, this.retries)
