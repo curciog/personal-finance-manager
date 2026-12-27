@@ -83,9 +83,10 @@ public class AuthService {
             .orElseThrow(() -> new ResponseStatusException(
                 HttpStatus.UNAUTHORIZED, "Invalid email or password"));
 
+        RefreshTokenService.IssuedToken issued = refreshTokenService.create(user.getId());
         return new AuthSession(
-            tokenService.createAccessToken(user),
-            refreshTokenService.create(user.getId()).token());
+            tokenService.createAccessToken(user, issued.familyId()),
+            issued.token());
     }
 
     @Transactional
@@ -122,7 +123,9 @@ public class AuthService {
             .orElseThrow(() -> new ResponseStatusException(
                 HttpStatus.UNAUTHORIZED, "Invalid refresh token"));
 
-        return new AuthSession(tokenService.createAccessToken(user), rotation.token());
+        return new AuthSession(
+            tokenService.createAccessToken(user, rotation.familyId()),
+            rotation.token());
     }
 
     public void logout(String refreshToken) {

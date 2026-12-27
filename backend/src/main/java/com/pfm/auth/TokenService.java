@@ -11,6 +11,7 @@ import org.springframework.security.oauth2.jwt.JwtEncoderParameters;
 import org.springframework.stereotype.Service;
 
 import java.time.Instant;
+import java.util.UUID;
 
 @Service
 public class TokenService {
@@ -23,10 +24,11 @@ public class TokenService {
         this.properties = properties;
     }
 
-    public TokenResponse createAccessToken(User user) {
+    public TokenResponse createAccessToken(User user, UUID sessionId) {
         Instant now = Instant.now();
         JwtClaimsSet claims = JwtClaimsSet.builder()
             .subject(user.getId().toString())
+            .claim("sid", sessionId.toString())
             .issuedAt(now)
             .expiresAt(now.plus(properties.accessTokenTtl()))
             .build();
