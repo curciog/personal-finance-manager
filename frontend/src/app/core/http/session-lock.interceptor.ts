@@ -6,8 +6,9 @@ import {
 } from '@angular/common/http';
 import { filter, finalize, Observable, Subscription, throwError, timeout } from 'rxjs';
 
-// Marks a request whose answer replaces the session cookie. The tabs share that cookie, and the API
-// takes the second use of one as theft, so they send such requests one at a time.
+// Marks a request whose answer replaces the session cookie. The tabs share that cookie, so they send
+// such requests one at a time: the API takes the second use of one as theft, and a late answer could
+// put a revoked one back over the cookie of a newer session.
 export const REPLACES_SESSION_COOKIE = new HttpContextToken(() => false);
 
 const LOCK_NAME = 'pfm-session';
