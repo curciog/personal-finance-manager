@@ -114,6 +114,18 @@ class SessionValidationTest {
         expectRefused(tokenWith(familyId.toString()));
     }
 
+    // The session check is added to the usual ones of Spring, and does not replace them
+    @Test
+    void refusesAnExpiredTokenOfAnActiveSession() throws Exception {
+        UUID familyId = UUID.randomUUID();
+        refreshTokenRepository.save(
+            new RefreshToken(userId, "active", familyId, Instant.now().plusSeconds(3600)));
+
+        expectAccepted(tokenWith(familyId.toString()));
+        // Past the 60 seconds that Spring allows for clocks that differ
+        expectRefused(tokenWith(familyId.toString(), Instant.now().minusSeconds(120)));
+    }
+
     @ParameterizedTest
     @MethodSource("invalidSessionIds")
     void refusesATokenWithoutAValidSessionId(Object sid) throws Exception {
@@ -128,11 +140,14 @@ class SessionValidationTest {
 
     /** Signed by the API, so that only the session can be the reason to refuse it. */
     private String tokenWith(Object sid) {
-        Instant now = Instant.now();
+        return tokenWith(sid, Instant.now().plusSeconds(60));
+    }
+
+    private String tokenWith(Object sid, Instant expiresAt) {
         JwtClaimsSet.Builder claims = JwtClaimsSet.builder()
             .subject(userId.toString())
-            .issuedAt(now)
-            .expiresAt(now.plusSeconds(60));
+            .issuedAt(expiresAt.minusSeconds(60))
+            .expiresAt(expiresAt);
         if (sid != null) {
             claims.claim("sid", sid);
         }
