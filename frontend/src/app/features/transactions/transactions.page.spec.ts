@@ -168,14 +168,14 @@ describe('TransactionsPage', () => {
     await receiveFirstPage([pay, lunch]);
 
     expect(cells(1).slice(0, 5)).toEqual([
-      '24 de dez. de 2026',
+      '24/12/2026',
       'December pay',
       'Salary',
       'Wallet',
       '+R$\u00a01.234,50',
     ]);
     expect(cells(2).slice(0, 5)).toEqual([
-      '1 de jan. de 2026',
+      '01/01/2026',
       'Lunch',
       'Food',
       'Old bank',
@@ -566,7 +566,7 @@ describe('TransactionsPage', () => {
       expect(parts(items()[1], '.main > *')).toEqual(['Lunch', '-R$ 10,50']);
       // Said to a screen reader, now that there are no column headers.
       expect(parts(items()[1], '.details > *')).toEqual([
-        '1 de jan. de 2026',
+        '01/01/2026',
         'Category: Food',
         'Account: Old bank',
       ]);

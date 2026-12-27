@@ -19,7 +19,7 @@
       >
         <mat-icon>chevron_left</mat-icon>
       </button>
-      <span class="month" aria-live="polite">{{ month() | date: 'MMMM yyyy' }}</span>
+      <span class="month" aria-live="polite">{{ month() | date: 'MMMM yyyy' | titlecase }}</span>
       <!-- The months ahead would come with zeros. -->
       <button
         mat-icon-button

@@ -47,7 +47,7 @@ describe('DeleteTransactionDialog', () => {
 
     await open({ ...lunch, type });
 
-    expect(texts('dd')).toEqual(['Lunch', '24 de dez. de 2026', amount]);
+    expect(texts('dd')).toEqual(['Lunch', '24/12/2026', amount]);
     expect(container().textContent).toContain('This cannot be undone.');
     expect(texts('button')).toEqual(['Cancel', 'Delete']);
   });

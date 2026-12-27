@@ -337,19 +337,19 @@ describe('DashboardPage', () => {
       await receive({ month: '2026-01' });
 
       // A Date built from this text would be December in Brazil.
-      expect(monthName()).toBe('janeiro 2026');
+      expect(monthName()).toBe('Janeiro 2026');
     });
 
     it('goes back and forth, asking for each month', async () => {
       await receive();
 
       click('Previous month');
-      expect(monthName()).toBe('novembro 2026');
+      expect(monthName()).toBe('Novembro 2026');
       await receiveMonth('2026-11', 300);
       expect(amount('Income').textContent!.trim()).toBe('R$\u00a0300,00');
 
       click('Next month');
-      expect(monthName()).toBe('dezembro 2026');
+      expect(monthName()).toBe('Dezembro 2026');
       await receiveMonth('2026-12');
     });
 
@@ -358,11 +358,11 @@ describe('DashboardPage', () => {
 
       click('Previous month');
       await receiveMonth('2026-12');
-      expect(monthName()).toBe('dezembro 2026');
+      expect(monthName()).toBe('Dezembro 2026');
 
       click('Next month');
       await receiveMonth('2027-01');
-      expect(monthName()).toBe('janeiro 2027');
+      expect(monthName()).toBe('Janeiro 2027');
     });
 
     it('disables Next only on the current month', async () => {
@@ -389,7 +389,7 @@ describe('DashboardPage', () => {
 
       expect(november.cancelled).toBe(true);
       await receiveMonth('2026-10', 70);
-      expect(monthName()).toBe('outubro 2026');
+      expect(monthName()).toBe('Outubro 2026');
       expect(amount('Income').textContent!.trim()).toBe('R$\u00a070,00');
     });
 
@@ -398,7 +398,7 @@ describe('DashboardPage', () => {
       click('Previous month');
       expectDashboard('2026-11').flush(null, { status: 500, statusText: 'Server Error' });
       await fixture.whenStable();
-      expect(monthName()).toBe('novembro 2026');
+      expect(monthName()).toBe('Novembro 2026');
       expect(monthButton('Previous month').disabled).toBe(false);
       expect(monthButton('Next month').disabled).toBe(false);
 
@@ -423,7 +423,7 @@ describe('DashboardPage', () => {
       fixture.nativeElement.querySelector('[role=alert] button').click();
       await receive();
       expect(buttons()).toEqual([false, true]);
-      expect(monthName()).toBe('dezembro 2026');
+      expect(monthName()).toBe('Dezembro 2026');
     });
   });
 

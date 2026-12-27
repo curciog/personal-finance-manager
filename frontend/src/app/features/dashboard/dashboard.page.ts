@@ -1,4 +1,4 @@
-import { CurrencyPipe, DatePipe } from '@angular/common';
+import { CurrencyPipe, DatePipe, TitleCasePipe } from '@angular/common';
 import { Component, DestroyRef, inject, signal } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
@@ -28,6 +28,7 @@ type Missing = 'account' | 'transaction' | 'nothing';
   imports: [
     CurrencyPipe,
     DatePipe,
+    TitleCasePipe,
     RouterLink,
     MatButtonModule,
     MatCardModule,

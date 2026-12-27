@@ -75,8 +75,8 @@ describe('RecentTransactionsCard', () => {
     await receive([pay, lunch]);
 
     expect(rows()).toEqual([
-      ['24 de dez. de 2026', 'December pay', '+R$\u00a01.234,50'],
-      ['1 de jan. de 2026', 'Lunch', '-R$\u00a010,50'],
+      ['24/12/2026', 'December pay', '+R$\u00a01.234,50'],
+      ['01/01/2026', 'Lunch', '-R$\u00a010,50'],
     ]);
     expect(amountClasses()).toEqual(['amount income', 'amount expense']);
   });
