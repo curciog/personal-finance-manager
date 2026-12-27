@@ -35,15 +35,16 @@ public class RefreshTokenService {
     }
 
     @Transactional
-    public String create(UUID userId) {
-        return save(userId, UUID.randomUUID());
+    public IssuedToken create(UUID userId) {
+        UUID familyId = UUID.randomUUID();
+        return new IssuedToken(save(userId, familyId), familyId);
     }
 
     /** Ends every session of the user and starts one, for the device that asked. */
     @Transactional
     public String replaceAll(UUID userId) {
         repository.revokeAllOfUser(userId, Instant.now());
-        return create(userId);
+        return create(userId).token();
     }
 
     @Transactional(noRollbackFor = ResponseStatusException.class)
@@ -65,7 +66,10 @@ public class RefreshTokenService {
             throw invalidToken();
         }
         current.revoke(now);
-        return new Rotation(current.getUserId(), save(current.getUserId(), current.getFamilyId()));
+        return new Rotation(
+            current.getUserId(),
+            save(current.getUserId(), current.getFamilyId()),
+            current.getFamilyId());
     }
 
     @Transactional
@@ -116,6 +120,10 @@ public class RefreshTokenService {
         return new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Invalid refresh token");
     }
 
-    public record Rotation(UUID userId, String token) {
+    /** The family identifies the session: a rotation keeps it. */
+    public record IssuedToken(String token, UUID familyId) {
+    }
+
+    public record Rotation(UUID userId, String token, UUID familyId) {
     }
 }

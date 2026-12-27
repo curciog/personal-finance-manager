@@ -85,7 +85,7 @@ public class AuthService {
 
         return new AuthSession(
             tokenService.createAccessToken(user),
-            refreshTokenService.create(user.getId()));
+            refreshTokenService.create(user.getId()).token());
     }
 
     @Transactional
