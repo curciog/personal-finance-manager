@@ -85,9 +85,12 @@ describe('TransactionService', () => {
   });
 
   it('deletes a transaction by id', () => {
-    service.delete('t1').subscribe();
+    const completed = vi.fn();
+    service.delete('t1').subscribe({ complete: completed });
 
-    api.expectOne({ method: 'DELETE', url: '/api/v1/transactions/t1' });
+    api.expectOne({ method: 'DELETE', url: '/api/v1/transactions/t1' }).flush(null);
+
+    expect(completed).toHaveBeenCalledOnce();
   });
 
   it('does not send the id or the type, even when given a whole transaction', () => {
