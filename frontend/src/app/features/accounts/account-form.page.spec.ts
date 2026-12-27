@@ -52,6 +52,8 @@ describe('AccountFormPage', () => {
     page.save();
 
     api.expectNone('/api/v1/accounts');
+    // Touched fields are the ones that show their errors.
+    expect(page.form.touched).toBe(true);
   });
 
   it('sends only one request when saved twice', () => {
