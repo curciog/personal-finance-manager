@@ -22,6 +22,11 @@ dd {
   margin-top: var(--app-section-gap);
 }
 
+// Material spaces only its own icons from the text of a button.
+.sign-out app-icon {
+  margin-right: 8px;
+}
+
 form {
   display: flex;
   flex-direction: column;

@@ -78,5 +78,8 @@
 
 <!-- On a wider screen it is on the menu. -->
 @if (smallScreen()) {
-  <button mat-stroked-button class="sign-out" type="button" (click)="signOut()">Sair</button>
+  <button mat-stroked-button class="sign-out" type="button" (click)="signOut()">
+    <app-icon matButtonIcon name="signOut" [size]="20" />
+    Sair
+  </button>
 }

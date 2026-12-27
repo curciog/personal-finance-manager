@@ -20,6 +20,8 @@
 .item {
   display: flex;
   align-items: center;
+  // Between the drawing and what it stands for.
+  gap: 8px;
   box-sizing: border-box;
   min-height: 32px;
   padding: 6px 10px;
@@ -64,6 +66,7 @@ button.item {
 
 .total {
   flex-direction: column;
+  gap: 0;
   align-items: flex-start;
 }
 

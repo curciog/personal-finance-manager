@@ -6,7 +6,7 @@
     ariaCurrentWhenActive="page"
     [routerLinkActiveOptions]="{ exact: true }"
   >
-    <mat-icon>dashboard</mat-icon>
+    <app-icon name="summary" [size]="20" />
     <span>Resumo</span>
   </a>
   <!-- Under its address is also the one of a new transaction, which is of the last tab. -->
@@ -16,12 +16,12 @@
     routerLinkActive
     [ariaCurrentWhenActive]="adding.isActive ? undefined : 'page'"
   >
-    <mat-icon>receipt_long</mat-icon>
+    <app-icon name="transactions" [size]="20" />
     <span>Lançamentos</span>
   </a>
   <!-- The three pages of Ajustes are inside this tab. -->
   <a class="tab" routerLink="/accounts" [attr.aria-current]="inSettings() ? 'page' : null">
-    <mat-icon>account_balance</mat-icon>
+    <app-icon name="accounts" [size]="20" />
     <span>Contas</span>
   </a>
   <a
@@ -31,7 +31,6 @@
     #adding="routerLinkActive"
     ariaCurrentWhenActive="page"
   >
-    <mat-icon>add</mat-icon>
     <span>Anotar</span>
   </a>
 </nav>

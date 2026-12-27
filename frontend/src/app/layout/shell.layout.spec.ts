@@ -79,7 +79,7 @@ describe('ShellLayout', () => {
 
   const drawer = (): MatSidenav =>
     fixture.debugElement.query(By.directive(MatSidenav)).componentInstance;
-  const menuButton = (): HTMLElement | null => find('button[aria-label="Abrir menu"]');
+  const menuButton = (): HTMLElement | null => find('button[aria-label="Menu e contas"]');
   const pressEsc = async (): Promise<void> => {
     find('app-sidebar a')!.dispatchEvent(
       new KeyboardEvent('keydown', { key: 'Escape', keyCode: 27, bubbles: true }),
@@ -223,6 +223,63 @@ describe('ShellLayout', () => {
       expect(drawer().mode).toBe('side');
       expect(menuButton()).toBeNull();
     });
+  });
+
+  // The drawing of an item: which one, its size and the width of its line. Null without one.
+  const drawing = (item: Element): [string, string, string] | null => {
+    const icon = item.querySelector('app-icon');
+    if (!icon) {
+      return null;
+    }
+    const svg = icon.querySelector('svg')!;
+    // A shape that is not of SVG is not drawn, and Material's own icons are not used on the menu.
+    expect(svg.firstElementChild!.namespaceURI).toBe('http://www.w3.org/2000/svg');
+    expect(svg.getAttribute('aria-hidden')).toBe('true');
+    return [icon.getAttribute('name')!, svg.style.width, svg.getAttribute('stroke-width')!];
+  };
+  const drawings = (selector: string): [string, ReturnType<typeof drawing>][] =>
+    all(selector).map((item) => [written(item), drawing(item)]);
+
+  it('draws on the sidebar the icons of the kit, and none on the accounts', async () => {
+    await open('/');
+    await receive([wallet]);
+
+    expect(drawings('app-sidebar a, app-sidebar button')).toEqual([
+      ['Resumo', ['summary', '16px', '1.4']],
+      ['Lançamentos', ['transactions', '16px', '1.4']],
+      ['Saldo nas contas R$\u00a01.234,56', null],
+      ['Wallet R$\u00a01.234,56', null],
+      ['Adicionar conta', null],
+      ['Ajustes', ['settings', '16px', '1.4']],
+      ['Sair', ['signOut', '16px', '1.4']],
+    ]);
+    expect(all('mat-icon')).toEqual([]);
+  });
+
+  it('draws on the button of the drawer the drawer, and names it', async () => {
+    await open('/', 900);
+    await receive([]);
+
+    const button = find('button[aria-label="Menu e contas"]')!;
+    expect(drawing(button)).toEqual(['drawer', '16px', '1.4']);
+    expect(all('mat-icon')).toEqual([]);
+  });
+
+  it('draws on a phone larger icons, and only the name on "Anotar"', async () => {
+    await open('/', 375);
+
+    expect(drawings('app-tabs a')).toEqual([
+      ['Resumo', ['summary', '20px', '1.3']],
+      ['Lançamentos', ['transactions', '20px', '1.3']],
+      ['Contas', ['accounts', '20px', '1.3']],
+      ['Anotar', null],
+    ]);
+    expect(drawing(find('mat-toolbar button[aria-label="Sair"]')!)).toEqual([
+      'signOut',
+      '20px',
+      '1.3',
+    ]);
+    expect(all('mat-icon')).toEqual([]);
   });
 
   describe('on a computer', () => {
@@ -551,8 +608,7 @@ describe('ShellLayout', () => {
   );
 
   describe('on a phone', () => {
-    // The icon of a tab is written as its name, so only the label is read.
-    const label = (tab: Element): string => written(tab.querySelector('span')!);
+    const label = (tab: Element): string => written(tab);
     const currentTabs = (): string[] => all('app-tabs [aria-current]').map(label);
 
     it.each([375, 768])(

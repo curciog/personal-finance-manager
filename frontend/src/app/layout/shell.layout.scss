@@ -59,7 +59,9 @@ mat-sidenav {
 
 // Takes the space above the title, with the icon in line with the text of the page.
 .open-menu {
-  display: block;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   margin: -16px 0 8px -12px;
 }
 

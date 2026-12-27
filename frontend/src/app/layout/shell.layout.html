@@ -7,7 +7,7 @@
       auth.user()?.name
     }}</a>
     <button mat-icon-button type="button" aria-label="Sair" (click)="logout()">
-      <mat-icon>logout</mat-icon>
+      <app-icon name="signOut" [size]="20" />
     </button>
   </mat-toolbar>
 }
@@ -35,10 +35,10 @@
         mat-icon-button
         class="open-menu"
         type="button"
-        aria-label="Abrir menu"
+        aria-label="Menu e contas"
         (click)="openDrawer()"
       >
-        <mat-icon>menu</mat-icon>
+        <app-icon name="drawer" />
       </button>
     }
     <!-- Lets a screen reader jump over the menu to the page. -->

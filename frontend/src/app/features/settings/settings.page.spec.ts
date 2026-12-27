@@ -79,6 +79,12 @@ describe('SettingsPage', () => {
     expect(signOutButton()).toBeUndefined();
   });
 
+  it('draws the way out as the menu does', async () => {
+    await onAPhone();
+
+    expect(signOutButton()!.querySelector('app-icon')?.getAttribute('name')).toBe('signOut');
+  });
+
   it('signs out from the page on a phone, and shows the login', async () => {
     const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
     await onAPhone();

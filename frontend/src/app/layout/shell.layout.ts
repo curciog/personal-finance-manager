@@ -1,6 +1,5 @@
 import { Component, inject, viewChild } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
-import { MatIconModule } from '@angular/material/icon';
 import { MatSidenav, MatSidenavModule } from '@angular/material/sidenav';
 import { MatToolbarModule } from '@angular/material/toolbar';
 import { RouterLink, RouterOutlet } from '@angular/router';
@@ -9,6 +8,7 @@ import { injectSignOut } from '../core/auth/sign-out';
 import { injectDrawerScreen, injectSmallScreen } from '../shared/small-screen';
 import { SidebarComponent } from './sidebar.component';
 import { TabsComponent } from './tabs.component';
+import { IconComponent } from '../shared/icon.component';
 
 @Component({
   selector: 'app-shell',
@@ -16,7 +16,7 @@ import { TabsComponent } from './tabs.component';
     RouterLink,
     RouterOutlet,
     MatButtonModule,
-    MatIconModule,
+    IconComponent,
     MatSidenavModule,
     MatToolbarModule,
     SidebarComponent,

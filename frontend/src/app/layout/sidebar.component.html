@@ -43,9 +43,11 @@
     ariaCurrentWhenActive="page"
     [routerLinkActiveOptions]="{ exact: true }"
   >
+    <app-icon name="summary" />
     Resumo
   </a>
   <a class="item" routerLink="/transactions" routerLinkActive ariaCurrentWhenActive="page">
+    <app-icon name="transactions" />
     Lançamentos
   </a>
 </nav>
@@ -126,7 +128,11 @@
     routerLink="/accounts"
     [attr.aria-current]="inSettings() && !adding.isActive ? 'page' : null"
   >
+    <app-icon name="settings" />
     Ajustes
   </a>
-  <button class="item" type="button" (click)="signOut.emit()">Sair</button>
+  <button class="item" type="button" (click)="signOut.emit()">
+    <app-icon name="signOut" />
+    Sair
+  </button>
 </div>

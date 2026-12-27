@@ -18,6 +18,7 @@ import { injectSignOut } from '../../core/auth/sign-out';
 import { tooManyAttemptsMessage } from '../../core/auth/too-many-attempts';
 import { SettingsTabsComponent } from '../../shared/settings-tabs.component';
 import { injectSmallScreen } from '../../shared/small-screen';
+import { IconComponent } from '../../shared/icon.component';
 
 type ApiField = 'currentPassword' | 'newPassword';
 
@@ -43,6 +44,7 @@ function sameAsNewPassword(control: AbstractControl): ValidationErrors | null {
   selector: 'app-settings-page',
   imports: [
     SettingsTabsComponent,
+    IconComponent,
     ReactiveFormsModule,
     MatButtonModule,
     MatFormFieldModule,
