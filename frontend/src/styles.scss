@@ -52,9 +52,10 @@ html {
     )
   );
 
-  // Money in and money out, in the lists and in the chart. Plain colors, which a canvas can take.
-  --app-income-color: #146c2e;
-  --app-expense-color: #ba1a1a;
+  // Money in and money out, in the lists and in the chart. In Lápis, spending has the color of the
+  // text, never red.
+  --app-income-color: var(--entra);
+  --app-expense-color: var(--tinta);
   // Between the title of a page, its filters and its list.
   --app-section-gap: 32px;
 }
