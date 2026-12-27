@@ -69,7 +69,7 @@ public class AuthService {
     }
 
     @Transactional
-    public AuthSession login(LoginRequest request) {
+    public AuthSession login(LoginRequest request, String previousRefreshToken) {
         Optional<Credentials> account =
             userRepository.findCredentialsByEmail(request.email().toLowerCase(Locale.ROOT));
         String passwordHash = account.map(Credentials::passwordHash).orElse(dummyPasswordHash);
@@ -83,6 +83,8 @@ public class AuthService {
             .orElseThrow(() -> new ResponseStatusException(
                 HttpStatus.UNAUTHORIZED, "Invalid email or password"));
 
+        // The cookie of the new session takes the place of this one, which would otherwise stay valid
+        refreshTokenService.revoke(previousRefreshToken);
         RefreshTokenService.IssuedToken issued = refreshTokenService.create(user.getId());
         return new AuthSession(
             tokenService.createAccessToken(user, issued.familyId()),

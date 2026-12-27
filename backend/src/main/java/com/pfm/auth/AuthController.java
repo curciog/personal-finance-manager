@@ -47,7 +47,7 @@ public class AuthController {
         HttpServletRequest http) {
         AuthRateLimiter.LoginAttempt attempt =
             rateLimiter.countLogin(request.email(), http.getRemoteAddr());
-        AuthSession session = authService.login(request);
+        AuthSession session = authService.login(request, refreshToken);
         rateLimiter.loginSucceeded(attempt);
         return respond(session);
     }

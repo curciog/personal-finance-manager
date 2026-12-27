@@ -9,6 +9,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -21,6 +22,7 @@ import org.springframework.security.oauth2.jwt.JwtEncoder;
 import org.springframework.security.oauth2.jwt.JwtEncoderParameters;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
 import java.time.Instant;
 import java.util.List;
@@ -96,6 +98,39 @@ class SessionValidationTest {
 
         expectRefused(accessToken(login));
         expectAccepted(accessToken(other));
+    }
+
+    @Test
+    void endsTheSessionOfTheCookieSentWithALogin() throws Exception {
+        MvcResult first = login();
+        MvcResult otherDevice = login();
+
+        MvcResult second = mockMvc.perform(loginRequest("Test-passphrase-42").cookie(cookie(first)))
+            .andExpect(status().isOk())
+            .andReturn();
+
+        expectRefused(accessToken(first));
+        expectAccepted(accessToken(second));
+        expectAccepted(accessToken(otherDevice));
+    }
+
+    @Test
+    void keepsTheSessionOfTheCookieWhenTheLoginFails() throws Exception {
+        MvcResult session = login();
+
+        mockMvc.perform(loginRequest("wrong-password").cookie(cookie(session)))
+            .andExpect(status().isUnauthorized());
+
+        expectAccepted(accessToken(session));
+        refresh(session);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"", "unknown-token"})
+    void logsInWithACookieOfNoSession(String value) throws Exception {
+        mockMvc.perform(loginRequest("Test-passphrase-42")
+                .cookie(new Cookie(RefreshTokenCookie.NAME, value)))
+            .andExpect(status().isOk());
     }
 
     @Test
@@ -180,13 +215,17 @@ class SessionValidationTest {
     }
 
     private MvcResult login() throws Exception {
-        return mockMvc.perform(post("/api/v1/auth/login")
-                .contentType(MediaType.APPLICATION_JSON)
-                .content("""
-                    {"email": "ana@example.com", "password": "Test-passphrase-42"}
-                    """))
+        return mockMvc.perform(loginRequest("Test-passphrase-42"))
             .andExpect(status().isOk())
             .andReturn();
+    }
+
+    private static MockHttpServletRequestBuilder loginRequest(String password) {
+        return post("/api/v1/auth/login")
+            .contentType(MediaType.APPLICATION_JSON)
+            .content("""
+                {"email": "ana@example.com", "password": "%s"}
+                """.formatted(password));
     }
 
     private MvcResult refresh(MvcResult session) throws Exception {
