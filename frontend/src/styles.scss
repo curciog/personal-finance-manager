@@ -81,6 +81,15 @@ body:has(app-tabs) .mat-mdc-snack-bar-container {
   margin-bottom: calc(var(--app-tabs-height) + 8px);
 }
 
+// A field that the browser filled in. Each browser paints it with a color of its own, which may leave
+// the text of the dark theme unreadable. Their background cannot be replaced, only covered, so this
+// paints over it, and gives the text a color to go with what is painted.
+input:autofill {
+  box-shadow: inset 0 0 0 100vmax var(--acento-claro);
+  -webkit-text-fill-color: var(--tinta);
+  caret-color: var(--tinta);
+}
+
 .income {
   color: var(--app-income-color);
 }
