@@ -39,15 +39,15 @@ describe('DeleteTransactionDialog', () => {
   afterEach(() => vi.unstubAllEnvs());
 
   it.each([
-    ['EXPENSE' as const, '-R$1,234.50'],
-    ['INCOME' as const, '+R$1,234.50'],
+    ['EXPENSE' as const, '-R$\u00a01.234,50'],
+    ['INCOME' as const, '+R$\u00a01.234,50'],
   ])('shows what is going to be deleted, for an %s', async (type, amount) => {
     // Behind UTC, where reading a day as UTC midnight shows the day before.
     vi.stubEnv('TZ', 'America/Sao_Paulo');
 
     await open({ ...lunch, type });
 
-    expect(texts('dd')).toEqual(['Lunch', 'Dec 24, 2026', amount]);
+    expect(texts('dd')).toEqual(['Lunch', '24 de dez. de 2026', amount]);
     expect(container().textContent).toContain('This cannot be undone.');
     expect(texts('button')).toEqual(['Cancel', 'Delete']);
   });

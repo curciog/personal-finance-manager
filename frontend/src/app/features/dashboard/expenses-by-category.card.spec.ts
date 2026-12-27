@@ -36,16 +36,16 @@ describe('ExpensesByCategoryCard', () => {
     await create([food, bills, fun]);
 
     expect(rows()).toEqual([
-      ['Food', 'R$1,200.00', '60%'],
-      ['Bills', 'R$600.00', '30%'],
-      ['Fun', 'R$200.00', '10%'],
+      ['Food', 'R$\u00a01.200,00', '60%'],
+      ['Bills', 'R$\u00a0600,00', '30%'],
+      ['Fun', 'R$\u00a0200,00', '10%'],
     ]);
   });
 
   it('gives the percentages one decimal place', async () => {
     await create([food, { ...bills, total: 1200 }, { ...fun, total: 1200 }]);
 
-    expect(rows().map((row) => row[2])).toEqual(['33.3%', '33.3%', '33.3%']);
+    expect(rows().map((row) => row[2])).toEqual(['33,3%', '33,3%', '33,3%']);
   });
 
   it('marks each name with the color of its category, hidden from screen readers', async () => {
@@ -81,7 +81,7 @@ describe('ExpensesByCategoryCard', () => {
       raw: number;
     }) => string;
 
-    expect(label({ raw: 1200 })).toBe(' R$1,200.00');
+    expect(label({ raw: 1200 })).toBe(' R$\u00a01.200,00');
   });
 
   it('says there are no expenses, in place of the chart', async () => {
@@ -97,7 +97,7 @@ describe('ExpensesByCategoryCard', () => {
 
     await show([bills]);
 
-    expect(rows()).toEqual([['Bills', 'R$600.00', '100%']]);
+    expect(rows()).toEqual([['Bills', 'R$\u00a0600,00', '100%']]);
     expect(chart()!.data.labels).toEqual(['Bills']);
   });
 

@@ -10,12 +10,13 @@ import { PageTitleStrategy } from './core/page-title.strategy';
 
 // Angular brings only en-US by itself. These are the data of Portuguese, the Brazilian way.
 registerLocaleData(localePt);
+// How money, numbers and dates are written, on every screen. The tests use it too.
+export const localeProvider = { provide: LOCALE_ID, useValue: 'pt-BR' };
 
 export const appConfig: ApplicationConfig = {
   providers: [
     provideBrowserGlobalErrorListeners(),
-    // How money, numbers and dates are written, on every screen.
-    { provide: LOCALE_ID, useValue: 'pt-BR' },
+    localeProvider,
     provideRouter(routes),
     { provide: TitleStrategy, useClass: PageTitleStrategy },
     provideHttpClient(withInterceptors([authInterceptor, sessionLockInterceptor])),

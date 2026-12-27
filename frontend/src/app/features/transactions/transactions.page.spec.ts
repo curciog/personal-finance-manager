@@ -168,13 +168,19 @@ describe('TransactionsPage', () => {
     await receiveFirstPage([pay, lunch]);
 
     expect(cells(1).slice(0, 5)).toEqual([
-      'Dec 24, 2026',
+      '24 de dez. de 2026',
       'December pay',
       'Salary',
       'Wallet',
-      '+R$1,234.50',
+      '+R$\u00a01.234,50',
     ]);
-    expect(cells(2).slice(0, 5)).toEqual(['Jan 1, 2026', 'Lunch', 'Food', 'Old bank', '-R$10.50']);
+    expect(cells(2).slice(0, 5)).toEqual([
+      '1 de jan. de 2026',
+      'Lunch',
+      'Food',
+      'Old bank',
+      '-R$\u00a010,50',
+    ]);
   });
 
   it('links to the new transaction form and to the edit form of each row', async () => {
@@ -556,11 +562,11 @@ describe('TransactionsPage', () => {
 
       expect(table()).toBeNull();
       expect(items().map((item) => item.parentElement!.tagName)).toEqual(['UL', 'UL']);
-      expect(parts(items()[0], '.main > *')).toEqual(['December pay', '+R$1,234.50']);
-      expect(parts(items()[1], '.main > *')).toEqual(['Lunch', '-R$10.50']);
+      expect(parts(items()[0], '.main > *')).toEqual(['December pay', '+R$ 1.234,50']);
+      expect(parts(items()[1], '.main > *')).toEqual(['Lunch', '-R$ 10,50']);
       // Said to a screen reader, now that there are no column headers.
       expect(parts(items()[1], '.details > *')).toEqual([
-        'Jan 1, 2026',
+        '1 de jan. de 2026',
         'Category: Food',
         'Account: Old bank',
       ]);
@@ -663,7 +669,7 @@ describe('TransactionsPage', () => {
       await askToDelete(1);
 
       expect(dialog()!.textContent).toContain('Lunch');
-      expect(dialog()!.textContent).toContain('-R$10.50');
+      expect(dialog()!.textContent).toContain('-R$\u00a010,50');
       api.expectNone((request) => request.method === 'DELETE');
     });
 

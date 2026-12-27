@@ -69,16 +69,16 @@ describe('AccountsPage', () => {
 
       expect(table()).toBeNull();
       expect(items().map((item) => item.parentElement!.tagName)).toEqual(['UL', 'UL']);
-      expect(parts(items()[0], '.main > *')).toEqual(['Wallet', 'Current balance: R$1,234.56']);
+      expect(parts(items()[0], '.main > *')).toEqual(['Wallet', 'Current balance: R$ 1.234,56']);
       expect(parts(items()[0], '.details > *')).toEqual([
         'Cash',
-        'Initial balance: R$10.50',
+        'Initial balance: R$ 10,50',
         'Active',
       ]);
-      expect(parts(items()[1], '.main > *')).toEqual(['Savings', 'Current balance: -R$20.00']);
+      expect(parts(items()[1], '.main > *')).toEqual(['Savings', 'Current balance: -R$ 20,00']);
       expect(parts(items()[1], '.details > *')).toEqual([
         'Savings',
-        'Initial balance: R$10.50',
+        'Initial balance: R$ 10,50',
         'Inactive',
       ]);
     });
@@ -120,7 +120,7 @@ describe('AccountsPage', () => {
     expect(rows().length).toBe(2);
     expect(rows()[0]).toContain('Wallet');
     expect(rows()[0]).toContain('Cash');
-    expect(rows()[0]).toContain('R$10.50');
+    expect(rows()[0]).toContain('R$\u00a010,50');
     expect(rows()[0]).toContain('Active');
     expect(rows()[1]).toContain('Savings');
     expect(rows()[1]).toContain('Inactive');
@@ -132,8 +132,14 @@ describe('AccountsPage', () => {
       [...fixture.nativeElement.querySelectorAll(selector)].map((cell) => cell.textContent.trim());
 
     expect(cells('th').slice(2, 4)).toEqual(['Initial balance', 'Current balance']);
-    expect(cells('tbody tr:nth-child(1) td').slice(2, 4)).toEqual(['R$10.50', 'R$1,234.56']);
-    expect(cells('tbody tr:nth-child(2) td').slice(2, 4)).toEqual(['R$10.50', '-R$20.00']);
+    expect(cells('tbody tr:nth-child(1) td').slice(2, 4)).toEqual([
+      'R$\u00a010,50',
+      'R$\u00a01.234,56',
+    ]);
+    expect(cells('tbody tr:nth-child(2) td').slice(2, 4)).toEqual([
+      'R$\u00a010,50',
+      '-R$\u00a020,00',
+    ]);
   });
 
   it('shows a message when there are no accounts', async () => {
