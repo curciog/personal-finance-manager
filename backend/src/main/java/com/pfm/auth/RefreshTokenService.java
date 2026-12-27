@@ -12,6 +12,7 @@ import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.security.SecureRandom;
+import java.time.Clock;
 import java.time.Instant;
 import java.util.Base64;
 import java.util.HexFormat;
@@ -24,14 +25,17 @@ public class RefreshTokenService {
     private final RefreshTokenRepository repository;
     private final RefreshTokenProperties properties;
     private final UserRepository userRepository;
+    private final Clock clock;
     private final SecureRandom random = new SecureRandom();
 
     public RefreshTokenService(RefreshTokenRepository repository,
                                RefreshTokenProperties properties,
-                               UserRepository userRepository) {
+                               UserRepository userRepository,
+                               Clock clock) {
         this.repository = repository;
         this.properties = properties;
         this.userRepository = userRepository;
+        this.clock = clock;
     }
 
     @Transactional
@@ -43,7 +47,7 @@ public class RefreshTokenService {
     /** Ends every session of the user and starts one, for the device that asked. */
     @Transactional
     public String replaceAll(UUID userId) {
-        repository.revokeAllOfUser(userId, Instant.now());
+        repository.revokeAllOfUser(userId, clock.instant());
         return create(userId).token();
     }
 
@@ -54,7 +58,7 @@ public class RefreshTokenService {
         }
         String tokenHash = hash(token);
         lockUserOf(tokenHash);
-        Instant now = Instant.now();
+        Instant now = clock.instant();
         RefreshToken current = repository.findByTokenHash(tokenHash)
             .orElseThrow(this::invalidToken);
 
@@ -80,14 +84,14 @@ public class RefreshTokenService {
         String tokenHash = hash(token);
         lockUserOf(tokenHash);
         repository.findByTokenHash(tokenHash)
-            .ifPresent(found -> repository.revokeFamily(found.getFamilyId(), Instant.now()));
+            .ifPresent(found -> repository.revokeFamily(found.getFamilyId(), clock.instant()));
     }
 
     // Only by expiry: a revoked token still in time is what tells that it was used again
     @Scheduled(cron = "${app.refresh-token.cleanup-cron}", zone = "${app.time-zone}")
     @Transactional
     public void deleteExpired() {
-        repository.deleteExpired(Instant.now());
+        repository.deleteExpired(clock.instant());
     }
 
     // Before any token is locked, here and in a password change: with one order for all of them,
@@ -103,7 +107,7 @@ public class RefreshTokenService {
         String token = Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
 
         repository.save(new RefreshToken(
-            userId, hash(token), familyId, Instant.now().plus(properties.ttl())));
+            userId, hash(token), familyId, clock.instant().plus(properties.ttl())));
         return token;
     }
 

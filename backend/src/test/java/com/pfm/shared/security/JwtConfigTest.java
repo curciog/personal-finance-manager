@@ -10,6 +10,7 @@ import java.io.IOException;
 import java.io.Reader;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Clock;
 import java.time.Duration;
 import java.util.Properties;
 
@@ -31,7 +32,7 @@ class JwtConfigTest {
 
         IllegalStateException encoder =
             assertThrows(IllegalStateException.class, () -> config.jwtEncoder(properties));
-        assertThrows(IllegalStateException.class, () -> config.jwtDecoder(properties, ANY_SESSION));
+        assertThrows(IllegalStateException.class, () -> config.jwtDecoder(properties, ANY_SESSION, Clock.systemUTC()));
 
         assertTrue(encoder.getMessage().contains("JWT_SECRET"));
         assertTrue(encoder.getMessage().contains("randomBytes"));
@@ -51,7 +52,7 @@ class JwtConfigTest {
         JwtProperties properties = properties("0f9c2b7a4e1d8f3a6c5b0e9d2a7f4c1b8e3d6a9f0c5b2e7d");
 
         assertDoesNotThrow(() -> config.jwtEncoder(properties));
-        assertDoesNotThrow(() -> config.jwtDecoder(properties, ANY_SESSION));
+        assertDoesNotThrow(() -> config.jwtDecoder(properties, ANY_SESSION, Clock.systemUTC()));
     }
 
     @Test

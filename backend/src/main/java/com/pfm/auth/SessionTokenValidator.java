@@ -7,7 +7,7 @@ import org.springframework.security.oauth2.core.OAuth2TokenValidatorResult;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.stereotype.Component;
 
-import java.time.Instant;
+import java.time.Clock;
 import java.util.UUID;
 
 /** Refuses the access token of a session that was ended, by a logout or a password change. */
@@ -19,8 +19,11 @@ public class SessionTokenValidator implements OAuth2TokenValidator<Jwt> {
 
     private final RefreshTokenRepository repository;
 
-    public SessionTokenValidator(RefreshTokenRepository repository) {
+    private final Clock clock;
+
+    public SessionTokenValidator(RefreshTokenRepository repository, Clock clock) {
         this.repository = repository;
+        this.clock = clock;
     }
 
     @Override
@@ -40,6 +43,6 @@ public class SessionTokenValidator implements OAuth2TokenValidator<Jwt> {
         } catch (IllegalArgumentException ex) {
             return false;
         }
-        return repository.existsByFamilyIdAndRevokedAtIsNullAndExpiresAtAfter(familyId, Instant.now());
+        return repository.existsByFamilyIdAndRevokedAtIsNullAndExpiresAtAfter(familyId, clock.instant());
     }
 }
