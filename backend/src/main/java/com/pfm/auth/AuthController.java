@@ -41,8 +41,10 @@ public class AuthController {
     }
 
     @PostMapping("/login")
-    public ResponseEntity<TokenResponse> login(@Valid @RequestBody LoginRequest request,
-                                               HttpServletRequest http) {
+    public ResponseEntity<TokenResponse> login(
+        @Valid @RequestBody LoginRequest request,
+        @CookieValue(name = RefreshTokenCookie.NAME, required = false) String refreshToken,
+        HttpServletRequest http) {
         AuthRateLimiter.LoginAttempt attempt =
             rateLimiter.countLogin(request.email(), http.getRemoteAddr());
         AuthSession session = authService.login(request);
