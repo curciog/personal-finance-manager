@@ -18,7 +18,14 @@ describe('RegisterPage', () => {
     api = TestBed.inject(HttpTestingController);
   });
 
-  afterEach(() => api.verify());
+  afterEach(() => {
+    // A failed check must not leave the test module behind for the next test.
+    try {
+      api.verify();
+    } finally {
+      TestBed.resetTestingModule();
+    }
+  });
 
   it('sends only one request when submitted twice', () => {
     page.form.setValue(data);
@@ -37,18 +44,6 @@ describe('RegisterPage', () => {
     expect(page.errorMessage()).toBe(
       'Não foi possível falar com o serviço. Tente de novo daqui a pouco.',
     );
-  });
-
-  it.each([
-    [409, 'Esse e-mail já tem cadastro. Entre ou use outro.'],
-    [0, 'Não foi possível falar com o serviço. Tente de novo daqui a pouco.'],
-  ])('keeps the notice for the answer %s', (status, notice) => {
-    page.form.setValue(data);
-    page.submit();
-
-    api.expectOne('/api/v1/auth/register').flush(null, { status, statusText: 'Error' });
-
-    expect(page.errorMessage()).toBe(notice);
   });
 
   it('says how long to wait after too many attempts', () => {
@@ -105,7 +100,15 @@ describe('RegisterPage', () => {
     expect(document.activeElement).toBe(element.querySelector('#password'));
     expect(element.querySelector('[role="alert"]')).toBeNull();
 
-    fixture.componentInstance.form.controls.password.setValue('another-password');
+    const password = element.querySelector<HTMLInputElement>('#password')!;
+    const typed = async (value: string): Promise<[string, boolean]> => {
+      password.value = value;
+      password.dispatchEvent(new Event('input'));
+      await fixture.whenStable();
+      return [help.textContent!.trim(), help.closest('.field')!.classList.contains('wrong')];
+    };
+    expect(await typed('abc')).toEqual(['Use pelo menos 8 caracteres. Faltam 5.', true]);
+    expect(await typed('another-password')).toEqual(['Use pelo menos 8 caracteres.', false]);
     expect(fixture.componentInstance.form.valid).toBe(true);
   });
 
@@ -243,6 +246,10 @@ describe('RegisterPage', () => {
       expect(field('email')[0]).toBe(true);
       expect(field('password')[0]).toBe(true);
       expect(focused()).toBe('name');
+      for (const id of ['name', 'email', 'password']) {
+        const help = input(id).closest('.control')!.nextElementSibling;
+        expect(help!.id).toBe(input(id).getAttribute('aria-describedby'));
+      }
 
       type('name', 'Ana');
       await send();
@@ -251,6 +258,70 @@ describe('RegisterPage', () => {
       type('email', 'ana@example.com');
       await send();
       expect(focused()).toBe('password');
+    });
+
+    it('marks an e-mail filled in wrong once it is left, and no name that is filled', async () => {
+      type('name', 'Ana');
+      await leave('name');
+      type('email', 'ana');
+      await leave('email');
+
+      expect(field('name')).toEqual([false, 'false', '']);
+      expect(field('email')).toEqual([
+        true,
+        'true',
+        'Confira o e-mail. Escreva como nome@exemplo.com.br.',
+      ]);
+    });
+
+    it('stays at "Criando…" until the page opens, without sending again', async () => {
+      const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+      const label = (): string => text('button[type=submit]');
+      type('name', 'Ana');
+      type('email', 'ana@example.com');
+      type('password', 'password123');
+      await send();
+
+      // The account is created, then signed in to, and only then is there a page to open.
+      api.expectOne('/api/v1/auth/register').flush(null);
+      await send();
+      expect(label()).toBe('Criando…');
+      api
+        .expectOne('/api/v1/auth/login')
+        .flush({ accessToken: 'fake-token', tokenType: 'Bearer', expiresIn: 900 });
+      await send();
+      api.expectOne('/api/v1/users/me').flush({ id: '1', name: 'Ana', email: 'ana@example.com' });
+      await vi.waitFor(() => expect(navigate).toHaveBeenCalledOnce());
+      // afterEach fails if any of these sent the form again.
+      await send();
+      expect(label()).toBe('Criando…');
+    });
+
+    it.each([
+      [409, 'Esse e-mail já tem cadastro. Entre ou use outro.'],
+      [0, 'Não foi possível falar com o serviço. Tente de novo daqui a pouco.'],
+    ])('shows at the top of the form the notice for the answer %s', async (status, notice) => {
+      type('name', 'Ana');
+      type('email', 'ana@example.com');
+      type('password', 'password123');
+      await send();
+
+      api.expectOne('/api/v1/auth/register').flush(null, { status, statusText: 'Error' });
+      await fixture.whenStable();
+
+      expect(text('[role="alert"]')).toBe(notice);
+      expect(text('button[type=submit]')).toBe('Criar conta');
+    });
+
+    it('does not send a filled form when "Mostrar" is clicked', async () => {
+      type('name', 'Ana');
+      type('email', 'ana@example.com');
+      type('password', 'password123');
+
+      element.querySelector<HTMLButtonElement>('.reveal')!.click();
+      await fixture.whenStable();
+
+      api.expectNone('/api/v1/auth/register');
     });
 
     it('says "Criando…" while sending, and does not send again', async () => {

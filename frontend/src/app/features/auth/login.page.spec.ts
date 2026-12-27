@@ -16,7 +16,14 @@ describe('LoginPage', () => {
     api = TestBed.inject(HttpTestingController);
   });
 
-  afterEach(() => api.verify());
+  afterEach(() => {
+    // A failed check must not leave the test module behind for the next test.
+    try {
+      api.verify();
+    } finally {
+      TestBed.resetTestingModule();
+    }
+  });
 
   it('does not call the API when the form is empty', () => {
     page.submit();
@@ -194,10 +201,66 @@ describe('LoginPage', () => {
       expect(field('email')[0]).toBe(true);
       expect(field('password')).toEqual([true, 'true', 'Escreva a sua senha.']);
       expect(focused()).toBe('email');
+      for (const id of ['email', 'password']) {
+        const help = input(id).closest('.control')!.nextElementSibling;
+        expect(help!.id).toBe(input(id).getAttribute('aria-describedby'));
+      }
 
       type('email', 'ana@example.com');
       await send();
       expect(focused()).toBe('password');
+    });
+
+    it('keeps the mistake that sending showed until the field is right', async () => {
+      await send();
+
+      await leave('email');
+      expect(field('email')[0]).toBe(true);
+
+      type('email', 'ana@example.com');
+      await fixture.whenStable();
+      expect(field('email')).toEqual([false, 'false', '']);
+    });
+
+    it('stays at "Entrando…" until the page opens, without sending again', async () => {
+      const navigate = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+      const label = (): string => text('button[type=submit]');
+      type('email', 'ana@example.com');
+      type('password', 'password123');
+      await send();
+
+      api
+        .expectOne('/api/v1/auth/login')
+        .flush({ accessToken: 'fake-token', tokenType: 'Bearer', expiresIn: 900 });
+      await send();
+      expect(label()).toBe('Entrando…');
+
+      api.expectOne('/api/v1/users/me').flush({ id: '1', name: 'Ana', email: 'ana@example.com' });
+      await vi.waitFor(() => expect(navigate).toHaveBeenCalledOnce());
+      // afterEach fails if any of these sent the form again.
+      await send();
+      expect(label()).toBe('Entrando…');
+    });
+
+    it.each([0, 500])('keeps the general notice when the service answers %s', async (status) => {
+      type('email', 'ana@example.com');
+      type('password', 'password123');
+      await send();
+
+      api.expectOne('/api/v1/auth/login').flush(null, { status, statusText: 'Error' });
+      await fixture.whenStable();
+
+      expect(text('[role="alert"]')).toBe('Algo deu errado. Tente de novo.');
+    });
+
+    it('does not send a filled form when "Mostrar" is clicked', async () => {
+      type('email', 'ana@example.com');
+      type('password', 'password123');
+
+      element.querySelector<HTMLButtonElement>('.reveal')!.click();
+      await fixture.whenStable();
+
+      api.expectNone('/api/v1/auth/login');
     });
 
     it('says "Entrando…" while sending, and does not send again', async () => {
