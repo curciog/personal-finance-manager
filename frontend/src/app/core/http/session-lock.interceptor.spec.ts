@@ -44,7 +44,13 @@ describe('sessionLockInterceptor', () => {
 
   // Takes the lock as another tab would, and gives it back when told.
   const otherTab = () => {
-    const tab = { holds: false, release: () => {} };
+    const tab = {
+      holds: false,
+      // Replaced when the lock is granted. Releasing before that would leave it held for good.
+      release: (): void => {
+        throw new Error('The other tab does not hold the lock yet.');
+      },
+    };
     void locks.request('pfm-session', {}, () => {
       tab.holds = true;
       return new Promise<void>((resolve) => (tab.release = resolve));
@@ -232,12 +238,13 @@ describe('sessionLockInterceptor', () => {
   it('does not send a request given up while it waited for the lock', async () => {
     const other = otherTab();
     const waiting = auth.changePassword('old-password', 'new-password').subscribe();
+    await pass();
     waiting.unsubscribe();
 
     other.release();
     await pass();
 
-    api.expectNone(PASSWORD);
+    expect(api.match(PASSWORD)).toHaveLength(0);
   });
 
   it('renews the session when the browser has no navigator.locks', () => {
