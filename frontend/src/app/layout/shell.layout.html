@@ -16,11 +16,14 @@
 }
 
 <mat-sidenav-container class="container">
+  <!-- Material closes it on Esc even beside the page, where nothing would open it again. -->
   <mat-sidenav
     #drawer
-    [class.desktop]="!isMobile()"
-    [mode]="isMobile() ? 'over' : 'side'"
-    [opened]="!isMobile()"
+    [class.sidebar]="!isMobile()"
+    [class.overlaid]="!isMobile() && isDrawer()"
+    [mode]="isDrawer() ? 'over' : 'side'"
+    [opened]="!isDrawer()"
+    [disableClose]="!isDrawer()"
   >
     @if (isMobile()) {
       <mat-nav-list>
@@ -71,11 +74,23 @@
         </a>
       </mat-nav-list>
     } @else {
-      <app-sidebar (signOut)="logout()" />
+      <app-sidebar (signOut)="logout()" (itemChosen)="isDrawer() && drawer.close()" />
     }
   </mat-sidenav>
 
   <mat-sidenav-content class="content">
+    <!-- Opens the sidebar between a phone, which has its bar, and a wide screen, which shows it. -->
+    @if (isDrawer() && !isMobile()) {
+      <button
+        mat-icon-button
+        class="open-menu"
+        type="button"
+        aria-label="Abrir menu"
+        (click)="drawer.open()"
+      >
+        <mat-icon>menu</mat-icon>
+      </button>
+    }
     <!-- Lets a screen reader jump over the menu to the page. -->
     <main>
       <router-outlet />

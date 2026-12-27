@@ -18,14 +18,19 @@ function sumOfBalances(accounts: Account[]): number {
   imports: [CurrencyPipe, RouterLink, RouterLinkActive],
   templateUrl: './sidebar.component.html',
   styleUrl: './sidebar.component.scss',
-  // The cover of Lápis, whose colors lapis.css keeps apart from those of the rest of the screen.
-  host: { class: 'capa' },
+  host: {
+    // The cover of Lápis, whose colors lapis.css keeps apart from those of the rest of the screen.
+    class: 'capa',
+    '(click)': 'onClick($event)',
+  },
 })
 export class SidebarComponent {
   private readonly accountService = inject(AccountService);
   private readonly retries = new Subject<void>();
 
   readonly signOut = output<void>();
+  // A link or the way out was clicked, so a drawer can be put away.
+  readonly itemChosen = output<void>();
 
   // Null until the first ones arrive. After that, the last ones that did.
   readonly accounts = signal<Account[] | null>(null);
@@ -54,6 +59,13 @@ export class SidebarComponent {
         }
         this.failed.set(accounts === null);
       });
+  }
+
+  // Trying again is not choosing: the menu stays, to show the balances arriving.
+  onClick(event: Event): void {
+    if ((event.target as Element).closest('a, .foot button')) {
+      this.itemChosen.emit();
+    }
   }
 
   load(): void {

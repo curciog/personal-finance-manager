@@ -2,6 +2,8 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { Component } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { MatSidenav } from '@angular/material/sidenav';
+import { By } from '@angular/platform-browser';
 import { provideRouter, Router } from '@angular/router';
 import { Observable } from 'rxjs';
 import { Account, AccountData, AccountService } from '../features/accounts/account.service';
@@ -54,7 +56,14 @@ describe('ShellLayout', () => {
     await fixture.whenStable();
   };
 
-  afterEach(() => api.verify());
+  afterEach(() => {
+    // A failed check must not leave the test module behind for the next test.
+    try {
+      api.verify();
+    } finally {
+      TestBed.resetTestingModule();
+    }
+  });
 
   const find = (selector: string): HTMLElement | null =>
     fixture.nativeElement.querySelector(selector);
@@ -67,6 +76,148 @@ describe('ShellLayout', () => {
   const balances = (): string[] => all('app-sidebar li').map(written);
   const total = (): string => written(find('app-sidebar .total .sum')!);
   const current = (): string[] => all('app-sidebar [aria-current]').map(written);
+
+  const drawer = (): MatSidenav =>
+    fixture.debugElement.query(By.directive(MatSidenav)).componentInstance;
+  const menuButton = (): HTMLElement | null => find('button[aria-label="Abrir menu"]');
+  const pressEsc = async (): Promise<void> => {
+    find('app-sidebar a')!.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Escape', keyCode: 27, bubbles: true }),
+    );
+    await fixture.whenStable();
+  };
+  const resize = async (width: number): Promise<void> => {
+    screen.resize(width);
+    await fixture.whenStable();
+  };
+
+  describe.each([769, 1180])('at %s px, where the sidebar is a drawer', (width) => {
+    const openDrawer = async (url = '/'): Promise<void> => {
+      await open(url, width);
+      await receive([wallet]);
+      menuButton()!.click();
+      await fixture.whenStable();
+      expect(drawer().opened).toBe(true);
+    };
+
+    it('keeps it closed until the button at the top of the page is used', async () => {
+      await open('/', width);
+      await receive([wallet]);
+
+      expect(drawer().opened).toBe(false);
+      expect(drawer().mode).toBe('over');
+      expect(find('mat-sidenav-content > :first-child')).toBe(menuButton());
+      // The bar of the phone is not there, and the menu is the sidebar, with its balances.
+      expect(find('mat-toolbar')).toBeNull();
+      expect(find('mat-nav-list')).toBeNull();
+      expect(total()).toBe('R$\u00a01.234,56');
+
+      menuButton()!.click();
+      await fixture.whenStable();
+
+      expect(drawer().opened).toBe(true);
+    });
+
+    it('closes on Esc', async () => {
+      await openDrawer();
+
+      await pressEsc();
+
+      expect(drawer().opened).toBe(false);
+    });
+
+    it('closes on a click outside', async () => {
+      await openDrawer();
+
+      find('.mat-drawer-backdrop')!.click();
+      await fixture.whenStable();
+
+      expect(drawer().opened).toBe(false);
+    });
+
+    it.each([
+      '/',
+      '/transactions',
+      '/accounts',
+      '/transactions?accountId=1',
+      '/accounts/new',
+      '/settings',
+    ])('closes when "%s" is chosen', async (address) => {
+      await openDrawer();
+
+      find(`app-sidebar a[href="${address}"]`)!.click();
+      await fixture.whenStable();
+
+      expect(drawer().opened).toBe(false);
+      await vi.waitFor(() => expect(TestBed.inject(Router).url).toBe(address));
+    });
+
+    it('closes when the screen already shown is chosen', async () => {
+      await openDrawer('/settings');
+
+      find('app-sidebar a[href="/settings"]')!.click();
+      await fixture.whenStable();
+
+      expect(drawer().opened).toBe(false);
+    });
+
+    it('closes on the way out', async () => {
+      await openDrawer();
+
+      find('app-sidebar .foot button')!.click();
+      await fixture.whenStable();
+
+      expect(drawer().opened).toBe(false);
+      api.expectOne('/api/v1/auth/logout').flush(null);
+    });
+
+    it('stays open while the balances are asked for again', async () => {
+      await open('/', width);
+      api.expectOne('/api/v1/accounts').flush(null, { status: 500, statusText: 'Error' });
+      await fixture.whenStable();
+      menuButton()!.click();
+      await fixture.whenStable();
+
+      find('app-sidebar [role="alert"] button')!.click();
+      await receive([wallet]);
+
+      expect(drawer().opened).toBe(true);
+    });
+  });
+
+  describe('when the width of the window changes', () => {
+    it('keeps the sidebar beside the page on a wide screen, whatever is pressed', async () => {
+      await open('/', 1181);
+      await receive([]);
+
+      expect(drawer().mode).toBe('side');
+      expect(drawer().opened).toBe(true);
+      expect(menuButton()).toBeNull();
+
+      await pressEsc();
+      find('app-sidebar a[href="/transactions"]')!.click();
+      await fixture.whenStable();
+
+      expect(drawer().opened).toBe(true);
+    });
+
+    it('puts the sidebar away when narrowed, and brings it back when widened', async () => {
+      await open('/', 1280);
+      await receive([]);
+
+      await resize(1000);
+      expect(drawer().opened).toBe(false);
+      expect(menuButton()).not.toBeNull();
+
+      menuButton()!.click();
+      await fixture.whenStable();
+      await resize(1280);
+
+      expect(drawer().opened).toBe(true);
+      expect(drawer().mode).toBe('side');
+      expect(menuButton()).toBeNull();
+    });
+  });
 
   describe('on a computer', () => {
     it('has, from top to bottom, the two screens, the balances and the way out', async () => {
@@ -387,6 +538,7 @@ describe('ShellLayout', () => {
     ]);
 
     // The window is widened.
+    expect(drawer().opened).toBe(false);
     screen.resize(1280);
     await fixture.whenStable();
 

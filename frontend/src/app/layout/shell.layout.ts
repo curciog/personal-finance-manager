@@ -8,7 +8,7 @@ import { MatToolbarModule } from '@angular/material/toolbar';
 import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { AuthService } from '../core/auth/auth.service';
 import { SIGNED_OUT } from '../core/auth/return-url';
-import { injectSmallScreen } from '../shared/small-screen';
+import { injectDrawerScreen, injectSmallScreen } from '../shared/small-screen';
 import { SidebarComponent } from './sidebar.component';
 
 @Component({
@@ -33,6 +33,8 @@ export class ShellLayout {
   private readonly snackBar = inject(MatSnackBar);
 
   readonly isMobile = injectSmallScreen();
+  // The menu lies over the page, on a phone too, instead of staying beside it.
+  readonly isDrawer = injectDrawerScreen();
 
   logout(): void {
     this.auth.logout().subscribe({

@@ -46,10 +46,22 @@ mat-sidenav {
   width: 240px;
 
   // The sidebar goes from the top to the bottom, with square corners.
-  &.desktop {
+  &.sidebar {
     width: 248px;
     border-radius: 0;
   }
+
+  // Over the page it is a little wider, with the shadow of the Lápis kit.
+  &.overlaid {
+    width: 264px;
+    box-shadow: 4px 0 12px rgba(27, 26, 31, 0.05);
+  }
+}
+
+// Takes the space above the title, with the icon in line with the text of the page.
+.open-menu {
+  display: block;
+  margin: -16px 0 8px -12px;
 }
 
 .content {
