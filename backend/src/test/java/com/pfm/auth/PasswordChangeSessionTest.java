@@ -152,7 +152,7 @@ class PasswordChangeSessionTest {
         String accessToken = accessToken(login(EMAIL, CURRENT));
 
         Started started = transaction().execute(status -> {
-            AuthSession session = authService.login(new LoginRequest(EMAIL, CURRENT));
+            AuthSession session = authService.login(new LoginRequest(EMAIL, CURRENT), null);
             return new Started(session.refreshToken(),
                 startAndExpectToWait(() -> change(accessToken).getResponse().getStatus()));
         });

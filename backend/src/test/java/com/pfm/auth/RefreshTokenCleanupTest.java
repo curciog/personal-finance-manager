@@ -62,7 +62,7 @@ class RefreshTokenCleanupTest {
 
     @Test
     void stillDetectsTheReuseOfARevokedTokenAfterwards() {
-        String first = service.create(userId);
+        String first = service.create(userId).token();
         String second = service.rotate(first).token();
 
         service.deleteExpired();

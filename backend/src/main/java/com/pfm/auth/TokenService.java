@@ -10,7 +10,9 @@ import org.springframework.security.oauth2.jwt.JwtEncoder;
 import org.springframework.security.oauth2.jwt.JwtEncoderParameters;
 import org.springframework.stereotype.Service;
 
+import java.time.Clock;
 import java.time.Instant;
+import java.util.UUID;
 
 @Service
 public class TokenService {
@@ -18,15 +20,19 @@ public class TokenService {
     private final JwtEncoder jwtEncoder;
     private final JwtProperties properties;
 
-    public TokenService(JwtEncoder jwtEncoder, JwtProperties properties) {
+    private final Clock clock;
+
+    public TokenService(JwtEncoder jwtEncoder, JwtProperties properties, Clock clock) {
+        this.clock = clock;
         this.jwtEncoder = jwtEncoder;
         this.properties = properties;
     }
 
-    public TokenResponse createAccessToken(User user) {
-        Instant now = Instant.now();
+    public TokenResponse createAccessToken(User user, UUID sessionId) {
+        Instant now = clock.instant();
         JwtClaimsSet claims = JwtClaimsSet.builder()
             .subject(user.getId().toString())
+            .claim("sid", sessionId.toString())
             .issuedAt(now)
             .expiresAt(now.plus(properties.accessTokenTtl()))
             .build();

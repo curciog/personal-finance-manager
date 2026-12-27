@@ -15,8 +15,9 @@ spring:
       ddl-auto: validate
 
 server:
-  # The limits of the attempts go by the address of the client. Behind a proxy, it is read from
-  # X-Forwarded-For, which is believed only when the request arrives from a trusted proxy
+  # The limits of the attempts go by the address of the client, or by its /64 network in IPv6.
+  # Behind a proxy, the address is read from X-Forwarded-For, which is believed only when the
+  # request arrives from a trusted proxy
   forward-headers-strategy: native
   tomcat:
     remoteip:

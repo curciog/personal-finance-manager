@@ -8,7 +8,8 @@ import java.time.Duration;
 @Component
 public class RefreshTokenCookie {
 
-    public static final String NAME = "refresh_token";
+    // The prefix makes the browser take it only as a Secure cookie, from a secure connection
+    public static final String NAME = "__Secure-refresh_token";
 
     private final RefreshTokenProperties properties;
 

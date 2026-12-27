@@ -38,6 +38,7 @@ describe('sessionLockInterceptor', () => {
 
   const REFRESH = '/api/v1/auth/refresh';
   const PASSWORD = '/api/v1/users/me/password';
+  const LOGIN = '/api/v1/auth/login';
 
   // Lets the lock be granted or released, and the timers run.
   const pass = (ms = 0) => vi.advanceTimersByTimeAsync(ms);
@@ -58,9 +59,10 @@ describe('sessionLockInterceptor', () => {
     return tab;
   };
 
-  const signIn = (): void => {
+  const signIn = async (): Promise<void> => {
     auth.login('test@example.com', 'password123').subscribe();
-    api.expectOne('/api/v1/auth/login').flush(token);
+    await pass();
+    api.expectOne(LOGIN).flush(token);
     api.expectOne('/api/v1/users/me').flush(user);
   };
 
@@ -177,8 +179,28 @@ describe('sessionLockInterceptor', () => {
     expect(changed).toHaveBeenCalledOnce();
   });
 
+  // The login revokes the session of the cookie it sends. An answer to a renewal that arrived after
+  // the login's would put a cookie of that session back over the new one.
+  it('sends a login only after the renewal of another tab is answered', async () => {
+    const second = openTab();
+    auth.refresh().subscribe();
+    const signedIn = vi.fn();
+    second.auth.login('test@example.com', 'password123').subscribe(signedIn);
+    await pass();
+    const renewal = api.expectOne(REFRESH);
+    expect(second.api.match(LOGIN)).toHaveLength(0);
+
+    renewal.flush(token);
+    await pass();
+    second.api.expectOne(LOGIN).flush(renewed);
+    second.api.expectOne('/api/v1/users/me').flush(user);
+
+    expect(signedIn).toHaveBeenCalledExactlyOnceWith(user);
+    second.api.verify();
+  });
+
   it('renews an expired token for a password change without waiting for itself', async () => {
-    signIn();
+    await signIn();
     const changed = vi.fn();
     auth.changePassword('old-password', 'new-password').subscribe({ complete: changed });
     await pass();
@@ -206,7 +228,7 @@ describe('sessionLockInterceptor', () => {
   });
 
   it('keeps the session when the renewal takes too long', async () => {
-    signIn();
+    await signIn();
     const failed = vi.fn();
     http.get('/api/v1/accounts').subscribe({ error: (error) => failed(error.status) });
     api.expectOne('/api/v1/accounts').flush(null, { status: 401, statusText: 'Unauthorized' });

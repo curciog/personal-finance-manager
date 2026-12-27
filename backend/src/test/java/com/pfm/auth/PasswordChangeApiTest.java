@@ -149,10 +149,13 @@ class PasswordChangeApiTest {
             change(token, CURRENT, "password123").andExpect(status().isBadRequest());
         }
         change(token, CURRENT, NEW).andExpect(status().isNoContent());
+        // The change ended the session of the token
+        String renewed = JsonPath.read(
+            login(EMAIL, NEW).andReturn().getResponse().getContentAsString(), "$.accessToken");
 
         // The success does not forget the four failures: one more fills the limit
-        change(token, WRONG, CURRENT).andExpect(status().isBadRequest());
-        change(token, NEW, CURRENT).andExpect(status().isTooManyRequests());
+        change(renewed, WRONG, CURRENT).andExpect(status().isBadRequest());
+        change(renewed, NEW, CURRENT).andExpect(status().isTooManyRequests());
     }
 
     @Test

@@ -130,6 +130,58 @@ class AuthRateLimiterTest {
         assertTrue(limit.size() <= 100, "kept " + limit.size());
     }
 
+    @Test
+    void countsTheLoginsOfAnIpv6NetworkAsOne() {
+        fail("ana@example.com", "2001:db8:0:1::7", 3);
+
+        retryAfter("ana@example.com", "2001:db8:0:1::8");
+        // 3 of the network above and 2 here fill its 5, whatever the email
+        fail("bia@example.com", "2001:db8:0:1::9", 2);
+        retryAfter("new@example.com", "2001:db8:0:1::a");
+        assertDoesNotThrow(() -> limiter.countLogin("ana@example.com", "2001:db8:0:2::7"));
+    }
+
+    @Test
+    void countsTheRegistrationsOfAnIpv6NetworkAsOne() {
+        limiter.countRegistration("2001:db8:0:1::7");
+        limiter.countRegistration("2001:db8:0:1::8");
+
+        assertThrows(TooManyAttemptsException.class,
+            () -> limiter.countRegistration("2001:db8:0:1::9"));
+        assertDoesNotThrow(() -> limiter.countRegistration("2001:db8:0:2::7"));
+    }
+
+    @Test
+    void countsAnIpv4WrittenAsIpv6WithTheSameIpv4() {
+        fail("ana@example.com", "::ffff:1.1.1.1", 2);
+        fail("ana@example.com", "1.1.1.1", 1);
+
+        retryAfter("ana@example.com", "1.1.1.1");
+        retryAfter("ana@example.com", "::ffff:1.1.1.1");
+        assertDoesNotThrow(() -> limiter.countLogin("ana@example.com", "::ffff:2.2.2.2"));
+
+        limiter.countRegistration("::ffff:1.1.1.1");
+        limiter.countRegistration("1.1.1.1");
+
+        assertThrows(TooManyAttemptsException.class,
+            () -> limiter.countRegistration("::ffff:1.1.1.1"));
+        assertDoesNotThrow(() -> limiter.countRegistration("::ffff:2.2.2.2"));
+    }
+
+    @Test
+    void countsATextThatIsNotAnAddress() {
+        fail("ana@example.com", "unknown", 3);
+
+        retryAfter("ana@example.com", "unknown");
+        assertDoesNotThrow(() -> limiter.countLogin("ana@example.com", "not:an:address"));
+
+        limiter.countRegistration("unknown");
+        limiter.countRegistration("unknown");
+
+        assertThrows(TooManyAttemptsException.class, () -> limiter.countRegistration("unknown"));
+        assertDoesNotThrow(() -> limiter.countRegistration("not:an:address"));
+    }
+
     private void fail(String email, String ip, int times) {
         for (int i = 0; i < times; i++) {
             limiter.countLogin(email, ip);

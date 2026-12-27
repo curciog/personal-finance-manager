@@ -13,6 +13,7 @@ import org.springframework.http.MediaType;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultActions;
 
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.startsWith;
@@ -84,6 +85,37 @@ class AuthLoginTest {
             .andExpect(jsonPath("$.detail").value("Invalid email or password"));
 
         verify(passwordEncoder).matches(eq("Test-passphrase-42"), startsWith("{bcrypt}"));
+    }
+
+    // 72 bytes in 36 characters, as each é takes 2. BCrypt reads no further than that
+    @Test
+    void refusesAPasswordWithSomethingAfterItsSeventyTwoBytes() throws Exception {
+        String password = "é".repeat(36);
+        mockMvc.perform(post("/api/v1/auth/register")
+                .contentType(MediaType.APPLICATION_JSON)
+                .characterEncoding("UTF-8")
+                .content("""
+                    {"name": "Bia", "email": "bia@example.com", "password": "%s"}
+                    """.formatted(password)))
+            .andExpect(status().isCreated());
+
+        login("bia@example.com", password)
+            .andExpect(status().isOk());
+        login("bia@example.com", password + "x")
+            .andExpect(status().isUnauthorized())
+            .andExpect(jsonPath("$.detail").value("Invalid email or password"));
+
+        // Compared like any other, to take as long
+        verify(passwordEncoder).matches(eq(password + "x"), startsWith("{bcrypt}"));
+    }
+
+    private ResultActions login(String email, String password) throws Exception {
+        return mockMvc.perform(post("/api/v1/auth/login")
+            .contentType(MediaType.APPLICATION_JSON)
+            .characterEncoding("UTF-8")
+            .content("""
+                {"email": "%s", "password": "%s"}
+                """.formatted(email, password)));
     }
 
     @Test

@@ -69,11 +69,14 @@ public class AuthService {
     }
 
     @Transactional
-    public AuthSession login(LoginRequest request) {
+    public AuthSession login(LoginRequest request, String previousRefreshToken) {
         Optional<Credentials> account =
             userRepository.findCredentialsByEmail(request.email().toLowerCase(Locale.ROOT));
         String passwordHash = account.map(Credentials::passwordHash).orElse(dummyPasswordHash);
-        boolean passwordMatches = passwordEncoder.matches(request.password(), passwordHash);
+        // BCrypt ignores what comes after the 72 bytes, and would let it in. Compared even so, for
+        // every refused login to take as long
+        boolean passwordMatches = passwordEncoder.matches(request.password(), passwordHash)
+            && !isTooLong(request.password());
         // Locked only after the slow check. The password may have been changed during it, and then
         // the session would be one that the change did not end
         User user = account
@@ -83,9 +86,12 @@ public class AuthService {
             .orElseThrow(() -> new ResponseStatusException(
                 HttpStatus.UNAUTHORIZED, "Invalid email or password"));
 
+        // The cookie of the new session takes the place of this one, which would otherwise stay valid
+        refreshTokenService.revoke(previousRefreshToken);
+        RefreshTokenService.IssuedToken issued = refreshTokenService.create(user.getId());
         return new AuthSession(
-            tokenService.createAccessToken(user),
-            refreshTokenService.create(user.getId()));
+            tokenService.createAccessToken(user, issued.familyId()),
+            issued.token());
     }
 
     @Transactional
@@ -122,7 +128,9 @@ public class AuthService {
             .orElseThrow(() -> new ResponseStatusException(
                 HttpStatus.UNAUTHORIZED, "Invalid refresh token"));
 
-        return new AuthSession(tokenService.createAccessToken(user), rotation.token());
+        return new AuthSession(
+            tokenService.createAccessToken(user, rotation.familyId()),
+            rotation.token());
     }
 
     public void logout(String refreshToken) {

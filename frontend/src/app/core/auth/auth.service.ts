@@ -54,7 +54,11 @@ export class AuthService {
 
   login(email: string, password: string): Observable<User> {
     return this.startSignIn(
-      this.http.post<TokenResponse>('/api/v1/auth/login', { email, password }),
+      this.http.post<TokenResponse>(
+        '/api/v1/auth/login',
+        { email, password },
+        { context: replacesSessionCookie() },
+      ),
     ).pipe(
       tap((response) => {
         this.clearSession();
