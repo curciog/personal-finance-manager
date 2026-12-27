@@ -104,6 +104,9 @@ class AuthLoginTest {
         login("bia@example.com", password + "x")
             .andExpect(status().isUnauthorized())
             .andExpect(jsonPath("$.detail").value("Invalid email or password"));
+
+        // Compared like any other, to take as long
+        verify(passwordEncoder).matches(eq(password + "x"), startsWith("{bcrypt}"));
     }
 
     private ResultActions login(String email, String password) throws Exception {

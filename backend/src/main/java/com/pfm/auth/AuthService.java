@@ -73,9 +73,10 @@ public class AuthService {
         Optional<Credentials> account =
             userRepository.findCredentialsByEmail(request.email().toLowerCase(Locale.ROOT));
         String passwordHash = account.map(Credentials::passwordHash).orElse(dummyPasswordHash);
-        // BCrypt would ignore what comes after the 72 bytes, and let it in
-        boolean passwordMatches = !isTooLong(request.password())
-            && passwordEncoder.matches(request.password(), passwordHash);
+        // BCrypt ignores what comes after the 72 bytes, and would let it in. Compared even so, for
+        // every refused login to take as long
+        boolean passwordMatches = passwordEncoder.matches(request.password(), passwordHash)
+            && !isTooLong(request.password());
         // Locked only after the slow check. The password may have been changed during it, and then
         // the session would be one that the change did not end
         User user = account
