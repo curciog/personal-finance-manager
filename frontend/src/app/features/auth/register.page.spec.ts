@@ -25,7 +25,7 @@ describe('RegisterPage', () => {
     page.submit();
     page.submit();
 
-    api.expectOne('/api/v1/auth/register');
+    expect(api.match('/api/v1/auth/register')).toHaveLength(1);
   });
 
   it('shows a service message when the server fails', () => {
