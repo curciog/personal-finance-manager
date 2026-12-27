@@ -40,16 +40,17 @@ public class AuthRateLimiter {
      */
     public synchronized LoginAttempt countLogin(String email, String ip) {
         Instant now = clock.instant();
+        String client = ClientAddressKey.of(ip);
         // The same lower case the account is looked up with
-        String emailAndIp = ip + " " + email.toLowerCase(Locale.ROOT);
+        String emailAndIp = client + " " + email.toLowerCase(Locale.ROOT);
 
         Duration ofPair = loginPerEmailAndIp.waitFor(emailAndIp, now);
-        Duration ofIp = loginPerIp.waitFor(ip, now);
+        Duration ofIp = loginPerIp.waitFor(client, now);
         refuseIfAny(ofPair.compareTo(ofIp) > 0 ? ofPair : ofIp);
 
         loginPerEmailAndIp.count(emailAndIp, now);
-        loginPerIp.count(ip, now);
-        return new LoginAttempt(emailAndIp, ip, now);
+        loginPerIp.count(client, now);
+        return new LoginAttempt(emailAndIp, client, now);
     }
 
     public synchronized void loginSucceeded(LoginAttempt attempt) {
@@ -60,8 +61,9 @@ public class AuthRateLimiter {
 
     public synchronized void countRegistration(String ip) {
         Instant now = clock.instant();
-        refuseIfAny(registerPerIp.waitFor(ip, now));
-        registerPerIp.count(ip, now);
+        String client = ClientAddressKey.of(ip);
+        refuseIfAny(registerPerIp.waitFor(client, now));
+        registerPerIp.count(client, now);
     }
 
     /**

@@ -130,6 +130,27 @@ class AuthRateLimiterTest {
         assertTrue(limit.size() <= 100, "kept " + limit.size());
     }
 
+    @Test
+    void countsTheLoginsOfAnIpv6NetworkAsOne() {
+        fail("ana@example.com", "2001:db8:0:1::7", 3);
+
+        retryAfter("ana@example.com", "2001:db8:0:1::8");
+        // 3 of the network above and 2 here fill its 5, whatever the email
+        fail("bia@example.com", "2001:db8:0:1::9", 2);
+        retryAfter("new@example.com", "2001:db8:0:1::a");
+        assertDoesNotThrow(() -> limiter.countLogin("ana@example.com", "2001:db8:0:2::7"));
+    }
+
+    @Test
+    void countsTheRegistrationsOfAnIpv6NetworkAsOne() {
+        limiter.countRegistration("2001:db8:0:1::7");
+        limiter.countRegistration("2001:db8:0:1::8");
+
+        assertThrows(TooManyAttemptsException.class,
+            () -> limiter.countRegistration("2001:db8:0:1::9"));
+        assertDoesNotThrow(() -> limiter.countRegistration("2001:db8:0:2::7"));
+    }
+
     private void fail(String email, String ip, int times) {
         for (int i = 0; i < times; i++) {
             limiter.countLogin(email, ip);
