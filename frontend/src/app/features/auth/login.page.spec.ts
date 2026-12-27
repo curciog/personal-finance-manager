@@ -213,10 +213,19 @@ describe('LoginPage', () => {
     });
 
     it('has the drawings of the kit in the page, hidden from screen readers', () => {
-      const drawings = [...element.querySelectorAll('app-sign-in-drawings svg')];
+      const drawings = ['app-computer-drawing', 'app-phone-drawing'].map((name) =>
+        element.querySelector(`${name} > svg`)!,
+      );
 
-      expect(drawings.map((svg) => svg.getAttribute('class'))).toEqual(['on-computer', 'on-phone']);
       expect(drawings.map((svg) => svg.getAttribute('aria-hidden'))).toEqual(['true', 'true']);
+      // What a drawing in an <img> could not do: take its color and its handwriting from the page.
+      const parts = drawings.flatMap((svg) => [...svg.querySelectorAll<SVGElement>('path, text')]);
+      expect(
+        parts.filter((part) => !part.getAttribute('style')!.includes('var(--desenho')),
+      ).toEqual([]);
+      const written = [...drawings[0].querySelectorAll('text')];
+      expect(written.map((word) => word.textContent!.trim())).toContain('pão');
+      expect(written.every((w) => w.getAttribute('style')!.includes('var(--fonte-mao'))).toBe(true);
       expect(element.querySelector('img')).toBeNull();
       expect(text('.phrase')).toBe('Suas contas, na ponta do lápis.');
       expect(element.querySelector('mat-form-field, mat-card, [mat-flat-button]')).toBeNull();

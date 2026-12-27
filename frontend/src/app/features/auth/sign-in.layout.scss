@@ -36,6 +36,17 @@ app-brand {
   margin-left: -4px;
 }
 
+app-computer-drawing {
+  align-self: center;
+  width: 100%;
+  max-width: 520px;
+  transform: rotate(-3deg);
+}
+
+app-phone-drawing {
+  display: none;
+}
+
 .phrase {
   max-width: 11em;
   margin: 0;
@@ -70,8 +81,13 @@ main {
     height: 46px;
   }
 
+  app-computer-drawing,
   .phrase {
     display: none;
+  }
+
+  app-phone-drawing {
+    display: block;
   }
 
   main {
