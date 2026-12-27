@@ -62,7 +62,7 @@ describe('AccountFormPage', () => {
     page.save();
     page.save();
 
-    api.expectOne('/api/v1/accounts');
+    expect(api.match('/api/v1/accounts')).toHaveLength(1);
   });
 
   it('disables the button while saving', async () => {
