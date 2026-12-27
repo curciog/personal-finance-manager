@@ -395,6 +395,9 @@ describe('TransactionFormPage', () => {
     ],
     [409, undefined, 'O lançamento não foi salvo. Confira os dados e tente de novo.'],
     [400, 'Bad request', 'O lançamento não foi salvo. Confira os dados e tente de novo.'],
+    [404, 'Account not found', 'Essa conta não existe mais. Escolha outra.'],
+    [404, 'Category not found', 'Essa categoria não existe mais. Escolha outra.'],
+    [404, 'Transaction not found', 'Esse lançamento foi excluído. Volte para os lançamentos.'],
     [500, 'Server error', 'Não foi possível falar com o serviço. Tente de novo daqui a pouco.'],
   ])('releases the button and explains a %s "%s"', async (status, detail, message) => {
     await openNew();

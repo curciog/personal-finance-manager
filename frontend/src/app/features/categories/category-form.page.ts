@@ -35,6 +35,15 @@ const ICONS: { value: string; label: string }[] = [
   { value: 'more_horiz', label: 'Outro' },
 ];
 
+// What the API can say when it refuses to save, in the words of the app. The API keeps its texts in
+// English, which is how they are told apart here.
+const API_MESSAGES: Record<string, string> = {
+  // The name is what the database keeps unique.
+  'The request conflicts with existing data': 'Já existe uma categoria com esse nome.',
+  'The data was changed by another request':
+    'Essa categoria mudou ao mesmo tempo. Recarregue a página e tente de novo.',
+};
+
 @Component({
   selector: 'app-category-form-page',
   imports: [
@@ -158,15 +167,12 @@ export class CategoryFormPage {
   }
 
   private messageFor({ status, error }: HttpErrorResponse): string {
-    if (status === 409) {
-      // The API uses 409 for both cases and only the detail text tells them apart.
-      return error?.detail === 'The data was changed by another request'
-        ? 'Essa categoria mudou ao mesmo tempo. Recarregue a página e tente de novo.'
-        : 'Já existe uma categoria com esse nome.';
+    if (status === 0 || status >= 500) {
+      return 'Não foi possível falar com o serviço. Tente de novo daqui a pouco.';
     }
-    return status === 0 || status >= 500
-      ? 'Não foi possível falar com o serviço. Tente de novo daqui a pouco.'
-      : 'A categoria não foi salva. Confira os dados e tente de novo.';
+    return (
+      API_MESSAGES[error?.detail] ?? 'A categoria não foi salva. Confira os dados e tente de novo.'
+    );
   }
 
   private async openList(): Promise<void> {

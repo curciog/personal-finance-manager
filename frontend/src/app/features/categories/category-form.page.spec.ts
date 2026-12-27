@@ -168,16 +168,21 @@ describe('CategoryFormPage', () => {
   });
 
   it.each([
-    [400, 'A categoria não foi salva. Confira os dados e tente de novo.'],
-    [409, 'Já existe uma categoria com esse nome.'],
-    [0, 'Não foi possível falar com o serviço. Tente de novo daqui a pouco.'],
-    [500, 'Não foi possível falar com o serviço. Tente de novo daqui a pouco.'],
-  ])('releases the button and explains a %s response', async (status, message) => {
+    [400, undefined, 'A categoria não foi salva. Confira os dados e tente de novo.'],
+    [409, 'The request conflicts with existing data', 'Já existe uma categoria com esse nome.'],
+    [
+      409,
+      'A conflict the app does not know',
+      'A categoria não foi salva. Confira os dados e tente de novo.',
+    ],
+    [0, undefined, 'Não foi possível falar com o serviço. Tente de novo daqui a pouco.'],
+    [500, undefined, 'Não foi possível falar com o serviço. Tente de novo daqui a pouco.'],
+  ])('releases the button and explains a %s "%s"', async (status, detail, message) => {
     createPage();
     page.form.setValue(data);
     page.save();
 
-    api.expectOne('/api/v1/categories').flush(null, { status, statusText: 'Error' });
+    api.expectOne('/api/v1/categories').flush({ detail }, { status, statusText: 'Error' });
     await fixture.whenStable();
 
     expect(submitButton().disabled).toBe(false);
