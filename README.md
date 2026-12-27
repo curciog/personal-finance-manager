@@ -8,6 +8,10 @@ SaaS de finanças pessoais. Interface em inglês, moeda padrão BRL.
 - Frontend: Angular 22, Angular Material
 - Infra: Docker Compose, GitHub Actions
 
+## Segurança
+
+Sessões, limites de tentativas, regras de acesso, validação de entrada e atualização de dependências estão em [docs/security.md](docs/security.md) (em inglês).
+
 ## Atrás de um proxy
 
 Os limites de tentativas de login e cadastro são contados pelo endereço do cliente (em IPv6, pela rede `/64`). Atrás de um proxy reverso ou balanceador:
