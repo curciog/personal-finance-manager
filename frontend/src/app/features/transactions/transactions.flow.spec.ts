@@ -6,6 +6,7 @@ import {
   TestRequest,
 } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { MatSidenav } from '@angular/material/sidenav';
 import { By } from '@angular/platform-browser';
 import { provideRouter, Router } from '@angular/router';
 import { App } from '../../app';
@@ -242,6 +243,91 @@ describe('going from the transaction list to the form and back', () => {
     expect(await receiveList()).toEqual({ accountId: 'a1', page: '0', size: '20' });
     expect(location.path()).toBe('/transactions?accountId=a1');
     expect(field()).toContain('Wallet');
+    const marked = document.querySelectorAll('app-sidebar .account[aria-current]');
+    expect(marked.length).toBe(1);
+    expect(marked[0].textContent).toContain('Wallet');
+  });
+
+  // What the menu says the accounts have. The space after "R$" does not break the line.
+  const total = (): string =>
+    fixture.nativeElement.querySelector('app-sidebar .total .sum').textContent;
+  // Deletes the only transaction on screen, which leaves the page where it was.
+  const deleteLunch = async (): Promise<void> => {
+    await inPage('Excluir');
+    // The buttons of the dialog answer only once it is drawn.
+    await fixture.whenStable();
+    await click('Excluir', 'mat-dialog-container');
+    const deletion = await request('/api/v1/transactions/t1');
+    expect(deletion.request.method).toBe('DELETE');
+    deletion.flush(null);
+  };
+
+  it('asks for the balances again once a transaction is deleted', async () => {
+    await openList();
+    expect(total()).toBe('R$\u00a00,00');
+
+    await deleteLunch();
+    // Deleting does not change pages, so only the deletion itself can tell the menu.
+    (await request('/api/v1/accounts')).flush([{ ...wallet, currentBalance: 10.5 }]);
+    await receiveList();
+
+    expect(total()).toBe('R$\u00a010,50');
+    expect(location.path()).toBe(filtered);
+  });
+
+  it('keeps the page in use when the balances fail to load after a deletion', async () => {
+    await openList();
+    const notice = (): HTMLElement | null =>
+      fixture.nativeElement.querySelector('app-sidebar [role="alert"]');
+
+    await deleteLunch();
+    (await request('/api/v1/accounts')).flush(null, { status: 500, statusText: 'Error' });
+    await receiveList();
+
+    expect(notice()!.textContent).toContain('Os saldos não carregaram.');
+    expect(total()).toBe('R$\u00a00,00');
+    expect(fixture.nativeElement.querySelector('.content table')).not.toBeNull();
+
+    await click('Tentar de novo', 'app-sidebar');
+    (await request('/api/v1/accounts')).flush([{ ...wallet, currentBalance: 10.5 }]);
+    await fixture.whenStable();
+
+    expect(notice()).toBeNull();
+    expect(total()).toBe('R$\u00a010,50');
+  });
+
+  it('filters the list by an account chosen in the drawer, which closes', async () => {
+    screen.resize(900);
+    await openList('/transactions');
+    const drawer: MatSidenav = fixture.debugElement.query(
+      By.directive(MatSidenav),
+    ).componentInstance;
+    expect(drawer.opened).toBe(false);
+
+    fixture.nativeElement.querySelector('button[aria-label="Menu e contas"]').click();
+    await fixture.whenStable();
+    expect(drawer.opened).toBe(true);
+    fixture.nativeElement.querySelector('app-sidebar a[href="/transactions?accountId=a1"]').click();
+
+    expect(await receiveList()).toEqual({ accountId: 'a1', page: '0', size: '20' });
+    expect(drawer.opened).toBe(false);
+  });
+
+  it('saves what "Anotar" opens on a phone, without asking for balances it does not show', async () => {
+    screen.resize(390);
+    await openList('/transactions', 1);
+
+    await click('Anotar', 'app-tabs');
+    await receiveForm(false);
+    expect(location.path()).toBe('/transactions/new');
+    fillNew();
+    await inPage('Salvar');
+    (await request('/api/v1/transactions')).flush({ ...lunch, id: 't2' });
+    // Only the list asks for the accounts: afterEach fails if a menu did too.
+    await receiveNames();
+    await receiveList();
+
+    expect(location.path()).toBe('/transactions');
   });
 
   it('opens the clean list from the menu, on the filtered list', async () => {

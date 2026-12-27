@@ -58,7 +58,8 @@ describe('identifying the pages', () => {
     ...fixture.nativeElement.querySelectorAll(selector),
   ];
 
-  it.each([
+  // The pages inside the layout, which has the menu.
+  const pages = [
     ['/', 'Resumo'],
     ['/accounts', 'Contas'],
     ['/accounts/new', 'Nova conta'],
@@ -70,7 +71,27 @@ describe('identifying the pages', () => {
     ['/transactions/new', 'Novo lançamento'],
     ['/transactions/t1/edit', 'Editar lançamento'],
     ['/settings', 'Ajustes'],
-  ])('names the tab of %s "%s"', async (url, page) => {
+  ];
+
+  // The menu asks for the accounts wherever the app is opened, on top of what the page asks for.
+  it.each(pages)('shows on the menu the balances, opened at %s', async (url) => {
+    await signedIn(url);
+
+    const account = { name: 'Wallet', type: 'CASH', currentBalance: 100, active: true };
+    const archived = { name: 'Old', type: 'CASH', currentBalance: 20.5, active: false };
+    await vi.waitFor(() => {
+      api.match('/api/v1/accounts').forEach((one) =>
+        one.flush([
+          { ...account, id: 'a1' },
+          { ...archived, id: 'a2' },
+        ]),
+      );
+      // The space after "R$" does not break the line.
+      expect(all('app-sidebar .total .sum')[0]?.textContent).toBe('R$\u00a0120,50');
+    });
+  });
+
+  it.each(pages)('names the tab of %s "%s"', async (url, page) => {
     await signedIn(url);
 
     await titled(`${page} · Lápis`);
