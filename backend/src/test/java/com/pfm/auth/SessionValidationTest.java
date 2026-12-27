@@ -20,6 +20,7 @@ import org.springframework.security.oauth2.jwt.JwsHeader;
 import org.springframework.security.oauth2.jwt.JwtClaimsSet;
 import org.springframework.security.oauth2.jwt.JwtEncoder;
 import org.springframework.security.oauth2.jwt.JwtEncoderParameters;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
@@ -29,6 +30,9 @@ import java.util.List;
 import java.util.UUID;
 import java.util.stream.Stream;
 
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doThrow;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
@@ -51,6 +55,9 @@ class SessionValidationTest {
 
     @Autowired
     private JwtEncoder jwtEncoder;
+
+    @MockitoSpyBean
+    private RefreshTokenService refreshTokenService;
 
     private UUID userId;
 
@@ -120,6 +127,20 @@ class SessionValidationTest {
 
         mockMvc.perform(loginRequest("wrong-password").cookie(cookie(session)))
             .andExpect(status().isUnauthorized());
+
+        expectAccepted(accessToken(session));
+        refresh(session);
+    }
+
+    @Test
+    void keepsTheSessionOfTheCookieWhenTheNewOneCannotBeCreated() throws Exception {
+        MvcResult session = login();
+        // Fails after the session of the cookie was ended, inside the transaction of the login
+        doThrow(new IllegalStateException("Failure after the old session"))
+            .when(refreshTokenService).create(any());
+
+        assertThrows(Exception.class,
+            () -> mockMvc.perform(loginRequest("Test-passphrase-42").cookie(cookie(session))));
 
         expectAccepted(accessToken(session));
         refresh(session);
