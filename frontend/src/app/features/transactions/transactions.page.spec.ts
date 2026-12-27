@@ -598,7 +598,7 @@ describe('TransactionsPage', () => {
 
       await nextPage();
 
-      expectPage(1);
+      expect(api.match('/api/v1/transactions?page=1&size=20')).toHaveLength(1);
     });
 
     it.each([
