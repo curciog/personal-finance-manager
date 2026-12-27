@@ -87,10 +87,10 @@ class AuthLoginTest {
         verify(passwordEncoder).matches(eq("Test-passphrase-42"), startsWith("{bcrypt}"));
     }
 
-    // 72 bytes in 42 characters, as each é takes 2. BCrypt reads no further than that
+    // 72 bytes in 36 characters, as each é takes 2. BCrypt reads no further than that
     @Test
     void refusesAPasswordWithSomethingAfterItsSeventyTwoBytes() throws Exception {
-        String password = "é".repeat(30) + "Passphrase42";
+        String password = "é".repeat(36);
         mockMvc.perform(post("/api/v1/auth/register")
                 .contentType(MediaType.APPLICATION_JSON)
                 .characterEncoding("UTF-8")
