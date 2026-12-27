@@ -1,6 +1,6 @@
 # Personal Finance Manager
 
-SaaS de finanças pessoais. Interface em inglês, moeda padrão BRL.
+Personal finance SaaS. The interface is in English and the default currency is BRL.
 
 ## Stack
 
@@ -8,16 +8,16 @@ SaaS de finanças pessoais. Interface em inglês, moeda padrão BRL.
 - Frontend: Angular 22, Angular Material
 - Infra: Docker Compose, GitHub Actions
 
-## Segurança
+## Security
 
-Sessões, limites de tentativas, regras de acesso, validação de entrada e atualização de dependências estão em [docs/security.md](docs/security.md) (em inglês).
+Sessions, attempt limits, access rules, input validation and dependency updates are described in [docs/security.md](docs/security.md).
 
-## Atrás de um proxy
+## Behind a proxy
 
-Os limites de tentativas de login e cadastro são contados pelo endereço do cliente (em IPv6, pela rede `/64`). Atrás de um proxy reverso ou balanceador:
+The limits on login and registration attempts are counted by the client address (in IPv6, by its `/64` network). Behind a reverse proxy or load balancer:
 
-- o proxy deve acrescentar o endereço do cliente ao `X-Forwarded-For` (no nginx, `proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;`);
-- o proxy deve repassar o cabeçalho `Host` original (no nginx, `proxy_set_header Host $http_host;`), que a API compara com o `Origin` nos navegadores sem `Sec-Fetch-Site`;
-- se ele não estiver na mesma máquina da API, informe o endereço ou a faixa CIDR dele em `TRUSTED_PROXIES`.
+- the proxy must append the client address to `X-Forwarded-For` (in nginx, `proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;`);
+- the proxy must pass on the original `Host` header (in nginx, `proxy_set_header Host $http_host;`), which the API compares with `Origin` in browsers without `Sec-Fetch-Site`;
+- if it does not run on the same machine as the API, put its address or CIDR range in `TRUSTED_PROXIES`.
 
-Sem isso, todos os clientes contam como um só.
+Without this, all clients count as one.
