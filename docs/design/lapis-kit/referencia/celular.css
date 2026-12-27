@@ -1,0 +1,77 @@
+/* Estados da tela no celular. Tudo que se toca tem pelo menos 44px, e os campos têm 16px ou mais para o iPhone não dar zoom. */
+.celular { font-family: var(--fonte); font-size: 16px; line-height: 22px; font-variant-numeric: tabular-nums; color: var(--tinta); background: var(--papel); -webkit-tap-highlight-color: transparent; }
+.celular *, .celular *::before { box-sizing: border-box; }
+.celular :where(h1, h2, p, dl, dd, ul) { margin: 0; padding: 0; }
+.celular :where(button, input, select) { font: inherit; letter-spacing: inherit; color: inherit; margin: 0; }
+.celular :where(button) { background: none; border: 0; padding: 0; text-align: left; cursor: pointer; }
+.celular :focus-visible { outline: 2px solid var(--acento); outline-offset: -2px; border-radius: 8px; }
+.celular ::placeholder { color: var(--tinta-3); opacity: 1; }
+.so-leitor { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* botões */
+.toque { flex: none; width: 44px; height: 44px; display: inline-flex; align-items: center; justify-content: center; border-radius: 8px; }
+.toque:active, .lancamento:active, .linha-campo:active, .item:active, .aba:active { background: var(--toque); }
+.principal { height: 48px; padding: 0 18px; border-radius: 12px; font-weight: 600; text-align: center; white-space: nowrap; background: var(--botao); color: var(--botao-texto); }
+.principal:active { background: var(--botao-sobre); }
+.secundario { height: 48px; padding: 0 16px; border: 1px solid var(--linha-2); border-radius: 10px; font-weight: 500; text-align: center; white-space: nowrap; background: var(--papel); }
+.ligacao { flex: none; min-height: 44px; padding: 0 8px; border-radius: 8px; font-weight: 600; color: var(--acento); white-space: nowrap; }
+.tipo { height: 44px; padding: 0 12px; border-radius: 8px; font-size: 15px; color: var(--tinta-2); }
+.tipo[aria-pressed="true"] { background: var(--ativo); color: var(--ativo-texto); font-weight: 600; }
+.aba { flex: 1 1 0; min-width: 0; height: 48px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; border-radius: 8px; font-size: 11px; line-height: 14px; color: var(--tinta-2); }
+.aba[aria-current] { font-weight: 600; color: var(--acento); }
+
+/* lista: o dia ocupa uma coluna, como na planilha do computador */
+.rolagem { scrollbar-width: none; }
+.grupo { position: sticky; top: -1px; z-index: 1; display: flex; justify-content: space-between; gap: 12px; padding: 12px 16px 8px; background: var(--papel); font-size: 13px; line-height: 18px; font-weight: 600; color: var(--tinta-2); }
+.linha { position: relative; border-top: 1px solid var(--linha); }
+.linha.junto { border-top-color: transparent; }
+.linha.junto::before { content: ""; position: absolute; top: -1px; left: 76px; right: 0; height: 1px; background: var(--linha); }
+.lancamento { display: grid; grid-template-columns: 50px minmax(0, 1fr) auto; gap: 0 10px; align-content: center; width: 100%; min-height: 57px; padding: 8px 16px; }
+.lancamento > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.miudo { font-size: 13px; line-height: 19px; color: var(--tinta-2); }
+.direita { text-align: right; }
+.futuro .lancamento { color: var(--tinta-2); }
+.novo { animation: chegou 1.6s ease-out; }
+@keyframes chegou { from { background: var(--acento-claro); } }
+.confirmar { position: absolute; right: 8px; bottom: 0; height: 35px; padding: 0 8px; font-size: 14px; line-height: 20px; font-weight: 600; color: var(--acento); }
+.confirmar::before { content: ""; position: absolute; inset: -9px 0 0 -12px; }
+
+/* orçamento */
+.categoria { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 12px; align-content: center; width: 100%; min-height: 60px; padding: 8px 16px; }
+.categoria:active { background: var(--toque); }
+.categoria > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.categoria .direita { font-weight: 500; }
+.categoria .planejar { font-weight: 600; color: var(--acento); }
+
+.guardada .categoria { color: var(--tinta-2); }
+
+/* lançar */
+.campo { border-bottom: 1px solid var(--linha); }
+.campo:focus-within { border-bottom-color: var(--acento); }
+.campo.erro { border-bottom-color: var(--erro); }
+.solto { padding: 0; border: 0; background: transparent; caret-color: var(--acento); }
+.solto:focus-visible { outline: none; }
+.explica-erro { padding-bottom: 12px; font-size: 14px; line-height: 20px; color: var(--erro); }
+.linha-campo { display: flex; align-items: center; gap: 12px; width: 100%; height: 52px; }
+.rotulo { color: var(--tinta-2); }
+.erro .rotulo { color: var(--erro); }
+.fichas { display: flex; flex-wrap: wrap; gap: 8px; padding: 4px 0 14px; }
+.ficha { position: relative; height: 36px; padding: 0 13px; border: 1px solid var(--linha-2); border-radius: 18px; font-size: 15px; line-height: 20px; white-space: nowrap; background: var(--papel); }
+.ficha::before { content: ""; position: absolute; inset: -5px 0; }
+.ficha[aria-pressed="true"] { border-color: var(--acento); background: var(--acento-claro); font-weight: 600; color: var(--acento); }
+.caixa { width: 100%; height: 44px; padding: 0 12px; border: 1px solid var(--linha-2); border-radius: 8px; background: var(--papel); }
+.caixa.erro { border-color: var(--erro); }
+
+/* contas e fatura */
+.item { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-height: 52px; padding: 6px 16px; border-bottom: 1px solid var(--linha); }
+
+.entra { color: var(--entra); }
+.volta { color: var(--alerta); }
+.atrasada { color: var(--erro); }
+.apagado { color: var(--tinta-3); }
+.barra-cinza { display: block; height: 11px; border-radius: 3px; background: var(--barra-vazia); }
+
+@media (prefers-reduced-motion: reduce) { .novo { animation: none; } }
+
+/* primeira conta: a marca abre a tela */
+.capa-cheia { --desenho: #2438A8; display: flex; align-items: flex-end; justify-content: space-between; margin: -8px -16px 0; padding: 28px 20px 14px 16px; background: var(--rosa); }

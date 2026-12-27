@@ -1,0 +1,127 @@
+/* Estados da planilha no computador. O estilo na própria linha cuida do layout; aqui fica o que depende de foco, mouse ou seleção. */
+.app { font-family: var(--fonte); font-size: 13px; line-height: 20px; font-variant-numeric: tabular-nums; color: var(--tinta); background: var(--papel); }
+.app *, .app *::before { box-sizing: border-box; }
+.app :where(button, input, textarea) { font: inherit; letter-spacing: inherit; color: inherit; margin: 0; }
+.app :where(button) { background: none; border: 0; padding: 0; text-align: left; cursor: pointer; }
+.app :focus-visible { outline: 2px solid var(--acento); outline-offset: -2px; border-radius: 4px; }
+.app ::placeholder { color: var(--tinta-3); opacity: 1; }
+.so-leitor { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.app kbd { font: inherit; font-size: 11px; line-height: 16px; padding: 0 5px; border: 1px solid var(--linha-2); border-radius: 4px; color: var(--tinta-2); background: var(--papel); }
+
+/* botões */
+.item:hover, .texto:hover, .icone:hover { background: var(--toque); }
+/* azul cheio só na tela atual; conta ou cartão aberto vira folha clara e mantém os sinais */
+.item[aria-current] { background: var(--ativo); color: var(--ativo-texto); font-weight: 600; }
+.item[aria-pressed="true"] { background: var(--aberto); font-weight: 600; }
+.texto { padding: 0 8px; height: 28px; border-radius: 6px; font-weight: 500; white-space: nowrap; }
+.icone { width: 28px; height: 28px; border-radius: 6px; display: inline-flex; align-items: center; justify-content: center; }
+.contorno { padding: 0 10px; height: 28px; border: 1px solid var(--linha-2); border-radius: 6px; font-weight: 500; white-space: nowrap; background: var(--papel); }
+.contorno:hover { border-color: var(--tinta-3); }
+.cheio { padding: 0 12px; height: 32px; border-radius: 6px; font-weight: 600; white-space: nowrap; background: var(--botao); color: var(--botao-texto); }
+.cheio:hover { background: var(--botao-sobre); }
+.tipo { padding: 0 8px; height: 24px; border-radius: 4px; color: var(--tinta-2); }
+.tipo:hover { color: var(--tinta); }
+.tipo[aria-pressed="true"] { color: var(--tinta); font-weight: 600; background: var(--ativo); }
+
+/* campos: linha de entrada e célula aberta */
+.campo { position: relative; min-width: 0; height: 100%; }
+.campo input { position: relative; width: 100%; height: 100%; padding: 0 10px; border: 0; background: transparent; text-overflow: ellipsis; }
+.campo input:focus { outline: 2px solid var(--acento); outline-offset: -2px; border-radius: 4px; }
+/* onde a digitação começa, enquanto nada está em foco */
+.app:not(:focus-within) .campo.pronto:not(.erro) input { outline: 2px solid var(--acento); outline-offset: -2px; border-radius: 4px; }
+.app .campo.erro input { outline: 2px solid var(--erro); outline-offset: -2px; border-radius: 4px; }
+.fantasma { position: absolute; inset: 0; padding: 0 10px; display: flex; align-items: center; white-space: pre; overflow: hidden; color: var(--tinta-3); pointer-events: none; }
+.fantasma > :first-child { visibility: hidden; }
+
+/* planilha: --barra é a largura da barra de rolagem, medida na tela, para as colunas baterem com a linha de entrada */
+.folha { flex: 1 1 0; min-height: 0; overflow-y: auto; padding-right: calc(24px - var(--barra, 0px)); }
+.planilha { width: 100%; table-layout: fixed; border-collapse: separate; border-spacing: 0; }
+.planilha th, .planilha td { padding: 0; height: 36px; border-bottom: 1px solid var(--linha); overflow: hidden; }
+.planilha thead th { position: sticky; top: 0; z-index: 1; height: 32px; padding: 0 10px; background: var(--papel); border-bottom-color: var(--linha-2); font-size: 12px; font-weight: 500; color: var(--tinta-2); text-align: left; }
+.planilha .dir { text-align: right; }
+.celula { display: flex; align-items: center; width: 100%; height: 35px; padding: 0 10px; white-space: nowrap; scroll-margin: 40px 0; }
+.celula > span { overflow: hidden; text-overflow: ellipsis; }
+.dir .celula { justify-content: flex-end; }
+.celula.valor { justify-content: space-between; }
+tr.linha:hover td, tr.linha:hover th { background: var(--toque); }
+tr.marcada td, tr.marcada th, tr.marcada:hover td, tr.marcada:hover th { background: var(--acento-claro); }
+tr.aberta td, tr.aberta th, tr.aberta:hover td, tr.aberta:hover th { background: var(--toque); }
+tr.prevista .celula, tr.fora .celula { color: var(--tinta-2); }
+tr.nova td, tr.nova th { animation: chegou 1.6s ease-out; }
+@keyframes chegou { from { background: var(--acento-claro); } }
+.marcador { display: block; width: 14px; height: 14px; margin: 0 auto; accent-color: var(--acento); opacity: .45; cursor: pointer; }
+tr:hover .marcador, .marcador:checked, .marcador:focus-visible { opacity: 1; }
+.mais { opacity: .45; }
+tr:hover .mais, .mais:focus-visible, tr.aberta .mais { opacity: 1; }
+.entra { color: var(--entra); }
+.volta { color: var(--alerta); }
+.atrasada { color: var(--erro); }
+.apagado { color: var(--tinta-3); }
+
+
+/* orçamento: colunas de mesma largura e tabela contida, para o olho não se perder de um lado ao outro */
+.planos { max-width: 860px; }
+.planos th, .planos td { width: 132px; }
+.planos th:first-child, .planos td:first-child { width: auto; }
+.planos tbody th { font-weight: 400; text-align: left; }
+.planos .nome, .numero { display: block; padding: 0 10px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.numero { text-align: right; }
+.planos .linha td:last-child { font-weight: 500; }
+.planos .grupo th, .planos .grupo td { height: 38px; padding-top: 10px; border-bottom-color: var(--linha-2); font-size: 12px; font-weight: 500; color: var(--tinta-2); }
+.planos .grupo th { padding-left: 10px; }
+.planos tfoot th, .planos tfoot td { position: sticky; bottom: -24px; height: 40px; border-top: 1px solid var(--linha-2); border-bottom: 0; background: var(--papel); font-weight: 600; text-align: left; }
+.planos tfoot th { padding-left: 10px; }
+.planos td > .celula:hover { box-shadow: inset 0 0 0 1px var(--linha-2); border-radius: 4px; }
+.celula:hover .ligado { text-decoration: underline; text-underline-offset: 3px; }
+.planejar { color: var(--tinta-3); }
+tr:hover .planejar, .celula:focus-visible .planejar { color: var(--acento); }
+
+/* ajustes: a mesma planilha, com a ação da linha no fim */
+.parte { height: 36px; border-bottom: 2px solid transparent; color: var(--tinta-2); font-weight: 500; }
+.parte:hover { color: var(--tinta); }
+.parte[aria-current] { border-bottom-color: var(--acento); color: var(--tinta); font-weight: 600; }
+.ajuste .sem-topo th { height: 0; padding: 0; border: 0; font-size: 0; line-height: 0; }
+.ajuste .nome { display: block; padding: 0 10px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ajuste .grupo td { height: 38px; padding-top: 10px; border-bottom-color: var(--linha-2); font-size: 12px; font-weight: 500; color: var(--tinta-2); }
+.ajuste td > .celula:hover, .escolha:hover { box-shadow: inset 0 0 0 1px var(--linha-2); border-radius: 4px; }
+.ajuste .parada .nome, .ajuste .parada .numero, .ajuste .parada .celula { color: var(--tinta-2); }
+.ajuste .acao { color: var(--tinta-2); font-weight: 400; }
+.ajuste tr:hover .acao, .ajuste .acao:focus-visible { color: var(--acento); font-weight: 500; }
+.escolha { width: 100%; height: 35px; padding: 0 6px; border: 0; background: transparent; font: inherit; color: inherit; cursor: pointer; }
+
+/* lista de escolha */
+.opcao { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; height: 30px; padding: 0 10px; border-radius: 4px; }
+.opcao:hover, .opcao.no-foco { background: var(--acento-claro); }
+
+.barra-cinza { display: block; height: 10px; border-radius: 3px; background: var(--barra-vazia); }
+
+/* Janela estreita: muda a disposição, não o que dá para fazer. A medida é a da própria tela, por isso @container e não @media. */
+.app { container: tela / inline-size; --col-categoria: 15%; --col-conta: 19%; }
+.so-gaveta, .so-estreita { display: none; }
+.filtro { flex: 0 0 184px; }
+.com-painel .filtro { flex-basis: 152px; }
+@container tela (max-width: 1400px) {
+  .painel { position: absolute; z-index: 3; top: 0; right: 0; bottom: 44px; width: 328px; background: var(--papel); box-shadow: -4px 0 12px rgba(27, 26, 31, .05); }
+  .com-painel .filtro { flex-basis: 184px; }
+  .com-painel .previa { padding-right: 316px !important; }
+}
+@container tela (max-width: 1180px) {
+  .so-gaveta { display: inline-flex; }
+  .lateral { position: absolute; z-index: 4; top: 0; bottom: 0; left: 0; width: 264px; box-shadow: 4px 0 12px rgba(27, 26, 31, .05); }
+  .lateral:not(.aberta) { display: none !important; }
+}
+@container tela (max-width: 1010px) {
+  .cabecalho { flex-wrap: wrap; row-gap: 12px !important; justify-content: space-between; }
+  .cabecalho dl { order: 1; flex: 1 1 100% !important; justify-content: flex-start !important; }
+  .com-painel .cabecalho dl { max-width: calc(100% - 304px); }
+}
+@container tela (max-width: 900px) {
+  .rolagem { overflow-x: auto; --col-categoria: 14%; --col-conta: 16%; }
+  .rolagem > * { min-width: 712px; }
+  .por-extenso, .dicas { display: none; }
+  .com-painel .previa { padding-right: 12px !important; }
+  .com-painel #previa { visibility: hidden; }
+  .so-estreita { display: block; }
+  .contorno:has(.so-estreita) { padding: 0 6px; }
+}
+@media (prefers-reduced-motion: reduce) { tr.nova td, tr.nova th { animation: none; } }
