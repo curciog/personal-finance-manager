@@ -22,6 +22,8 @@ describe('LoginPage', () => {
     page.submit();
 
     api.expectNone('/api/v1/auth/login');
+    // Touched fields are the ones that show their errors.
+    expect(page.form.touched).toBe(true);
   });
 
   it('sends only one request when submitted twice', () => {
