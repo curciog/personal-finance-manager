@@ -5,6 +5,7 @@ import { RouterLink, RouterLinkActive } from '@angular/router';
 import { catchError, merge, of, startWith, Subject, switchMap } from 'rxjs';
 import { Account, AccountService } from '../features/accounts/account.service';
 import { injectInSettings } from '../shared/settings-pages';
+import { BrandComponent } from '../shared/brand.component';
 import { IconComponent } from '../shared/icon.component';
 
 // Summed in cents: in fractions, 0.3 minus 0.1 and 0.2 would be shown as -R$ 0,00.
@@ -17,7 +18,7 @@ function sumOfBalances(accounts: Account[]): number {
 // The menu of a computer, with what each account has.
 @Component({
   selector: 'app-sidebar',
-  imports: [CurrencyPipe, RouterLink, RouterLinkActive, IconComponent],
+  imports: [CurrencyPipe, RouterLink, RouterLinkActive, BrandComponent, IconComponent],
   templateUrl: './sidebar.component.html',
   styleUrl: './sidebar.component.scss',
   host: {

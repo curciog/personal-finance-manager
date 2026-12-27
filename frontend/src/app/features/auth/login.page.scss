@@ -17,6 +17,19 @@
 }
 
 // The card styles the heading, except for the margin the browser gives it.
+// The sizes of the sign-in screens of the Lápis kit.
+app-brand {
+  width: 141px;
+  height: 64px;
+}
+
+@media (max-width: 820px) {
+  app-brand {
+    width: 102px;
+    height: 46px;
+  }
+}
+
 h1 {
   margin: 0;
 }

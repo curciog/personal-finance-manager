@@ -1,19 +1,22 @@
 import { Component } from '@angular/core';
 
-// The icon and the name of the app, for the pages outside the layout.
+// The name of the app, drawn. On the menu, and on the pages outside the layout.
 @Component({
   selector: 'app-brand',
-  // The name is written beside the icon, which therefore has nothing to say.
-  template: `
-    <img src="favicon.svg" alt="" width="48" height="48" />
-    <span>Lápis</span>
-  `,
+  templateUrl: './brand.component.html',
+  // The size is the one of the menu. A page that wants it larger sets it on the element.
   styles: `
     :host {
-      display: flex;
-      align-items: center;
-      gap: 12px;
-      font: var(--mat-sys-headline-small);
+      display: block;
+      width: 97px;
+      height: 44px;
+      color: var(--acento);
+    }
+
+    svg {
+      display: block;
+      width: 100%;
+      height: 100%;
     }
   `,
 })

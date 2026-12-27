@@ -314,8 +314,7 @@ describe('ShellLayout', () => {
 
       expect(find('app-sidebar')!.classList).toContain('capa');
       // The drawing comes before the menu, and takes its color from the style.
-      const brand = find('app-sidebar > :first-child')!;
-      expect(brand.tagName.toLowerCase()).toBe('svg');
+      const brand = find('app-sidebar > app-brand:first-child svg')!;
       expect(brand.getAttribute('aria-label')).toBe('Lápis');
       expect(brand.getAttribute('fill')).toBe('currentColor');
       expect(brand.querySelectorAll('path').length).toBe(9);
