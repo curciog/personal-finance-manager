@@ -2,6 +2,8 @@ import { Location } from '@angular/common';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
+import { MatSelectHarness } from '@angular/material/select/testing';
 import { ActivatedRoute, convertToParamMap, provideRouter, Router } from '@angular/router';
 import { of } from 'rxjs';
 import type { MockInstance } from 'vitest';
@@ -46,6 +48,21 @@ describe('AccountFormPage', () => {
   });
 
   afterEach(() => api.verify());
+
+  it('offers the types of account in Portuguese', async () => {
+    createPage();
+    const types = await TestbedHarnessEnvironment.loader(fixture).getHarness(MatSelectHarness);
+    await types.open();
+
+    const options = await types.getOptions();
+    expect(await Promise.all(options.map((option) => option.getText()))).toEqual([
+      'Corrente',
+      'Poupança',
+      'Dinheiro',
+      'Investimento',
+      'Outra',
+    ]);
+  });
 
   it('does not call the API when the form is invalid', () => {
     createPage();

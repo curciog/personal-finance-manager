@@ -242,6 +242,22 @@ describe('TransactionsPage', () => {
     expect(cells(1)).toContain('December pay');
   });
 
+  it('writes the paginator in Portuguese, up to the last page', async () => {
+    await receiveFirstPage([pay], 45);
+    expect(paginator()!.textContent).toContain('Lançamentos por página');
+    expect(paginator()!.textContent).toContain('1 – 20 de 45');
+
+    await nextPage();
+    expectPage(1).flush(pageOf([lunch], 45));
+    await fixture.whenStable();
+    await nextPage();
+    expectPage(2).flush(pageOf([lunch], 45));
+    await fixture.whenStable();
+
+    // The last page is not a whole one.
+    expect(paginator()!.textContent).toContain('41 – 45 de 45');
+  });
+
   it('asks for the new size, on the page that still has the first row shown', async () => {
     await receiveFirstPage([pay], 45);
     await nextPage();
