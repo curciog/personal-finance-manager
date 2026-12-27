@@ -52,10 +52,7 @@ public class RefreshTokenService {
             throw invalidToken();
         }
         String tokenHash = hash(token);
-        // The user is locked before the token, the same order as a password change, which would
-        // otherwise deadlock with this
-        repository.findUserIdByTokenHash(tokenHash)
-            .ifPresent(userRepository::findSharedById);
+        lockUserOf(tokenHash);
         Instant now = Instant.now();
         RefreshToken current = repository.findByTokenHash(tokenHash)
             .orElseThrow(this::invalidToken);
@@ -76,7 +73,9 @@ public class RefreshTokenService {
         if (token == null) {
             return;
         }
-        repository.findByTokenHash(hash(token))
+        String tokenHash = hash(token);
+        lockUserOf(tokenHash);
+        repository.findByTokenHash(tokenHash)
             .ifPresent(found -> repository.revokeFamily(found.getFamilyId(), Instant.now()));
     }
 
@@ -85,6 +84,13 @@ public class RefreshTokenService {
     @Transactional
     public void deleteExpired() {
         repository.deleteExpired(Instant.now());
+    }
+
+    // Before any token is locked, here and in a password change: with one order for all of them,
+    // none can deadlock with another
+    private void lockUserOf(String tokenHash) {
+        repository.findUserIdByTokenHash(tokenHash)
+            .ifPresent(userRepository::findSharedById);
     }
 
     private String save(UUID userId, UUID familyId) {

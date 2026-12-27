@@ -175,6 +175,20 @@ class PasswordChangeSessionTest {
         assertEquals(401, refresh(new Cookie(RefreshTokenCookie.NAME, started.token())));
     }
 
+    // The same order in every path, user and then tokens, so that none can deadlock with another
+    @Test
+    void holdsBackALogoutWhileTheUserIsLocked() throws Exception {
+        Cookie session = cookie(login(EMAIL, CURRENT));
+
+        Future<Integer> logout = transaction().execute(status -> {
+            userRepository.findForUpdateById(userId()).orElseThrow();
+            return startAndExpectToWait(() -> logout(session));
+        });
+
+        assertEquals(204, logout.get(30, TimeUnit.SECONDS));
+        assertEquals(401, refresh(session));
+    }
+
     private record Running(Future<Integer> first, Future<Integer> second) {
     }
 
@@ -235,6 +249,11 @@ class PasswordChangeSessionTest {
                     {"currentPassword": "%s", "newPassword": "%s"}
                     """.formatted(CURRENT, NEW)))
             .andReturn();
+    }
+
+    private int logout(Cookie cookie) throws Exception {
+        return mockMvc.perform(post("/api/v1/auth/logout").cookie(cookie))
+            .andReturn().getResponse().getStatus();
     }
 
     private int refresh(Cookie cookie) throws Exception {
