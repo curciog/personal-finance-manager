@@ -110,15 +110,47 @@ class SessionValidationTest {
     @Test
     void endsTheSessionOfTheCookieSentWithALogin() throws Exception {
         MvcResult first = login();
-        MvcResult otherDevice = login();
 
         MvcResult second = mockMvc.perform(loginRequest("Test-passphrase-42").cookie(cookie(first)))
             .andExpect(status().isOk())
             .andReturn();
 
         expectRefused(accessToken(first));
+        expectRefreshRefused(first);
         expectAccepted(accessToken(second));
-        expectAccepted(accessToken(otherDevice));
+        expectAccepted(accessToken(refresh(second)));
+    }
+
+    @Test
+    void keepsTheOtherSessionsAfterALoginWithoutCookie() throws Exception {
+        MvcResult first = login();
+
+        login();
+
+        expectAccepted(accessToken(first));
+        refresh(first);
+    }
+
+    @Test
+    void endsOnlyTheSessionOfThisBrowserWhenAnotherUserLogsIn() throws Exception {
+        mockMvc.perform(post("/api/v1/auth/register")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {"name": "Bia", "email": "bia@example.com", "password": "Test-passphrase-42"}
+                    """))
+            .andExpect(status().isCreated());
+        MvcResult biaHere = login("bia@example.com");
+        MvcResult biaElsewhere = login("bia@example.com");
+
+        MvcResult ana = mockMvc.perform(loginRequest("Test-passphrase-42").cookie(cookie(biaHere)))
+            .andExpect(status().isOk())
+            .andReturn();
+
+        expectRefused(accessToken(biaHere));
+        expectRefreshRefused(biaHere);
+        expectAccepted(accessToken(biaElsewhere));
+        refresh(biaElsewhere);
+        expectAccepted(accessToken(ana));
     }
 
     @Test
@@ -149,9 +181,12 @@ class SessionValidationTest {
     @ParameterizedTest
     @ValueSource(strings = {"", "unknown-token"})
     void logsInWithACookieOfNoSession(String value) throws Exception {
-        mockMvc.perform(loginRequest("Test-passphrase-42")
+        MvcResult login = mockMvc.perform(loginRequest("Test-passphrase-42")
                 .cookie(new Cookie(RefreshTokenCookie.NAME, value)))
-            .andExpect(status().isOk());
+            .andExpect(status().isOk())
+            .andReturn();
+
+        expectAccepted(accessToken(login));
     }
 
     @Test
@@ -241,12 +276,27 @@ class SessionValidationTest {
             .andReturn();
     }
 
+    private MvcResult login(String email) throws Exception {
+        return mockMvc.perform(loginRequest(email, "Test-passphrase-42"))
+            .andExpect(status().isOk())
+            .andReturn();
+    }
+
     private static MockHttpServletRequestBuilder loginRequest(String password) {
+        return loginRequest("ana@example.com", password);
+    }
+
+    private static MockHttpServletRequestBuilder loginRequest(String email, String password) {
         return post("/api/v1/auth/login")
             .contentType(MediaType.APPLICATION_JSON)
             .content("""
-                {"email": "ana@example.com", "password": "%s"}
-                """.formatted(password));
+                {"email": "%s", "password": "%s"}
+                """.formatted(email, password));
+    }
+
+    private void expectRefreshRefused(MvcResult session) throws Exception {
+        mockMvc.perform(post("/api/v1/auth/refresh").cookie(cookie(session)))
+            .andExpect(status().isUnauthorized());
     }
 
     private MvcResult refresh(MvcResult session) throws Exception {
