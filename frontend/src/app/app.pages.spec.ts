@@ -98,8 +98,8 @@ describe('identifying the pages', () => {
   });
 
   it.each([
-    ['/login', 'Entrar', 'Que bom ter você de volta'],
-    ['/register', 'Criar conta', 'Crie a sua conta'],
+    ['/login', 'Entrar', 'Que bom te ver de novo'],
+    ['/register', 'Criar conta', 'Vamos começar'],
   ])('names the tab of %s and has its title as the heading', async (url, page, heading) => {
     await signedOut(url);
 

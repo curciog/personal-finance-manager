@@ -172,7 +172,7 @@ describe('opening the app', () => {
     await fail('/api/v1/auth/refresh', 401);
 
     // afterEach fails if the login asked for another renewal.
-    await shows('Que bom ter você de volta');
+    await shows('Que bom te ver de novo');
     expect(location.path()).toBe('/login?returnUrl=%2Faccounts');
     expect(text()).not.toContain(
       'Não foi possível falar com o serviço. Tente de novo daqui a pouco.',
@@ -221,7 +221,7 @@ describe('opening the app', () => {
 
   // Fills the login page and answers it. What the next page asks for is left to the test.
   const signIn = async (): Promise<void> => {
-    await shows('Que bom ter você de volta');
+    await shows('Que bom te ver de novo');
     // The title is there before the form is bound.
     await fixture.whenStable();
     for (const [type, value] of [
@@ -261,8 +261,8 @@ describe('opening the app', () => {
   });
 
   it.each([
-    ['/login', 'Que bom ter você de volta'],
-    ['/register', 'Crie a sua conta'],
+    ['/login', 'Que bom te ver de novo'],
+    ['/register', 'Vamos começar'],
   ])('shows %s when there is no session', async (url, title) => {
     open(url);
     await fail('/api/v1/auth/refresh', 401);
@@ -302,7 +302,7 @@ describe('opening the app', () => {
     open('/');
     await fail('/api/v1/auth/refresh', 401);
 
-    await shows('Que bom ter você de volta');
+    await shows('Que bom te ver de novo');
     expect(location.path()).toBe('/login');
   });
 
@@ -342,12 +342,12 @@ describe('opening the app', () => {
   it('still knows the page asked for after going to the register page and back', async () => {
     open('/accounts');
     await fail('/api/v1/auth/refresh', 401);
-    await shows('Que bom ter você de volta');
+    await shows('Que bom te ver de novo');
 
     link('Criar conta').click();
     await fail('/api/v1/auth/refresh', 401);
-    await shows('Crie a sua conta');
-    link('Já tenho conta').click();
+    await shows('Vamos começar');
+    link('Entrar').click();
     await fail('/api/v1/auth/refresh', 401);
     await signIn();
 
@@ -361,7 +361,7 @@ describe('opening the app', () => {
       pending.flush(null, { status: 401, statusText: 'Unauthorized' });
     }
     await fail('/api/v1/auth/refresh', 401);
-    await shows('Que bom ter você de volta');
+    await shows('Que bom te ver de novo');
     expect(location.path()).toBe('/login?returnUrl=%2Faccounts');
 
     await signIn();
@@ -375,7 +375,7 @@ describe('opening the app', () => {
     await fail('/api/v1/users/me', 401);
     await fail('/api/v1/auth/refresh', 401);
 
-    await shows('Que bom ter você de volta');
+    await shows('Que bom te ver de novo');
     expect(location.path()).toBe('/login?returnUrl=%2Faccounts');
   });
 
@@ -388,7 +388,7 @@ describe('opening the app', () => {
     }
     await fail('/api/v1/auth/refresh', 401);
 
-    await shows('Que bom ter você de volta');
+    await shows('Que bom te ver de novo');
     // The second failure must not take the login itself for the page to come back to.
     expect(location.path()).toBe('/login?returnUrl=%2Faccounts');
   });
@@ -403,7 +403,7 @@ describe('opening the app', () => {
     (await request('/api/v1/auth/logout')).flush(null);
 
     // afterEach fails if the login asked for a renewal.
-    await shows('Que bom ter você de volta');
+    await shows('Que bom te ver de novo');
     expect(location.path()).toBe('/login');
   });
 });

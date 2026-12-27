@@ -1,40 +1,69 @@
-<main class="login">
-  <app-brand />
+<app-sign-in-layout>
+  <form [formGroup]="form" (ngSubmit)="submit()">
+    <h1>Que bom te ver de novo</h1>
+    <p class="lead">Suas contas estão onde você deixou.</p>
+    @if (errorMessage()) {
+      <p class="refusal" role="alert">{{ errorMessage() }}</p>
+    }
 
-  <mat-card class="login-card">
-    <mat-card-header>
-      <h1 mat-card-title>Que bom ter você de volta</h1>
-      <mat-card-subtitle>Entre na sua conta</mat-card-subtitle>
-    </mat-card-header>
-
-    <mat-card-content>
-      <form [formGroup]="form" (ngSubmit)="submit()">
-        <mat-form-field>
-          <mat-label>E-mail</mat-label>
-          <input matInput type="email" formControlName="email" autocomplete="email" />
-          <mat-error>Confira o e-mail. Escreva como nome@exemplo.com.br.</mat-error>
-        </mat-form-field>
-
-        <mat-form-field>
-          <mat-label>Senha</mat-label>
-          <input
-            matInput
-            type="password"
-            formControlName="password"
-            autocomplete="current-password"
-          />
-          <mat-error>Escreva a sua senha.</mat-error>
-        </mat-form-field>
-
-        @if (errorMessage()) {
-          <p class="error" role="alert">{{ errorMessage() }}</p>
+    @let emailWrong = form.controls.email.touched && form.controls.email.invalid;
+    <div class="field" [class.wrong]="emailWrong">
+      <label for="email">E-mail</label>
+      <span class="control">
+        <input
+          id="email"
+          type="email"
+          formControlName="email"
+          autocomplete="email"
+          placeholder="voce@exemplo.com.br"
+          required
+          aria-describedby="email-help"
+          [attr.aria-invalid]="emailWrong"
+        />
+      </span>
+      <!-- Always there, so that a screen reader announces what shows up in it. -->
+      <p id="email-help" class="help" aria-live="polite">
+        @if (emailWrong) {
+          Confira o e-mail. Escreva como nome@exemplo.com.br.
         }
+      </p>
+    </div>
 
-        <button mat-flat-button type="submit" [disabled]="loading()">
-          {{ loading() ? 'Entrando...' : 'Entrar' }}
+    @let passwordWrong = form.controls.password.touched && form.controls.password.invalid;
+    <div class="field" [class.wrong]="passwordWrong">
+      <label for="password">Senha</label>
+      <span class="control">
+        <input
+          id="password"
+          [type]="passwordShown() ? 'text' : 'password'"
+          formControlName="password"
+          autocomplete="current-password"
+          required
+          aria-describedby="password-help"
+          [attr.aria-invalid]="passwordWrong"
+        />
+        <button
+          class="reveal"
+          type="button"
+          [attr.aria-pressed]="passwordShown()"
+          (click)="passwordShown.set(!passwordShown())"
+        >
+          Mostrar
         </button>
-        <a mat-button routerLink="/register" queryParamsHandling="preserve">Criar conta</a>
-      </form>
-    </mat-card-content>
-  </mat-card>
-</main>
+      </span>
+      <p id="password-help" class="help" aria-live="polite">
+        @if (passwordWrong) {
+          Escreva a sua senha.
+        }
+      </p>
+    </div>
+
+    <button class="submit" type="submit" [attr.aria-disabled]="loading()">
+      {{ loading() ? 'Entrando...' : 'Entrar' }}
+    </button>
+    <p class="other">
+      Primeira vez aqui?
+      <a routerLink="/register" queryParamsHandling="preserve">Criar conta</a>
+    </p>
+  </form>
+</app-sign-in-layout>

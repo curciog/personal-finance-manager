@@ -1,6 +1,6 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { TestBed } from '@angular/core/testing';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { RegisterPage } from './register.page';
 
@@ -86,9 +86,10 @@ describe('RegisterPage', () => {
       );
     await fixture.whenStable();
 
-    expect(element.querySelector('mat-error')?.textContent?.trim()).toBe(
-      'Essa senha é muito comum. Escolha outra.',
-    );
+    // Sent without the field ever being left, as with Enter, and the error still shows.
+    const help = element.querySelector('#password-help')!;
+    expect(help.textContent!.trim()).toBe('Essa senha é muito comum. Escolha outra.');
+    expect(help.closest('.field')!.classList).toContain('wrong');
     expect(element.querySelector('[role="alert"]')).toBeNull();
 
     fixture.componentInstance.form.controls.password.setValue('another-password');
@@ -129,5 +130,104 @@ describe('RegisterPage', () => {
     expect(page.errorMessage()).toBe(
       'Conta criada, mas a página não abriu. Recarregue a página e entre.',
     );
+  });
+
+  describe('the screen', () => {
+    let fixture: ComponentFixture<RegisterPage>;
+    let element: HTMLElement;
+
+    beforeEach(async () => {
+      fixture = TestBed.createComponent(RegisterPage);
+      element = fixture.nativeElement;
+      await fixture.whenStable();
+    });
+
+    const text = (selector: string): string =>
+      element.querySelector(selector)!.textContent!.replace(/\s+/g, ' ').trim();
+    const input = (id: string): HTMLInputElement => element.querySelector('#' + id)!;
+    const links = (): [string, string | null][] =>
+      [...element.querySelectorAll('a')].map((link) => [
+        link.textContent!.trim(),
+        link.getAttribute('href'),
+      ]);
+    const type = (id: string, value: string): void => {
+      input(id).value = value;
+      input(id).dispatchEvent(new Event('input'));
+    };
+    const leave = async (id: string): Promise<void> => {
+      input(id).dispatchEvent(new Event('blur'));
+      await fixture.whenStable();
+    };
+    const send = async (): Promise<void> => {
+      element.querySelector<HTMLButtonElement>('button[type=submit]')!.click();
+      await fixture.whenStable();
+    };
+    // Whether the field is marked as wrong, for the eyes and for a screen reader, and what it says.
+    const field = (id: string): [boolean, string | null, string] => [
+      input(id).closest('.field')!.classList.contains('wrong'),
+      input(id).getAttribute('aria-invalid'),
+      text('#' + input(id).getAttribute('aria-describedby')),
+    ];
+
+    it('has the texts and the three fields that were asked for', () => {
+      expect(text('main h1')).toBe('Vamos começar');
+      expect(text('.lead')).toBe('Três campos e você já pode anotar.');
+      expect(
+        [...element.querySelectorAll('label')].map((l) => [l.textContent!.trim(), l.control?.id]),
+      ).toEqual([
+        ['Seu nome ou apelido', 'name'],
+        ['E-mail', 'email'],
+        ['Senha', 'password'],
+      ]);
+      expect(text('.other')).toBe('Já usa o Lápis? Entrar');
+      expect(links()).toEqual([['Entrar', '/login']]);
+    });
+
+    it('says the rule of the password from the start, and marks it when broken', async () => {
+      const rule = 'Use pelo menos 8 caracteres.';
+      expect(field('password')).toEqual([false, 'false', rule]);
+
+      type('password', 'short');
+      await leave('password');
+
+      expect(field('password')).toEqual([true, 'true', rule]);
+    });
+
+    it('marks every field left empty when the form is sent', async () => {
+      await send();
+
+      expect(field('name')).toEqual([true, 'true', 'Escreva o seu nome.']);
+      expect(field('email')[0]).toBe(true);
+      expect(field('password')[0]).toBe(true);
+    });
+
+    it('shows the password while "Mostrar" is pressed, without sending the form', async () => {
+      const reveal = element.querySelector<HTMLButtonElement>('.reveal')!;
+      const state = (): [string, string | null] => [
+        input('password').type,
+        reveal.getAttribute('aria-pressed'),
+      ];
+      expect(reveal.textContent!.trim()).toBe('Mostrar');
+      expect(state()).toEqual(['password', 'false']);
+      expect(input('password').getAttribute('autocomplete')).toBe('new-password');
+
+      reveal.click();
+      await fixture.whenStable();
+      expect(state()).toEqual(['text', 'true']);
+
+      reveal.click();
+      await fixture.whenStable();
+      expect(state()).toEqual(['password', 'false']);
+    });
+
+    it('has the drawings of the kit in the page, hidden from screen readers', () => {
+      const drawings = [...element.querySelectorAll('app-sign-in-drawings svg')];
+
+      expect(drawings.map((svg) => svg.getAttribute('class'))).toEqual(['on-computer', 'on-phone']);
+      expect(drawings.map((svg) => svg.getAttribute('aria-hidden'))).toEqual(['true', 'true']);
+      expect(element.querySelector('img')).toBeNull();
+      expect(text('.phrase')).toBe('Suas contas, na ponta do lápis.');
+      expect(element.querySelector('mat-form-field, mat-card, [mat-flat-button]')).toBeNull();
+    });
   });
 });

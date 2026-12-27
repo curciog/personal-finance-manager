@@ -1,27 +1,15 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, inject, signal } from '@angular/core';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { MatButtonModule } from '@angular/material/button';
-import { MatCardModule } from '@angular/material/card';
-import { MatFormFieldModule } from '@angular/material/form-field';
-import { MatInputModule } from '@angular/material/input';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { AuthService } from '../../core/auth/auth.service';
-import { BrandComponent } from '../../shared/brand.component';
 import { appUrl } from '../../core/auth/return-url';
 import { tooManyAttemptsMessage } from '../../core/auth/too-many-attempts';
+import { SignInLayout } from './sign-in.layout';
 
 @Component({
   selector: 'app-login-page',
-  imports: [
-    ReactiveFormsModule,
-    RouterLink,
-    BrandComponent,
-    MatButtonModule,
-    MatCardModule,
-    MatFormFieldModule,
-    MatInputModule,
-  ],
+  imports: [ReactiveFormsModule, RouterLink, SignInLayout],
   templateUrl: './login.page.html',
   styleUrl: './login.page.scss',
 })
@@ -35,6 +23,7 @@ export class LoginPage {
     password: ['', Validators.required],
   });
   readonly loading = signal(false);
+  readonly passwordShown = signal(false);
   readonly errorMessage = signal('');
 
   submit(): void {

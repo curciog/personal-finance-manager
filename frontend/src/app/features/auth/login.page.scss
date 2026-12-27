@@ -1,47 +1,177 @@
-// The name of the app above the card, both in the middle of the screen.
-.login {
-  box-sizing: border-box;
-  min-height: 100vh;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 24px;
-  padding: 16px;
-}
-
-.login-card {
+// The form of the two sign-in screens, inside their layout. Sizes of referencia/entrar.css.
+form {
   width: 100%;
-  max-width: 400px;
-  padding: 16px;
+  max-width: 368px;
 }
 
-// The card styles the heading, except for the margin the browser gives it.
-// The sizes of the sign-in screens of the Lápis kit.
-app-brand {
-  width: 141px;
-  height: 64px;
-}
-
-@media (max-width: 820px) {
-  app-brand {
-    width: 102px;
-    height: 46px;
-  }
+h1,
+p {
+  margin: 0;
 }
 
 h1 {
-  margin: 0;
+  font-family: var(--fonte-titulo);
+  font-size: 32px;
+  font-weight: 700;
+  line-height: 38px;
+  letter-spacing: -0.01em;
 }
 
-form {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  margin-top: 24px;
+.lead {
+  margin: 6px 0 28px;
+  color: var(--tinta-2);
 }
 
-.error {
+// Why the form was not accepted.
+.refusal {
+  margin: -10px 0 18px;
+  color: var(--erro);
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 22px;
+}
+
+.field {
+  margin-bottom: 18px;
+}
+
+label {
+  display: block;
+  margin-bottom: 6px;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 20px;
+}
+
+.control {
+  position: relative;
+  display: block;
+}
+
+input,
+button {
   margin: 0;
-  color: var(--mat-sys-error);
+  font: inherit;
+  color: inherit;
+}
+
+:focus-visible {
+  outline: 2px solid var(--acento);
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+
+input {
+  box-sizing: border-box;
+  width: 100%;
+  height: 48px;
+  padding: 0 14px;
+  border: 1px solid var(--linha-2);
+  border-radius: 10px;
+  background: var(--folha-clara);
+  caret-color: var(--acento);
+
+  &::placeholder {
+    color: var(--tinta-3);
+    opacity: 1;
+  }
+
+  &:focus {
+    outline: 2px solid var(--acento);
+    outline-offset: -1px;
+    border-color: var(--acento);
+    border-radius: 10px;
+  }
+}
+
+// Stays after the focus, so that a field with a mistake keeps its red border while being fixed.
+.wrong .control input {
+  border-color: var(--erro);
+}
+
+.control:has(.reveal) input {
+  padding-right: 92px;
+}
+
+.reveal {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  height: 44px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--acento);
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+
+  // The word stays the same, so this is what shows that the password is in sight.
+  &[aria-pressed='true'] {
+    background: var(--acento-claro);
+  }
+}
+
+.help {
+  margin-top: 6px;
+  color: var(--tinta-2);
+  font-size: 14px;
+  line-height: 20px;
+}
+
+.wrong .help {
+  color: var(--erro);
+}
+
+.submit {
+  width: 100%;
+  height: 50px;
+  margin-top: 8px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--botao);
+  color: var(--botao-texto);
+  font-weight: 600;
+  cursor: pointer;
+
+  &:hover {
+    background: var(--botao-sobre);
+  }
+
+  // Not disabled, which would drop the focus of who sent the form with the keyboard.
+  &[aria-disabled='true'] {
+    opacity: 0.72;
+    cursor: progress;
+  }
+}
+
+// The way to the other screen.
+.other {
+  margin-top: 18px;
+  color: var(--tinta-2);
+
+  a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    padding: 0 4px;
+    color: var(--acento);
+    font-weight: 600;
+  }
+}
+
+@container sign-in (max-width: 820px) {
+  form {
+    max-width: 420px;
+  }
+
+  h1 {
+    font-size: 28px;
+    line-height: 34px;
+  }
+
+  .lead {
+    margin-bottom: 20px;
+  }
 }
