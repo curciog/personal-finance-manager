@@ -151,6 +151,37 @@ class AuthRateLimiterTest {
         assertDoesNotThrow(() -> limiter.countRegistration("2001:db8:0:2::7"));
     }
 
+    @Test
+    void countsAnIpv4WrittenAsIpv6WithTheSameIpv4() {
+        fail("ana@example.com", "::ffff:1.1.1.1", 2);
+        fail("ana@example.com", "1.1.1.1", 1);
+
+        retryAfter("ana@example.com", "1.1.1.1");
+        retryAfter("ana@example.com", "::ffff:1.1.1.1");
+        assertDoesNotThrow(() -> limiter.countLogin("ana@example.com", "::ffff:2.2.2.2"));
+
+        limiter.countRegistration("::ffff:1.1.1.1");
+        limiter.countRegistration("1.1.1.1");
+
+        assertThrows(TooManyAttemptsException.class,
+            () -> limiter.countRegistration("::ffff:1.1.1.1"));
+        assertDoesNotThrow(() -> limiter.countRegistration("::ffff:2.2.2.2"));
+    }
+
+    @Test
+    void countsATextThatIsNotAnAddress() {
+        fail("ana@example.com", "unknown", 3);
+
+        retryAfter("ana@example.com", "unknown");
+        assertDoesNotThrow(() -> limiter.countLogin("ana@example.com", "not:an:address"));
+
+        limiter.countRegistration("unknown");
+        limiter.countRegistration("unknown");
+
+        assertThrows(TooManyAttemptsException.class, () -> limiter.countRegistration("unknown"));
+        assertDoesNotThrow(() -> limiter.countRegistration("not:an:address"));
+    }
+
     private void fail(String email, String ip, int times) {
         for (int i = 0; i < times; i++) {
             limiter.countLogin(email, ip);

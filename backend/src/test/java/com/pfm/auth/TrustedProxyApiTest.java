@@ -41,6 +41,13 @@ class TrustedProxyApiTest {
         assertEquals(429, register("fifth@example.com", "198.51.100.2, 203.0.113.3"));
     }
 
+    @Test
+    void countsTheClientsOfAnIpv6NetworkAsOne() throws Exception {
+        assertEquals(201, register("sixth@example.com", "2001:db8:0:1::7"));
+
+        assertEquals(429, register("seventh@example.com", "2001:db8:0:1::8"));
+    }
+
     private int register(String email, String forwardedFor) throws IOException, InterruptedException {
         HttpRequest request = HttpRequest
             .newBuilder(URI.create("http://127.0.0.1:" + port + "/api/v1/auth/register"))
