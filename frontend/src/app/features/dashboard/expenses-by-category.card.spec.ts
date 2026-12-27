@@ -70,7 +70,7 @@ describe('ExpensesByCategoryCard', () => {
     });
     expect(chart()!.options.plugins!.legend!.display).toBe(false);
     expect(chart()!.canvas.getAttribute('aria-label')).toContain(
-      'The list that follows has the values.',
+      'A lista a seguir traz os valores.',
     );
   });
 
@@ -87,7 +87,7 @@ describe('ExpensesByCategoryCard', () => {
   it('says there are no expenses, in place of the chart', async () => {
     await create([]);
 
-    expect(text()).toContain('No expenses in this month.');
+    expect(text()).toContain('Nenhum gasto neste mês.');
     expect(chart()).toBeUndefined();
     expect(fixture.nativeElement.querySelector('ul')).toBeNull();
   });

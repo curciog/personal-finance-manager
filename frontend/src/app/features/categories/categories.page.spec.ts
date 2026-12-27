@@ -33,7 +33,7 @@ describe('CategoriesPage', () => {
     [...fixture.nativeElement.querySelectorAll('section')].map((section: HTMLElement) => ({
       title: section.querySelector('h2')!.textContent!.trim(),
       names: [...section.querySelectorAll('tbody .mat-column-name')].map((cell) =>
-        cell.textContent!.replace('Default', '').trim(),
+        cell.textContent!.replace('Padrão', '').trim(),
       ),
     }));
   const rows = (): string[] =>
@@ -82,8 +82,8 @@ describe('CategoriesPage', () => {
       expect(table()).toBeNull();
       const lists = [...fixture.nativeElement.querySelectorAll('section ul')];
       expect(lists.map((list: HTMLElement) => parts(list, '.name'))).toEqual([
-        ['Food Default', 'Pets'],
-        ['Salary Default'],
+        ['Food Padrão', 'Pets'],
+        ['Salary Padrão'],
       ]);
       expect(items().map((item) => parts(item, 'mat-icon')[0])).toEqual([
         'restaurant',
@@ -91,9 +91,9 @@ describe('CategoriesPage', () => {
         'restaurant',
       ]);
       expect(items().map((item) => parts(item, '.details')[0])).toEqual([
-        'Active',
-        'Inactive',
-        'Active',
+        'Em uso',
+        'Arquivada',
+        'Em uso',
       ]);
       expect(items()[0].querySelector<HTMLElement>('.circle')!.style.backgroundColor).toBe(
         'rgb(239, 108, 0)',
@@ -109,7 +109,7 @@ describe('CategoriesPage', () => {
       api.expectOne('/api/v1/categories/1/deactivate').flush({ ...food, active: false });
       await fixture.whenStable();
 
-      expect(parts(items()[0], '.details')).toEqual(['Inactive']);
+      expect(parts(items()[0], '.details')).toEqual(['Arquivada']);
     });
 
     it.each([
@@ -128,16 +128,16 @@ describe('CategoriesPage', () => {
     await receiveCategories([food, salary, pets]);
 
     expect(sections()).toEqual([
-      { title: 'Expenses', names: ['Food', 'Pets'] },
-      { title: 'Income', names: ['Salary'] },
+      { title: 'Gastos', names: ['Food', 'Pets'] },
+      { title: 'Receitas', names: ['Salary'] },
     ]);
   });
 
   it('shows a message when there are no categories', async () => {
     await receiveCategories([]);
 
-    expect(text()).toContain('You do not have any categories yet.');
-    expect(text()).not.toContain('Could not load your categories.');
+    expect(text()).toContain('Nenhuma categoria ainda. Comece em Nova categoria.');
+    expect(text()).not.toContain('As categorias não carregaram.');
     expect(sections()).toEqual([]);
   });
 
@@ -160,8 +160,8 @@ describe('CategoriesPage', () => {
     api.expectOne('/api/v1/categories').flush(null, { status: 500, statusText: 'Server Error' });
     await fixture.whenStable();
 
-    expect(text()).toContain('Could not load your categories.');
-    expect(text()).not.toContain('You do not have any categories yet.');
+    expect(text()).toContain('As categorias não carregaram.');
+    expect(text()).not.toContain('Nenhuma categoria ainda. Comece em Nova categoria.');
   });
 
   it('sends only one request when the button is clicked twice', async () => {
@@ -189,8 +189,8 @@ describe('CategoriesPage', () => {
     api.expectOne('/api/v1/categories/1/deactivate').flush({ ...food, active: false });
     await fixture.whenStable();
 
-    expect(rows()[0]).toContain('Inactive');
-    expect(rows()[0]).toContain('Reactivate');
+    expect(rows()[0]).toContain('Arquivada');
+    expect(rows()[0]).toContain('Voltar a usar');
     expect(rows().slice(1)).toEqual(otherRows);
     expect(buttons().map((button) => button.disabled)).toEqual([false, false, false]);
   });
@@ -206,8 +206,8 @@ describe('CategoriesPage', () => {
     await fixture.whenStable();
 
     expect(openSnackBar).toHaveBeenCalledWith(
-      'Could not reactivate the category. Please try again.',
-      'Close',
+      'A categoria não voltou para a lista. Tente de novo.',
+      'Fechar',
       { duration: 5000 },
     );
     expect(rows()[1]).toBe(petsRow);

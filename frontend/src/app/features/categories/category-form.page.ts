@@ -13,26 +13,26 @@ import { Subscription } from 'rxjs';
 import { CategoryService, CategoryType } from './category.service';
 
 const ICONS: { value: string; label: string }[] = [
-  { value: 'restaurant', label: 'Food' },
-  { value: 'local_cafe', label: 'Coffee' },
-  { value: 'directions_bus', label: 'Bus' },
-  { value: 'directions_car', label: 'Car' },
-  { value: 'flight', label: 'Travel' },
-  { value: 'home', label: 'Home' },
-  { value: 'receipt_long', label: 'Bills' },
-  { value: 'medical_services', label: 'Health' },
-  { value: 'fitness_center', label: 'Fitness' },
-  { value: 'school', label: 'Education' },
-  { value: 'sports_esports', label: 'Games' },
-  { value: 'shopping_bag', label: 'Shopping' },
-  { value: 'redeem', label: 'Gift' },
-  { value: 'pets', label: 'Pets' },
-  { value: 'child_care', label: 'Children' },
-  { value: 'payments', label: 'Money' },
-  { value: 'work', label: 'Work' },
-  { value: 'savings', label: 'Savings' },
-  { value: 'trending_up', label: 'Investments' },
-  { value: 'more_horiz', label: 'Other' },
+  { value: 'restaurant', label: 'Alimentação' },
+  { value: 'local_cafe', label: 'Café' },
+  { value: 'directions_bus', label: 'Ônibus' },
+  { value: 'directions_car', label: 'Carro' },
+  { value: 'flight', label: 'Viagem' },
+  { value: 'home', label: 'Casa' },
+  { value: 'receipt_long', label: 'Contas' },
+  { value: 'medical_services', label: 'Saúde' },
+  { value: 'fitness_center', label: 'Academia' },
+  { value: 'school', label: 'Educação' },
+  { value: 'sports_esports', label: 'Jogos' },
+  { value: 'shopping_bag', label: 'Compras' },
+  { value: 'redeem', label: 'Presente' },
+  { value: 'pets', label: 'Animais' },
+  { value: 'child_care', label: 'Crianças' },
+  { value: 'payments', label: 'Dinheiro' },
+  { value: 'work', label: 'Trabalho' },
+  { value: 'savings', label: 'Poupança' },
+  { value: 'trending_up', label: 'Investimentos' },
+  { value: 'more_horiz', label: 'Outro' },
 ];
 
 @Component({
@@ -161,12 +161,12 @@ export class CategoryFormPage {
     if (status === 409) {
       // The API uses 409 for both cases and only the detail text tells them apart.
       return error?.detail === 'The data was changed by another request'
-        ? 'This category was changed at the same time. Please reload and try again.'
-        : 'A category with this name already exists for this type.';
+        ? 'Essa categoria mudou ao mesmo tempo. Recarregue a página e tente de novo.'
+        : 'Já existe uma categoria com esse nome.';
     }
     return status === 0 || status >= 500
-      ? 'Could not reach the service. Please try again later.'
-      : 'Could not save the category. Check the data and try again.';
+      ? 'Não foi possível falar com o serviço. Tente de novo daqui a pouco.'
+      : 'A categoria não foi salva. Confira os dados e tente de novo.';
   }
 
   private async openList(): Promise<void> {
@@ -177,7 +177,7 @@ export class CategoryFormPage {
       this.location.replaceState(`/categories/${this.id()}/edit`);
       this.saving.set(false);
       this.errorMessage.set(
-        'Category saved, but the list could not be opened. Please reload and open Categories.',
+        'Categoria salva, mas a lista não abriu. Recarregue a página e abra Categorias.',
       );
     }
   }

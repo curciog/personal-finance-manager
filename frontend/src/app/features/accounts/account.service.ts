@@ -5,11 +5,11 @@ import { Observable } from 'rxjs';
 export type AccountType = 'CHECKING' | 'SAVINGS' | 'CASH' | 'INVESTMENT' | 'OTHER';
 
 export const ACCOUNT_TYPE_LABELS: Record<AccountType, string> = {
-  CHECKING: 'Checking',
-  SAVINGS: 'Savings',
-  CASH: 'Cash',
-  INVESTMENT: 'Investment',
-  OTHER: 'Other',
+  CHECKING: 'Corrente',
+  SAVINGS: 'Poupança',
+  CASH: 'Dinheiro',
+  INVESTMENT: 'Investimento',
+  OTHER: 'Outra',
 };
 
 export interface Account {

@@ -64,12 +64,12 @@ export class RegisterPage {
         }
         this.errorMessage.set(
           error.status === 409
-            ? 'This email is already registered.'
+            ? 'Esse e-mail já tem cadastro. Entre ou use outro.'
             : error.status === 429
               ? tooManyAttemptsMessage(error)
               : error.status === 0 || error.status >= 500
-                ? 'Could not reach the service. Please try again later.'
-                : 'Could not create your account. Check the data and try again.',
+                ? 'Não foi possível falar com o serviço. Tente de novo daqui a pouco.'
+                : 'A conta não foi criada. Confira os dados e tente de novo.',
         );
       },
     });
@@ -79,9 +79,7 @@ export class RegisterPage {
     const opened = await this.router.navigate(['/']).catch(() => false);
     if (!opened) {
       this.loading.set(false);
-      this.errorMessage.set(
-        'Account created, but the page could not be opened. Please reload and sign in.',
-      );
+      this.errorMessage.set('Conta criada, mas a página não abriu. Recarregue a página e entre.');
     }
   }
 }

@@ -66,19 +66,19 @@ describe('DashboardPage for someone who is starting', () => {
   it('shows only a welcome and the way to the first account, without any account', async () => {
     await open(noAccount);
 
-    expect(find('h1')!.textContent).toBe('Welcome!');
-    expect(linkTo('Create your first account')).toBe('/accounts/new');
+    expect(find('h1')!.textContent).toBe('Boas-vindas!');
+    expect(linkTo('Adicionar a primeira conta')).toBe('/accounts/new');
     expect(text()).not.toContain('R$');
     expect(find('mat-card')).toBeNull();
     expect(find('.months')).toBeNull();
     expect(find('app-recent-transactions-card')).toBeNull();
-    expect(linkTo('Add your first transaction')).toBeUndefined();
+    expect(linkTo('Anotar o primeiro lançamento')).toBeUndefined();
   });
 
   it('shows neither zeros nor a welcome before the answer', () => {
     expect(find('mat-spinner')).not.toBeNull();
     expect(text()).not.toContain('R$');
-    expect(text()).not.toContain('Welcome');
+    expect(text()).not.toContain('Boas-vindas');
     expect(find('app-recent-transactions-card')).toBeNull();
 
     dashboard();
@@ -88,25 +88,25 @@ describe('DashboardPage for someone who is starting', () => {
     await open(noTransaction);
 
     expect(cards()).toBe(4);
-    expect(linkTo('Add your first transaction')).toBe('/transactions/new');
+    expect(linkTo('Anotar o primeiro lançamento')).toBe('/transactions/new');
     // Before the cards, so that a phone does not leave it out of the screen.
     expect(find('.invite')!.nextElementSibling).toBe(find('.cards'));
     expect(find('.charts')).toBeNull();
     expect(find('app-recent-transactions-card')).toBeNull();
-    expect(text()).not.toContain('Welcome');
+    expect(text()).not.toContain('Boas-vindas');
   });
 
   it('keeps inviting while another month loads, and when it fails', async () => {
     await open(noTransaction);
 
-    find('button[aria-label="Previous month"]')!.click();
+    find('button[aria-label="Mês anterior"]')!.click();
     fixture.detectChanges();
-    expect(linkTo('Add your first transaction')).toBe('/transactions/new');
+    expect(linkTo('Anotar o primeiro lançamento')).toBe('/transactions/new');
 
     dashboard().flush(null, failure);
     await fixture.whenStable();
-    expect(text()).toContain('Could not load the dashboard.');
-    expect(linkTo('Add your first transaction')).toBe('/transactions/new');
+    expect(text()).toContain('O resumo não carregou.');
+    expect(linkTo('Anotar o primeiro lançamento')).toBe('/transactions/new');
   });
 
   it('shows the whole dashboard when there are transactions', async () => {
@@ -115,8 +115,8 @@ describe('DashboardPage for someone who is starting', () => {
 
     expect(cards()).toBe(4);
     expect(find('.charts')).not.toBeNull();
-    expect(linkTo('Add your first transaction')).toBeUndefined();
-    expect(text()).not.toContain('Welcome');
+    expect(linkTo('Anotar o primeiro lançamento')).toBeUndefined();
+    expect(text()).not.toContain('Boas-vindas');
   });
 
   it('shows the error, and no welcome or invitation, when the first load fails', async () => {
@@ -125,10 +125,10 @@ describe('DashboardPage for someone who is starting', () => {
     recent().flush(null, failure);
     await fixture.whenStable();
 
-    expect(text()).toContain('Could not load the dashboard.');
-    expect(text()).not.toContain('Welcome');
-    expect(linkTo('Create your first account')).toBeUndefined();
-    expect(linkTo('Add your first transaction')).toBeUndefined();
+    expect(text()).toContain('O resumo não carregou.');
+    expect(text()).not.toContain('Boas-vindas');
+    expect(linkTo('Adicionar a primeira conta')).toBeUndefined();
+    expect(linkTo('Anotar o primeiro lançamento')).toBeUndefined();
   });
 
   it('guides after all when trying again works', async () => {
@@ -139,6 +139,6 @@ describe('DashboardPage for someone who is starting', () => {
     find('[role=alert] button')!.click();
     await open(noAccount);
 
-    expect(find('h1')!.textContent).toBe('Welcome!');
+    expect(find('h1')!.textContent).toBe('Boas-vindas!');
   });
 });

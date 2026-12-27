@@ -52,10 +52,10 @@ export class LoginPage {
         this.loading.set(false);
         this.errorMessage.set(
           error.status === 401
-            ? 'Invalid email or password.'
+            ? 'E-mail ou senha não conferem. Tente de novo.'
             : error.status === 429
               ? tooManyAttemptsMessage(error)
-              : 'Something went wrong. Please try again.',
+              : 'Algo deu errado. Tente de novo.',
         );
       },
     });
@@ -67,7 +67,7 @@ export class LoginPage {
     const opened = await this.router.navigateByUrl(asked).catch(() => false);
     if (!opened) {
       this.loading.set(false);
-      this.errorMessage.set('Signed in, but the page could not be opened. Please reload.');
+      this.errorMessage.set('Você entrou, mas a página não abriu. Recarregue a página.');
     }
   }
 }

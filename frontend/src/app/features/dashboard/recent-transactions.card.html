@@ -1,21 +1,21 @@
 <mat-card appearance="outlined">
   <mat-card-content>
     <div class="header">
-      <h2>Recent transactions</h2>
-      <a mat-button routerLink="/transactions">View all</a>
+      <h2>Últimos lançamentos</h2>
+      <a mat-button routerLink="/transactions">Ver todos</a>
     </div>
 
     @if (status() === 'loading') {
       <div class="message">
-        <mat-spinner diameter="32" aria-label="Loading recent transactions" />
+        <mat-spinner diameter="32" aria-label="Carregando os últimos lançamentos" />
       </div>
     } @else if (status() === 'error') {
       <div class="message" role="alert">
-        <p>Could not load the recent transactions.</p>
-        <button mat-stroked-button type="button" (click)="load()">Try again</button>
+        <p>Os últimos lançamentos não carregaram.</p>
+        <button mat-stroked-button type="button" (click)="load()">Tentar de novo</button>
       </div>
     } @else if (transactions().length === 0) {
-      <p class="message">No transactions up to today.</p>
+      <p class="message">Nenhum lançamento até hoje.</p>
     } @else {
       <ul>
         @for (transaction of transactions(); track transaction.id) {

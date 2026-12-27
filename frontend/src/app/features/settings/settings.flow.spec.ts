@@ -52,7 +52,7 @@ describe('changing the password in the app', () => {
     await fixture.whenStable();
 
     expect(element.querySelector('mat-error')?.textContent?.trim()).toBe(
-      'Current password is incorrect.',
+      'A senha atual não confere. Tente de novo.',
     );
     expect(TestBed.inject(Router).url).toBe('/settings');
     expect(TestBed.inject(AuthService).accessToken).toBe('token');

@@ -1,15 +1,15 @@
 <mat-toolbar class="header">
   @if (isMobile()) {
-    <button mat-icon-button type="button" aria-label="Open menu" (click)="drawer.toggle()">
+    <button mat-icon-button type="button" aria-label="Abrir menu" (click)="drawer.toggle()">
       <mat-icon>menu</mat-icon>
     </button>
   }
   <span>Lápis</span>
   <span class="spacer"></span>
-  <a class="user" routerLink="/settings" [attr.aria-label]="auth.user()?.name + ', settings'">{{
+  <a class="user" routerLink="/settings" [attr.aria-label]="auth.user()?.name + ', ajustes'">{{
     auth.user()?.name
   }}</a>
-  <button mat-icon-button type="button" aria-label="Sign out" (click)="logout()">
+  <button mat-icon-button type="button" aria-label="Sair" (click)="logout()">
     <mat-icon>logout</mat-icon>
   </button>
 </mat-toolbar>
@@ -27,7 +27,7 @@
         (click)="isMobile() && drawer.close()"
       >
         <mat-icon matListItemIcon>dashboard</mat-icon>
-        <span matListItemTitle>Dashboard</span>
+        <span matListItemTitle>Resumo</span>
       </a>
       <a
         mat-list-item
@@ -38,7 +38,7 @@
         (click)="isMobile() && drawer.close()"
       >
         <mat-icon matListItemIcon>account_balance</mat-icon>
-        <span matListItemTitle>Accounts</span>
+        <span matListItemTitle>Contas</span>
       </a>
       <a
         mat-list-item
@@ -49,7 +49,7 @@
         (click)="isMobile() && drawer.close()"
       >
         <mat-icon matListItemIcon>category</mat-icon>
-        <span matListItemTitle>Categories</span>
+        <span matListItemTitle>Categorias</span>
       </a>
       <a
         mat-list-item
@@ -60,7 +60,7 @@
         (click)="isMobile() && drawer.close()"
       >
         <mat-icon matListItemIcon>receipt_long</mat-icon>
-        <span matListItemTitle>Transactions</span>
+        <span matListItemTitle>Lançamentos</span>
       </a>
     </mat-nav-list>
   </mat-sidenav>

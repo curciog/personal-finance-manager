@@ -131,14 +131,14 @@ describe('CategoryFormPage', () => {
     api.expectOne('/api/v1/categories/1').flush(null, { status: 404, statusText: 'Not Found' });
     await fixture.whenStable();
 
-    expect(text()).toContain('Category not found.');
+    expect(text()).toContain('Categoria não encontrada.');
   });
 
   it('can try again when the category cannot be loaded', async () => {
     createPage('1');
     api.expectOne('/api/v1/categories/1').flush(null, { status: 500, statusText: 'Error' });
     await fixture.whenStable();
-    expect(text()).toContain('Could not load the category.');
+    expect(text()).toContain('A categoria não carregou.');
 
     element('.message button').click();
     api.expectOne('/api/v1/categories/1').flush(saved);
@@ -168,10 +168,10 @@ describe('CategoryFormPage', () => {
   });
 
   it.each([
-    [400, 'Could not save the category. Check the data and try again.'],
-    [409, 'A category with this name already exists for this type.'],
-    [0, 'Could not reach the service. Please try again later.'],
-    [500, 'Could not reach the service. Please try again later.'],
+    [400, 'A categoria não foi salva. Confira os dados e tente de novo.'],
+    [409, 'Já existe uma categoria com esse nome.'],
+    [0, 'Não foi possível falar com o serviço. Tente de novo daqui a pouco.'],
+    [500, 'Não foi possível falar com o serviço. Tente de novo daqui a pouco.'],
   ])('releases the button and explains a %s response', async (status, message) => {
     createPage();
     page.form.setValue(data);
@@ -197,9 +197,9 @@ describe('CategoryFormPage', () => {
     await vi.waitFor(() => expect(page.saving()).toBe(false));
     await fixture.whenStable();
 
-    expect(element('h1').textContent).toContain('Edit category');
+    expect(element('h1').textContent).toContain('Editar categoria');
     expect(TestBed.inject(Location).path()).toBe('/categories/1/edit');
-    expect(text()).toContain('Category saved, but the list could not be opened.');
+    expect(text()).toContain('Categoria salva, mas a lista não abriu.');
 
     // Saving again must change the category already created, without its type.
     page.save();
@@ -257,7 +257,7 @@ describe('CategoryFormPage', () => {
 
     expect(submitButton().disabled).toBe(false);
     expect(page.errorMessage()).toBe(
-      'This category was changed at the same time. Please reload and try again.',
+      'Essa categoria mudou ao mesmo tempo. Recarregue a página e tente de novo.',
     );
   });
 

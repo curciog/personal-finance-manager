@@ -101,14 +101,14 @@ describe('TransactionsPage address', () => {
     element().querySelector<HTMLButtonElement>(selector)!.click();
     await harness.fixture.whenStable();
   };
-  const press = async (label: 'Apply' | 'Clear'): Promise<void> => {
+  const press = async (label: 'Aplicar' | 'Limpar'): Promise<void> => {
     [...element().querySelectorAll('button')]
       .find((button) => button.textContent!.trim() === label)!
       .click();
     await harness.fixture.whenStable();
   };
-  const nextPage = (): Promise<void> => click('button[aria-label="Next page"]');
-  const previousPage = (): Promise<void> => click('button[aria-label="Previous page"]');
+  const nextPage = (): Promise<void> => click('button[aria-label="Próxima página"]');
+  const previousPage = (): Promise<void> => click('button[aria-label="Página anterior"]');
   const pageSize = async (size: number): Promise<void> =>
     (await loader().getHarness(MatPaginatorHarness)).setPageSize(size);
 
@@ -155,11 +155,11 @@ describe('TransactionsPage address', () => {
 
     expect([dateInput('from').value, dateInput('to').value]).toEqual(['2026-01-01', '2026-01-31']);
     expect([await chosen('accountId'), await chosen('categoryId'), await chosen('type')]).toEqual([
-      'Old bank (inactive)',
-      'Food (inactive)',
-      'Expense',
+      'Old bank (arquivada)',
+      'Food (arquivada)',
+      'Gasto',
     ]);
-    expect(text()).toContain('11 – 20 of 45');
+    expect(text()).toContain('11 – 20 de 45');
     expect(location.path()).toBe(url);
   });
 
@@ -167,13 +167,13 @@ describe('TransactionsPage address', () => {
     await openLoaded();
 
     setDate('from', '2026-01-01');
-    await choose('type', 'Income');
-    await press('Apply');
+    await choose('type', 'Receita');
+    await press('Aplicar');
 
     expect(location.path()).toBe('/transactions?from=2026-01-01&type=INCOME');
     await flush(expectList());
 
-    await press('Clear');
+    await press('Limpar');
 
     expect(location.path()).toBe('/transactions');
     expect(asked(expectList())).toEqual({ page: '0', size: '20' });
@@ -204,8 +204,8 @@ describe('TransactionsPage address', () => {
 
   it('goes back to the page and filters of before with the back button', async () => {
     await openLoaded();
-    await choose('type', 'Expense');
-    await press('Apply');
+    await choose('type', 'Gasto');
+    await press('Aplicar');
     await flush(expectList());
     await nextPage();
     await flush(expectList());
@@ -217,24 +217,24 @@ describe('TransactionsPage address', () => {
     request = await back();
     expect(asked(request)).toEqual({ page: '0', size: '20' });
     await flush(request);
-    expect(await chosen('type')).toBe('All');
+    expect(await chosen('type')).toBe('Todos');
     expect(location.path()).toBe('/transactions');
   });
 
   it('undoes only the last filter with the back button', async () => {
     await openLoaded();
-    await choose('type', 'Expense');
-    await press('Apply');
+    await choose('type', 'Gasto');
+    await press('Aplicar');
     await flush(expectList());
     await choose('accountId', 'Wallet');
-    await press('Apply');
+    await press('Aplicar');
     await flush(expectList());
 
     const request = await back();
 
     expect(asked(request)).toEqual({ type: 'EXPENSE', page: '0', size: '20' });
     await flush(request);
-    expect([await chosen('accountId'), await chosen('type')]).toEqual(['All', 'Expense']);
+    expect([await chosen('accountId'), await chosen('type')]).toEqual(['Todas', 'Gasto']);
     expect(location.path()).toBe('/transactions?type=EXPENSE');
   });
 
@@ -251,7 +251,7 @@ describe('TransactionsPage address', () => {
   it('asks again on Apply when the address stays the same', async () => {
     await openLoaded();
 
-    await press('Apply');
+    await press('Aplicar');
 
     expect(api.match(isList)).toHaveLength(1);
   });
@@ -268,7 +268,7 @@ describe('TransactionsPage address', () => {
     expect(asked(request)).toEqual({ type: 'EXPENSE', page: '0', size: '20' });
     await flush(request);
 
-    expect([await chosen('accountId'), await chosen('categoryId')]).toEqual(['All', 'All']);
+    expect([await chosen('accountId'), await chosen('categoryId')]).toEqual(['Todas', 'Todas']);
     expect(element().querySelector('.error')).toBeNull();
   });
 
@@ -280,7 +280,7 @@ describe('TransactionsPage address', () => {
     expect(asked(request)).toEqual({ page: '0', size: '20' });
     await flush(request, [], 0);
 
-    expect(text()).toContain('You do not have any transactions yet.');
+    expect(text()).toContain('Nenhum lançamento ainda. Comece em Novo lançamento.');
   });
 
   it('checks the address again when the names fail to load', async () => {

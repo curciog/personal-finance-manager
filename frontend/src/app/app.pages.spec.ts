@@ -50,17 +50,17 @@ describe('identifying the pages', () => {
   ];
 
   it.each([
-    ['/', 'Dashboard'],
-    ['/accounts', 'Accounts'],
-    ['/accounts/new', 'New account'],
-    ['/accounts/a1/edit', 'Edit account'],
-    ['/categories', 'Categories'],
-    ['/categories/new', 'New category'],
-    ['/categories/c1/edit', 'Edit category'],
-    ['/transactions', 'Transactions'],
-    ['/transactions/new', 'New transaction'],
-    ['/transactions/t1/edit', 'Edit transaction'],
-    ['/settings', 'Settings'],
+    ['/', 'Resumo'],
+    ['/accounts', 'Contas'],
+    ['/accounts/new', 'Nova conta'],
+    ['/accounts/a1/edit', 'Editar conta'],
+    ['/categories', 'Categorias'],
+    ['/categories/new', 'Nova categoria'],
+    ['/categories/c1/edit', 'Editar categoria'],
+    ['/transactions', 'Lançamentos'],
+    ['/transactions/new', 'Novo lançamento'],
+    ['/transactions/t1/edit', 'Editar lançamento'],
+    ['/settings', 'Ajustes'],
   ])('names the tab of %s "%s"', async (url, page) => {
     await signedIn(url);
 
@@ -68,8 +68,8 @@ describe('identifying the pages', () => {
   });
 
   it.each([
-    ['/login', 'Sign in', 'Welcome back'],
-    ['/register', 'Create account', 'Create your account'],
+    ['/login', 'Entrar', 'Que bom ter você de volta'],
+    ['/register', 'Criar conta', 'Crie a sua conta'],
   ])('names the tab of %s and has its title as the heading', async (url, page, heading) => {
     await signedOut(url);
 
@@ -86,7 +86,7 @@ describe('identifying the pages', () => {
     open('/accounts');
     (await request('/api/v1/auth/refresh')).flush(null, { status: 503, statusText: 'Error' });
 
-    await titled('Service unavailable · Lápis');
+    await titled('Serviço fora do ar · Lápis');
   });
 
   it('gives every page a title, so that a new one is not left without it', () => {
@@ -105,32 +105,32 @@ describe('identifying the pages', () => {
   it('opens the settings from the name at the top', async () => {
     await signedIn('/accounts');
     (await request('/api/v1/accounts')).flush([]);
-    await titled('Accounts · Lápis');
+    await titled('Contas · Lápis');
     await fixture.whenStable();
 
     all('mat-toolbar a[href="/settings"]')[0].click();
 
-    await titled('Settings · Lápis');
+    await titled('Ajustes · Lápis');
     await fixture.whenStable();
-    expect(all('main h1')[0].textContent).toBe('Settings');
+    expect(all('main h1')[0].textContent).toBe('Ajustes');
   });
 
   it('changes the title with the page, and marks as main the page without the menu', async () => {
     await signedIn('/accounts');
     (await request('/api/v1/accounts')).flush([]);
-    await titled('Accounts · Lápis');
+    await titled('Contas · Lápis');
     await fixture.whenStable();
 
     expect(all('main').length).toBe(1);
-    expect(all('main h1')[0].textContent).toBe('Accounts');
+    expect(all('main h1')[0].textContent).toBe('Contas');
     expect(all('main mat-nav-list, main mat-toolbar')).toEqual([]);
 
     all('mat-nav-list a')
-      .find((link) => link.textContent!.includes('Categories'))!
+      .find((link) => link.textContent!.includes('Categorias'))!
       .click();
 
-    await titled('Categories · Lápis');
+    await titled('Categorias · Lápis');
     await fixture.whenStable();
-    expect(all('main h1')[0].textContent).toBe('Categories');
+    expect(all('main h1')[0].textContent).toBe('Categorias');
   });
 });

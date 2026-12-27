@@ -95,7 +95,7 @@ describe('creating an account from the transaction form', () => {
   const saveAccount = async (): Promise<void> => {
     (await component(AccountFormPage)).form.patchValue({ name: 'Wallet', type: 'CASH' });
     await fixture.whenStable();
-    await click('Save');
+    await click('Salvar');
     (await request('/api/v1/accounts')).flush(wallet);
   };
   const chosenAccount = (): string =>
@@ -107,7 +107,7 @@ describe('creating an account from the transaction form', () => {
   ])('comes back with the new account chosen%s', async (_, url) => {
     await open(url);
     await receiveNames([]);
-    await click('Create an account');
+    await click('Adicionar conta');
     await saveAccount();
     // Another one showed up meanwhile, so it is not chosen just for being the only one.
     await receiveNames([savings, wallet]);
@@ -122,7 +122,7 @@ describe('creating an account from the transaction form', () => {
     (await request('/api/v1/transactions/t1')).flush(lunch);
     await fixture.whenStable();
 
-    await click('Create an account');
+    await click('Adicionar conta');
     await saveAccount();
     await receiveNames([oldBank, wallet]);
     (await request('/api/v1/transactions/t1')).flush(lunch);
@@ -135,7 +135,7 @@ describe('creating an account from the transaction form', () => {
   it('does not offer the empty account form again on "back"', async () => {
     await open('/transactions/new');
     await receiveNames([]);
-    await click('Create an account');
+    await click('Adicionar conta');
     await saveAccount();
     await receiveNames([wallet]);
 
@@ -147,11 +147,11 @@ describe('creating an account from the transaction form', () => {
   it('comes back on Cancel', async () => {
     await open('/transactions/new?page=2');
     await receiveNames([]);
-    await click('Create an account');
+    await click('Adicionar conta');
     await component(AccountFormPage);
     await fixture.whenStable();
 
-    await click('Cancel');
+    await click('Cancelar');
     await receiveNames([]);
 
     expect(location.path()).toBe('/transactions/new?page=2');

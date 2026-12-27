@@ -129,7 +129,7 @@ describe('going from the transaction list to the form and back', () => {
     element.click();
     return Promise.resolve();
   };
-  const menu = (): Promise<void> => click('Transactions', 'mat-nav-list');
+  const menu = (): Promise<void> => click('Lançamentos', 'mat-nav-list');
   const fillNew = (): void => {
     const page: TransactionFormPage = fixture.debugElement.query(
       By.directive(TransactionFormPage),
@@ -149,10 +149,10 @@ describe('going from the transaction list to the form and back', () => {
     screen.resize(width);
     await openList();
     expect(fixture.nativeElement.querySelector('.content table') !== null).toBe(table);
-    await inPage('Edit');
+    await inPage('Editar');
     await receiveForm(true);
 
-    await inPage('Save');
+    await inPage('Salvar');
     (await request('/api/v1/transactions/t1')).flush(lunch);
     await receiveNames();
 
@@ -161,14 +161,14 @@ describe('going from the transaction list to the form and back', () => {
   });
 
   it.each([
-    ['Edit', true],
-    ['New transaction', false],
+    ['Editar', true],
+    ['Novo lançamento', false],
   ])('keeps the filters and the page on Cancel, after %s', async (link, edited) => {
     await openList();
     await inPage(link);
     await receiveForm(edited);
 
-    await inPage('Cancel');
+    await inPage('Cancelar');
     await receiveNames();
 
     expect(await receiveList()).toEqual(askedForFiltered);
@@ -177,11 +177,11 @@ describe('going from the transaction list to the form and back', () => {
 
   it('opens the list without filters after saving a new transaction', async () => {
     await openList();
-    await inPage('New transaction');
+    await inPage('Novo lançamento');
     await receiveForm(false);
     fillNew();
 
-    await inPage('Save');
+    await inPage('Salvar');
     (await request('/api/v1/transactions')).flush({ ...lunch, id: 't2' });
     await receiveNames();
 
@@ -193,7 +193,7 @@ describe('going from the transaction list to the form and back', () => {
     await open('/transactions/t1/edit?accountId=a1&type=EXPENSE&page=2');
     await receiveForm(true);
 
-    await inPage('Cancel');
+    await inPage('Cancelar');
     await receiveNames();
 
     expect(await receiveList()).toEqual(askedForFiltered);
@@ -209,7 +209,7 @@ describe('going from the transaction list to the form and back', () => {
     });
     await fixture.whenStable();
 
-    await inPage('Back to transactions');
+    await inPage('Voltar para os lançamentos');
     await receiveNames();
 
     expect(await receiveList()).toEqual({ page: '1', size: '20' });
@@ -227,7 +227,7 @@ describe('going from the transaction list to the form and back', () => {
 
   it('opens the clean list from the menu, on the form', async () => {
     await openList();
-    await inPage('Edit');
+    await inPage('Editar');
     await receiveForm(true);
 
     await menu();

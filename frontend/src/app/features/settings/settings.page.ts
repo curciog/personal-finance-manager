@@ -21,14 +21,13 @@ type ApiField = 'currentPassword' | 'newPassword';
 // What to say for each refusal of the API. The messages of its built-in rules, such as the size,
 // come in the language of the browser, so those get the general text of the field.
 const FIELD_MESSAGES: Record<ApiField, { general: string; known: Record<string, string> }> = {
-  currentPassword: { general: 'Current password is incorrect.', known: {} },
+  currentPassword: { general: 'A senha atual não confere. Tente de novo.', known: {} },
   newPassword: {
-    general: 'This password was not accepted. Choose another one.',
+    general: 'Essa senha não foi aceita. Escolha outra.',
     known: {
-      'is too easy to guess': 'This password is too common. Choose another one.',
-      'must be different from the current password':
-        'Choose a password different from the current one.',
-      'is too long': 'This password is too long.',
+      'is too easy to guess': 'Essa senha é muito comum. Escolha outra.',
+      'must be different from the current password': 'Escolha uma senha diferente da atual.',
+      'is too long': 'Essa senha é longa demais. Use uma menor.',
     },
   },
 };
@@ -78,7 +77,7 @@ export class SettingsPage {
         this.saving.set(false);
         // Also forgets that it was submitted, or the empty fields would be shown as mistakes.
         this.formDirective().resetForm();
-        this.snackBar.open('Password changed. Your other devices were signed out.', 'Close', {
+        this.snackBar.open('Senha trocada. Os outros aparelhos saíram.', 'Fechar', {
           duration: 5000,
         });
       },
@@ -89,8 +88,8 @@ export class SettingsPage {
             error.status === 429
               ? tooManyAttemptsMessage(error)
               : error.status === 0 || error.status >= 500
-                ? 'Could not reach the service. Please try again later.'
-                : 'Could not change your password. Please try again.',
+                ? 'Não foi possível falar com o serviço. Tente de novo daqui a pouco.'
+                : 'A senha não foi trocada. Tente de novo.',
           );
         }
       },

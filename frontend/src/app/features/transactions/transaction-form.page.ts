@@ -29,6 +29,14 @@ function notBefore1900({ value }: AbstractControl<string>): ValidationErrors | n
   return value && value < '1900-01-01' ? { before1900: true } : null;
 }
 
+// The conflicts of the API, in the words of the app.
+const CONFLICTS: Record<string, string> = {
+  'Account is inactive': 'Essa conta foi arquivada. Escolha outra.',
+  'Category is inactive': 'Essa categoria foi arquivada. Escolha outra.',
+  'The data was changed by another request':
+    'O lançamento mudou ao mesmo tempo. Recarregue a página e tente de novo.',
+};
+
 @Component({
   selector: 'app-transaction-form-page',
   imports: [
@@ -226,16 +234,16 @@ export class TransactionFormPage {
   }
 
   optionLabel({ name, active }: Account | Category): string {
-    return active ? name : `${name} (inactive)`;
+    return active ? name : `${name} (arquivada)`;
   }
 
   private messageFor({ status, error }: HttpErrorResponse): string {
     if (status === 0 || status >= 500) {
-      return 'Could not reach the service. Please try again later.';
+      return 'Não foi possível falar com o serviço. Tente de novo daqui a pouco.';
     }
     // On a conflict the API says which one happened, such as an account deactivated meanwhile.
-    const conflict: string | undefined = status === 409 ? error?.detail : undefined;
-    return conflict || 'Could not save the transaction. Check the data and try again.';
+    const conflict = status === 409 ? CONFLICTS[error?.detail] : undefined;
+    return conflict ?? 'O lançamento não foi salvo. Confira os dados e tente de novo.';
   }
 
   private async openList(): Promise<void> {
@@ -253,7 +261,7 @@ export class TransactionFormPage {
       this.location.replaceState(this.router.serializeUrl(form));
       this.saving.set(false);
       this.errorMessage.set(
-        'Transaction saved, but the list could not be opened. Please reload and open Transactions.',
+        'Lançamento salvo, mas a lista não abriu. Recarregue a página e abra Lançamentos.',
       );
     }
   }

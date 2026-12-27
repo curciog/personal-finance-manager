@@ -36,7 +36,9 @@ export class ShellLayout {
     this.auth.logout().subscribe({
       next: () => this.router.navigate(['/login'], { info: SIGNED_OUT }),
       error: () =>
-        this.snackBar.open('Could not sign out. Please try again.', 'Close', { duration: 5000 }),
+        this.snackBar.open('Você continua conectado: não deu para sair. Tente de novo.', 'Fechar', {
+          duration: 5000,
+        }),
     });
   }
 }

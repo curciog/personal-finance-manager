@@ -40,13 +40,13 @@ describe('LoginPage', () => {
 
     api.expectOne('/api/v1/auth/login').flush(null, { status: 401, statusText: 'Unauthorized' });
 
-    expect(page.errorMessage()).toBe('Invalid email or password.');
+    expect(page.errorMessage()).toBe('E-mail ou senha não conferem. Tente de novo.');
   });
 
   it.each([
-    ['900', 'Too many attempts. Try again in 15 minutes.'],
-    ['61', 'Too many attempts. Try again in 2 minutes.'],
-    ['1', 'Too many attempts. Try again in 1 minute.'],
+    ['900', 'Muitas tentativas. Tente de novo em 15 minutos.'],
+    ['61', 'Muitas tentativas. Tente de novo em 2 minutos.'],
+    ['1', 'Muitas tentativas. Tente de novo em 1 minuto.'],
   ])('says how long to wait when the server asks for %s seconds', (seconds, message) => {
     page.form.setValue({ email: 'test@example.com', password: 'wrong-password' });
     page.submit();
@@ -78,7 +78,7 @@ describe('LoginPage', () => {
     await fixture.whenStable();
 
     expect(element.querySelector('[role="alert"]')?.textContent?.trim()).toBe(
-      'Too many attempts. Try again in 15 minutes.',
+      'Muitas tentativas. Tente de novo em 15 minutos.',
     );
   });
 
@@ -95,6 +95,6 @@ describe('LoginPage', () => {
       .flush({ id: '1', name: 'Test User', email: 'test@example.com' });
 
     await vi.waitFor(() => expect(page.loading()).toBe(false));
-    expect(page.errorMessage()).toBe('Signed in, but the page could not be opened. Please reload.');
+    expect(page.errorMessage()).toBe('Você entrou, mas a página não abriu. Recarregue a página.');
   });
 });

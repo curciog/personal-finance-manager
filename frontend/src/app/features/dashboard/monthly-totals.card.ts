@@ -29,12 +29,12 @@ export class MonthlyTotalsCard {
     labels: this.months().map(({ name }) => name),
     datasets: [
       {
-        label: 'Income',
+        label: 'Receita',
         data: this.months().map(({ income }) => income),
         backgroundColor: themeColor('--app-income-color'),
       },
       {
-        label: 'Expenses',
+        label: 'Gasto',
         data: this.months().map(({ expense }) => expense),
         backgroundColor: themeColor('--app-expense-color'),
       },

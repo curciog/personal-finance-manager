@@ -159,7 +159,7 @@ describe('TransactionFormPage', () => {
     expect(await options('accountId')).toEqual(['Wallet']);
     expect(await options('categoryId')).toEqual(['Food']);
 
-    await choose('type', 'Income');
+    await choose('type', 'Receita');
     expect(await options('categoryId')).toEqual(['Salary']);
   });
 
@@ -182,7 +182,7 @@ describe('TransactionFormPage', () => {
     await openNew();
     await choose('categoryId', 'Food');
 
-    await choose('type', 'Income');
+    await choose('type', 'Receita');
 
     expect(page.form.controls.categoryId.value).toBe('');
   });
@@ -190,44 +190,36 @@ describe('TransactionFormPage', () => {
   it('keeps the current account and category when editing, even if inactive', async () => {
     await openOld();
 
-    expect(await chosen('accountId')).toBe('Old bank (inactive)');
-    expect(await chosen('categoryId')).toBe('Bills (inactive)');
-    expect(await options('accountId')).toEqual(['Old bank (inactive)', 'Wallet']);
-    expect(await options('categoryId')).toEqual(['Bills (inactive)', 'Food']);
+    expect(await chosen('accountId')).toBe('Old bank (arquivada)');
+    expect(await chosen('categoryId')).toBe('Bills (arquivada)');
+    expect(await options('accountId')).toEqual(['Old bank (arquivada)', 'Wallet']);
+    expect(await options('categoryId')).toEqual(['Bills (arquivada)', 'Food']);
 
     // Still there after going to the other type and back.
-    await choose('type', 'Income');
-    await choose('type', 'Expense');
-    expect(await options('categoryId')).toEqual(['Bills (inactive)', 'Food']);
+    await choose('type', 'Receita');
+    await choose('type', 'Gasto');
+    expect(await options('categoryId')).toEqual(['Bills (arquivada)', 'Food']);
   });
 
   it.each([
-    ['accountId', '', 'Choose an account.'],
-    ['categoryId', '', 'Choose a category.'],
-    ['description', '', 'Description is required.'],
-    ['description', '   ', 'Description is required.'],
-    ['description', 'a'.repeat(151), 'Use at most 150 characters.'],
-    ['amount', '', 'Amount is required.'],
-    ['amount', '0', 'Use 0.01 to 999999999999.99, up to 2 decimals, no thousands separator.'],
-    ['amount', '0,00', 'Use 0.01 to 999999999999.99, up to 2 decimals, no thousands separator.'],
-    ['amount', '-1', 'Use 0.01 to 999999999999.99, up to 2 decimals, no thousands separator.'],
-    ['amount', '10,505', 'Use 0.01 to 999999999999.99, up to 2 decimals, no thousands separator.'],
-    ['amount', '10.505', 'Use 0.01 to 999999999999.99, up to 2 decimals, no thousands separator.'],
-    [
-      'amount',
-      '1000000000000',
-      'Use 0.01 to 999999999999.99, up to 2 decimals, no thousands separator.',
-    ],
-    [
-      'amount',
-      '1.234,56',
-      'Use 0.01 to 999999999999.99, up to 2 decimals, no thousands separator.',
-    ],
-    ['amount', '1e3', 'Use 0.01 to 999999999999.99, up to 2 decimals, no thousands separator.'],
-    ['transactionDate', '', 'Enter a valid date.'],
-    ['transactionDate', '0026-12-24', 'The year must be 1900 or later.'],
-    ['transactionDate', '1899-12-31', 'The year must be 1900 or later.'],
-    ['notes', 'a'.repeat(501), 'Use at most 500 characters.'],
+    ['accountId', '', 'Falta escolher a conta.'],
+    ['categoryId', '', 'Falta escolher a categoria.'],
+    ['description', '', 'Escreva o que foi.'],
+    ['description', '   ', 'Escreva o que foi.'],
+    ['description', 'a'.repeat(151), 'Use até 150 caracteres.'],
+    ['amount', '', 'Falta o valor.'],
+    ['amount', '0', 'Não entendi o valor. Escreva como 1.250,00.'],
+    ['amount', '0,00', 'Não entendi o valor. Escreva como 1.250,00.'],
+    ['amount', '-1', 'Não entendi o valor. Escreva como 1.250,00.'],
+    ['amount', '10,505', 'Não entendi o valor. Escreva como 1.250,00.'],
+    ['amount', '1.00,00', 'Não entendi o valor. Escreva como 1.250,00.'],
+    ['amount', '1000000000000', 'Não entendi o valor. Escreva como 1.250,00.'],
+    ['amount', '1,234.56', 'Não entendi o valor. Escreva como 1.250,00.'],
+    ['amount', '1e3', 'Não entendi o valor. Escreva como 1.250,00.'],
+    ['transactionDate', '', 'Essa data não existe. Confira o dia e o mês.'],
+    ['transactionDate', '0026-12-24', 'Use uma data de 1900 em diante.'],
+    ['transactionDate', '1899-12-31', 'Use uma data de 1900 em diante.'],
+    ['notes', 'a'.repeat(501), 'Use até 500 caracteres.'],
   ])('does not send with %s "%s", and says why', async (field, value, message) => {
     await openNew();
     page.form.setValue({ ...filled, [field]: value });
@@ -258,13 +250,13 @@ describe('TransactionFormPage', () => {
 
   it('sends what was filled on the screen', async () => {
     await openNew();
-    await choose('type', 'Income');
+    await choose('type', 'Receita');
     await choose('accountId', 'Wallet');
     await choose('categoryId', 'Salary');
-    write('Description', 'December pay');
-    write('Amount', '1234,56');
-    write('Date', '2026-12-05');
-    write('Notes (optional)', 'With bonus');
+    write('Descrição', 'December pay');
+    write('Valor', '1234,56');
+    write('Data', '2026-12-05');
+    write('Observação (opcional)', 'With bonus');
 
     await clickSave();
 
@@ -307,13 +299,13 @@ describe('TransactionFormPage', () => {
     api.expectOne('/api/v1/transactions/t1').flush({ ...old, notes: 'Paid in cash' });
     await fixture.whenStable();
 
-    expect(await chosen('type')).toBe('Expense');
+    expect(await chosen('type')).toBe('Gasto');
     expect(
-      ['Description', 'Amount', 'Date', 'Notes (optional)'].map((label) => input(label).value),
+      ['Descrição', 'Valor', 'Data', 'Observação (opcional)'].map((label) => input(label).value),
     ).toEqual(['Lunch', '10.50', '2026-12-24', 'Paid in cash']);
 
-    write('Description', 'Dinner');
-    write('Amount', '20');
+    write('Descrição', 'Dinner');
+    write('Valor', '20');
     await clickSave();
 
     const request = api.expectOne({ method: 'PUT', url: '/api/v1/transactions/t1' });
@@ -334,14 +326,14 @@ describe('TransactionFormPage', () => {
     receiveLists();
     api.expectOne('/api/v1/transactions/t1').flush({ ...old, transactionDate: '0026-12-24' });
     await fixture.whenStable();
-    expect(input('Date').min).toBe('1900-01-01');
+    expect(input('Data').min).toBe('1900-01-01');
 
     await clickSave();
 
     api.expectNone('/api/v1/transactions/t1');
-    expect(fieldErrors()).toEqual(['The year must be 1900 or later.']);
+    expect(fieldErrors()).toEqual(['Use uma data de 1900 em diante.']);
 
-    write('Date', '2026-12-24');
+    write('Data', '2026-12-24');
     await clickSave();
 
     const { request } = api.expectOne({ method: 'PUT', url: '/api/v1/transactions/t1' });
@@ -361,13 +353,21 @@ describe('TransactionFormPage', () => {
   });
 
   it.each([
-    [409, 'Account is inactive', 'Account is inactive'],
-    [409, 'Category is inactive', 'Category is inactive'],
-    [409, 'The data was changed by another request', 'The data was changed by another request'],
-    [409, 'The request conflicts with existing data', 'The request conflicts with existing data'],
-    [409, undefined, 'Could not save the transaction. Check the data and try again.'],
-    [400, 'Bad request', 'Could not save the transaction. Check the data and try again.'],
-    [500, 'Server error', 'Could not reach the service. Please try again later.'],
+    [409, 'Account is inactive', 'Essa conta foi arquivada. Escolha outra.'],
+    [409, 'Category is inactive', 'Essa categoria foi arquivada. Escolha outra.'],
+    [
+      409,
+      'The data was changed by another request',
+      'O lançamento mudou ao mesmo tempo. Recarregue a página e tente de novo.',
+    ],
+    [
+      409,
+      'The request conflicts with existing data',
+      'O lançamento não foi salvo. Confira os dados e tente de novo.',
+    ],
+    [409, undefined, 'O lançamento não foi salvo. Confira os dados e tente de novo.'],
+    [400, 'Bad request', 'O lançamento não foi salvo. Confira os dados e tente de novo.'],
+    [500, 'Server error', 'Não foi possível falar com o serviço. Tente de novo daqui a pouco.'],
   ])('releases the button and explains a %s "%s"', async (status, detail, message) => {
     await openNew();
     page.form.setValue(filled);
@@ -418,7 +418,7 @@ describe('TransactionFormPage', () => {
     api.expectOne('/api/v1/transactions/t1').flush(null, { status, statusText: 'Error' });
     await fixture.whenStable();
 
-    expect(fixture.nativeElement.textContent).toContain('Transaction not found.');
+    expect(fixture.nativeElement.textContent).toContain('Lançamento não encontrado.');
   });
 
   it.each([
@@ -436,15 +436,15 @@ describe('TransactionFormPage', () => {
     lists[list].flush(null, { status, statusText: 'Error' });
     await fixture.whenStable();
 
-    expect(fixture.nativeElement.textContent).toContain('Could not load the form.');
-    expect(fixture.nativeElement.textContent).not.toContain('Transaction not found.');
+    expect(fixture.nativeElement.textContent).toContain('O formulário não carregou.');
+    expect(fixture.nativeElement.textContent).not.toContain('Lançamento não encontrado.');
 
     fixture.nativeElement.querySelector('[role=alert] button').click();
     receiveLists();
     api.expectOne('/api/v1/transactions/t1').flush(old);
     await fixture.whenStable();
 
-    expect(input('Description').value).toBe('Lunch');
+    expect(input('Descrição').value).toBe('Lunch');
   });
 
   it('shows an error when loading fails, and loads again on Try again', async () => {
@@ -452,7 +452,7 @@ describe('TransactionFormPage', () => {
     api.expectOne('/api/v1/categories').flush(null, { status: 500, statusText: 'Server Error' });
     api.expectOne('/api/v1/accounts');
     await fixture.whenStable();
-    expect(fixture.nativeElement.textContent).toContain('Could not load the form.');
+    expect(fixture.nativeElement.textContent).toContain('O formulário não carregou.');
 
     fixture.nativeElement.querySelector('[role=alert] button').click();
     receiveLists();
@@ -472,14 +472,14 @@ describe('TransactionFormPage', () => {
     receiveLists(accounts);
     await fixture.whenStable();
 
-    expect(fixture.nativeElement.textContent).toContain('You have no active account.');
+    expect(fixture.nativeElement.textContent).toContain('Você não tem nenhuma conta em uso.');
     expect(accountLink()).not.toBeNull();
   });
 
   it('does not warn about accounts when one is active', async () => {
     await openNew();
 
-    expect(fixture.nativeElement.textContent).not.toContain('You have no active account.');
+    expect(fixture.nativeElement.textContent).not.toContain('Você não tem nenhuma conta em uso.');
     expect(accountLink()).toBeNull();
   });
 });

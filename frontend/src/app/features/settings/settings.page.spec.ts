@@ -88,8 +88,8 @@ describe('SettingsPage', () => {
     await fixture.whenStable();
 
     expect(notify).toHaveBeenCalledWith(
-      'Password changed. Your other devices were signed out.',
-      'Close',
+      'Senha trocada. Os outros aparelhos saíram.',
+      'Fechar',
       expect.anything(),
     );
     expect(page.form.getRawValue()).toEqual({
@@ -103,26 +103,26 @@ describe('SettingsPage', () => {
   });
 
   it.each([
-    ['currentPassword', 'is incorrect', 'Current password', 'Current password is incorrect.'],
+    ['currentPassword', 'is incorrect', 'Senha atual', 'A senha atual não confere. Tente de novo.'],
     [
       'newPassword',
       'is too easy to guess',
-      'New password',
-      'This password is too common. Choose another one.',
+      'Nova senha',
+      'Essa senha é muito comum. Escolha outra.',
     ],
     [
       'newPassword',
       'must be different from the current password',
-      'New password',
-      'Choose a password different from the current one.',
+      'Nova senha',
+      'Escolha uma senha diferente da atual.',
     ],
-    ['newPassword', 'is too long', 'New password', 'This password is too long.'],
+    ['newPassword', 'is too long', 'Nova senha', 'Essa senha é longa demais. Use uma menor.'],
     // The messages of the built-in rules come in the language of the browser.
     [
       'newPassword',
       'tamanho deve ser entre 8 e 72',
-      'New password',
-      'This password was not accepted. Choose another one.',
+      'Nova senha',
+      'Essa senha não foi aceita. Escolha outra.',
     ],
   ])('shows on its field that %s %s', async (field, message, label, text) => {
     await submit();
@@ -149,12 +149,12 @@ describe('SettingsPage', () => {
 
     await refuse(429, null, { 'Retry-After': '900' });
 
-    expect(alert()).toBe('Too many attempts. Try again in 15 minutes.');
+    expect(alert()).toBe('Muitas tentativas. Tente de novo em 15 minutos.');
   });
 
   it.each([
-    [500, 'Could not reach the service. Please try again later.'],
-    [400, 'Could not change your password. Please try again.'],
+    [500, 'Não foi possível falar com o serviço. Tente de novo daqui a pouco.'],
+    [400, 'A senha não foi trocada. Tente de novo.'],
   ])('shows a general message for a %i without field errors', async (status, message) => {
     await submit();
 
@@ -164,16 +164,20 @@ describe('SettingsPage', () => {
   });
 
   it.each([
-    [{ ...data, confirmation: 'something-else' }, 'Confirm new password', 'The passwords differ.'],
+    [
+      { ...data, confirmation: 'something-else' },
+      'Repita a nova senha',
+      'As senhas não são iguais. Escreva a mesma nas duas.',
+    ],
     [
       { ...data, newPassword: 'short', confirmation: 'short' },
-      'New password',
-      'Use at least 8 characters.',
+      'Nova senha',
+      'A nova senha precisa de pelo menos 8 caracteres.',
     ],
     [
       { ...data, newPassword: 'x'.repeat(73), confirmation: 'x'.repeat(73) },
-      'New password',
-      'Use at most 72 characters.',
+      'Nova senha',
+      'Use até 72 caracteres.',
     ],
   ])('does not send what is wrong on its face: %o', async (values, label, text) => {
     await submit(values);

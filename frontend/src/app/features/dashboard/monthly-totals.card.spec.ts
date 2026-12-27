@@ -56,16 +56,16 @@ describe('MonthlyTotalsCard', () => {
       labels: names,
       datasets: [
         {
-          label: 'Income',
+          label: 'Receita',
           data: [1000, 1001, 1002, 1003, 1004, 1005],
           backgroundColor: '#111111',
         },
-        { label: 'Expenses', data: [0, 10, 20, 30, 40, 50], backgroundColor: '#222222' },
+        { label: 'Gasto', data: [0, 10, 20, 30, 40, 50], backgroundColor: '#222222' },
       ],
     });
     expect(chart()!.options.plugins!.legend?.display).not.toBe(false);
     expect(chart()!.canvas.getAttribute('aria-label')).toContain(
-      'The table that follows has the values.',
+      'A tabela a seguir traz os valores.',
     );
   });
 
@@ -77,14 +77,16 @@ describe('MonthlyTotalsCard', () => {
       raw: number;
     }) => string;
 
-    expect(label({ dataset: { label: 'Income' }, raw: 1234.5 })).toBe(' Income: R$\u00a01.234,50');
+    expect(label({ dataset: { label: 'Receita' }, raw: 1234.5 })).toBe(
+      ' Receita: R$\u00a01.234,50',
+    );
   });
 
   it('gives screen readers a table with the same numbers', async () => {
     await create(totals);
 
     expect(rows()).toEqual([
-      ['Month', 'Income', 'Expenses'],
+      ['Mês', 'Receita', 'Gasto'],
       ...names.map((name, index) => [name, `R$\u00a01.00${index},00`, `R$\u00a0${index * 10},00`]),
     ]);
     expect(table()!.parentElement!.classList).toContain('screen-reader-only');
@@ -93,7 +95,7 @@ describe('MonthlyTotalsCard', () => {
   it('says so, in place of the chart and the table, when the six months are zero', async () => {
     await create(zeros);
 
-    expect(text()).toContain('No income or expenses in these six months.');
+    expect(text()).toContain('Nenhuma receita ou gasto nesses seis meses.');
     expect(chart()).toBeUndefined();
     expect(table()).toBeNull();
   });
@@ -102,7 +104,7 @@ describe('MonthlyTotalsCard', () => {
     await create(zeros.map((total, index) => (index === 0 ? { ...total, [kind]: 0.01 } : total)));
 
     expect(chart()).toBeDefined();
-    expect(text()).not.toContain('No income or expenses');
+    expect(text()).not.toContain('Nenhuma receita ou gasto');
   });
 
   it('follows the totals when they change', async () => {

@@ -36,7 +36,7 @@ describe('AccountFormPage', () => {
     fixture.nativeElement.querySelector('button[type=submit]');
   const cancelButton = (): HTMLButtonElement =>
     [...fixture.nativeElement.querySelectorAll('button')].find(
-      (button: HTMLButtonElement) => button.textContent?.trim() === 'Cancel',
+      (button: HTMLButtonElement) => button.textContent?.trim() === 'Cancelar',
     );
 
   beforeEach(() => {
@@ -110,9 +110,9 @@ describe('AccountFormPage', () => {
   });
 
   it.each([
-    [400, 'Could not save the account. Check the data and try again.'],
-    [0, 'Could not reach the service. Please try again later.'],
-    [500, 'Could not reach the service. Please try again later.'],
+    [400, 'A conta não foi salva. Confira os dados e tente de novo.'],
+    [0, 'Não foi possível falar com o serviço. Tente de novo daqui a pouco.'],
+    [500, 'Não foi possível falar com o serviço. Tente de novo daqui a pouco.'],
   ])('releases the button and explains a %s response', async (status, message) => {
     createPage();
     page.form.setValue(data);
@@ -138,7 +138,7 @@ describe('AccountFormPage', () => {
 
     await vi.waitFor(() => expect(page.saving()).toBe(false));
     expect(page.errorMessage()).toBe(
-      'Account saved, but the list could not be opened. Please reload and open Accounts.',
+      'Conta salva, mas a lista não abriu. Recarregue a página e abra Contas.',
     );
 
     // Saving again must change the account already created, not create another one.
@@ -179,7 +179,7 @@ describe('AccountFormPage', () => {
     await vi.waitFor(() => expect(page.saving()).toBe(false));
     await fixture.whenStable();
 
-    expect(fixture.nativeElement.querySelector('h1').textContent).toContain('Edit account');
+    expect(fixture.nativeElement.querySelector('h1').textContent).toContain('Editar conta');
     expect(TestBed.inject(Location).path()).toBe('/accounts/1/edit');
   });
 
@@ -197,7 +197,7 @@ describe('AccountFormPage', () => {
     await fixture.whenStable();
 
     expect(fixture.nativeElement.querySelector('[role=alert]').textContent).toContain(
-      'Account saved, but the transaction could not be opened.',
+      'Conta salva, mas o lançamento não abriu.',
     );
     // Reloading there saves the same account and still goes back.
     expect(TestBed.inject(Location).path()).toBe('/accounts/1/edit?returnTo=%2Ftransactions%2Fnew');
@@ -209,7 +209,7 @@ describe('AccountFormPage', () => {
       [...fixture.nativeElement.querySelectorAll('mat-form-field')]
         .find(
           (field: HTMLElement) =>
-            field.querySelector('mat-label')!.textContent!.trim() === 'Initial balance',
+            field.querySelector('mat-label')!.textContent!.trim() === 'Saldo inicial',
         )
         .querySelector('input');
     const typeAndSave = async (value: string): Promise<void> => {
@@ -234,6 +234,10 @@ describe('AccountFormPage', () => {
 
     it.each([
       ['10,50', 10.5],
+      ['1.250', 1250],
+      ['1.234,56', 1234.56],
+      ['-1.250,00', -1250],
+      ['999.999.999.999,99', 999999999999.99],
       ['10.50', 10.5],
       [' 1234,5 ', 1234.5],
       ['0', 0],
@@ -246,23 +250,28 @@ describe('AccountFormPage', () => {
       expect(request.request.body.initialBalance).toBe(amount);
     });
 
-    it.each(['1.234,56', '1,234.56', '10,505', '10.505', '1e3', '--5', 'abc', '1000000000000'])(
-      'does not send "%s", and says why',
-      async (typed) => {
-        await typeAndSave(typed);
+    it.each([
+      '1,234.56',
+      '10,505',
+      '1.00,00',
+      '1.2345',
+      '1.000.000.000.000',
+      '1e3',
+      '--5',
+      'abc',
+      '1000000000000',
+    ])('does not send "%s", and says why', async (typed) => {
+      await typeAndSave(typed);
 
-        api.expectNone('/api/v1/accounts');
-        expect(error()).toBe(
-          'Use up to 999999999999.99, with up to 2 decimals and no thousands separator.',
-        );
-      },
-    );
+      api.expectNone('/api/v1/accounts');
+      expect(error()).toBe('Não entendi o saldo. Escreva como 1.250,00.');
+    });
 
     it('is required', async () => {
       await typeAndSave('');
 
       api.expectNone('/api/v1/accounts');
-      expect(error()).toBe('Initial balance is required.');
+      expect(error()).toBe('Falta o saldo inicial.');
     });
 
     it.each([

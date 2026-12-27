@@ -4,9 +4,9 @@ import { HttpErrorResponse } from '@angular/common/http';
 export function tooManyAttemptsMessage(error: HttpErrorResponse): string {
   const seconds = Number(error.headers.get('Retry-After'));
   if (!(seconds > 0)) {
-    return 'Too many attempts. Try again later.';
+    return 'Muitas tentativas. Tente de novo mais tarde.';
   }
   // Rounded up: who waits as long as told must not be refused again.
   const minutes = Math.ceil(seconds / 60);
-  return `Too many attempts. Try again in ${minutes} ${minutes === 1 ? 'minute' : 'minutes'}.`;
+  return `Muitas tentativas. Tente de novo em ${minutes} ${minutes === 1 ? 'minuto' : 'minutos'}.`;
 }

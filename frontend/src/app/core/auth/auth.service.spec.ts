@@ -58,9 +58,7 @@ describe('AuthService', () => {
     api.expectOne('/api/v1/users/me').flush(user);
 
     auth.logout().subscribe({ error: () => {} });
-    api
-      .expectOne('/api/v1/auth/logout')
-      .flush(null, { status: 500, statusText: 'Server Error' });
+    api.expectOne('/api/v1/auth/logout').flush(null, { status: 500, statusText: 'Server Error' });
 
     expect(auth.user()).toEqual(user);
   });
@@ -130,9 +128,7 @@ describe('AuthService', () => {
     auth.login('test@example.com', 'password123').subscribe({ error: () => {} });
 
     api.expectOne('/api/v1/auth/login').flush(token);
-    api
-      .expectOne('/api/v1/users/me')
-      .flush(null, { status: 500, statusText: 'Server Error' });
+    api.expectOne('/api/v1/users/me').flush(null, { status: 500, statusText: 'Server Error' });
 
     expect(auth.accessToken).toBeNull();
   });

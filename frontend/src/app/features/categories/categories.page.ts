@@ -11,8 +11,8 @@ import { injectSmallScreen } from '../../shared/small-screen';
 import { Category, CategoryService, CategoryType } from './category.service';
 
 const SECTIONS: { type: CategoryType; title: string }[] = [
-  { type: 'EXPENSE', title: 'Expenses' },
-  { type: 'INCOME', title: 'Income' },
+  { type: 'EXPENSE', title: 'Gastos' },
+  { type: 'INCOME', title: 'Receitas' },
 ];
 
 @Component({
@@ -78,8 +78,10 @@ export class CategoriesPage {
         ),
       error: () =>
         this.snackBar.open(
-          `Could not ${category.active ? 'deactivate' : 'reactivate'} the category. Please try again.`,
-          'Close',
+          category.active
+            ? 'A categoria não foi arquivada. Tente de novo.'
+            : 'A categoria não voltou para a lista. Tente de novo.',
+          'Fechar',
           { duration: 5000 },
         ),
     });

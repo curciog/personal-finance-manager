@@ -65,8 +65,10 @@ export class AccountsPage {
         ),
       error: () =>
         this.snackBar.open(
-          `Could not ${account.active ? 'deactivate' : 'reactivate'} the account. Please try again.`,
-          'Close',
+          account.active
+            ? 'A conta não foi arquivada. Tente de novo.'
+            : 'A conta não voltou para a lista. Tente de novo.',
+          'Fechar',
           { duration: 5000 },
         ),
     });

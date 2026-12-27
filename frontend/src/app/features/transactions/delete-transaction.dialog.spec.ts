@@ -48,13 +48,13 @@ describe('DeleteTransactionDialog', () => {
     await open({ ...lunch, type });
 
     expect(texts('dd')).toEqual(['Lunch', '24/12/2026', amount]);
-    expect(container().textContent).toContain('This cannot be undone.');
-    expect(texts('button')).toEqual(['Cancel', 'Delete']);
+    expect(container().textContent).toContain('Não dá para desfazer.');
+    expect(texts('button')).toEqual(['Cancelar', 'Excluir']);
   });
 
   it.each([
-    ['Delete', true],
-    ['Cancel', false],
+    ['Excluir', true],
+    ['Cancelar', false],
   ])('closes on %s with %s', async (label, result) => {
     const closed = firstValueFrom((await open(lunch)).afterClosed());
 

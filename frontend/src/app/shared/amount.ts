@@ -1,13 +1,16 @@
 import { AbstractControl, ValidationErrors } from '@angular/forms';
 
 // Money is typed as text: a number input reads "10,50" as 1050 in a browser set to English.
-// Up to 999999999999.99, far below where a JavaScript number starts losing cents. A comma or a dot
-// separates the cents, and there is no thousands separator.
-const AMOUNT_PATTERN = /^-?\d{1,12}([.,]\d{1,2})?$/;
+// Up to 999999999999.99, far below where a JavaScript number starts losing cents. Written the
+// Brazilian way, 1.250,00, with the dots of the thousands left out if wanted. A dot followed by one or
+// two digits, as in 12.50, separates the cents.
+const AMOUNT_PATTERN = /^-?(\d{1,3}(\.\d{3}){1,3}(,\d{1,2})?|\d{1,12}([.,]\d{1,2})?)$/;
+const DOT_BEFORE_CENTS = /^-?\d+\.\d{1,2}$/;
 
 // For a value that passed one of the validators below.
 export function toNumber(amount: string): number {
-  return Number(amount.trim().replace(',', '.'));
+  const text = amount.trim();
+  return Number(DOT_BEFORE_CENTS.test(text) ? text : text.replaceAll('.', '').replace(',', '.'));
 }
 
 // Negative, zero or positive. An empty value is left to Validators.required.

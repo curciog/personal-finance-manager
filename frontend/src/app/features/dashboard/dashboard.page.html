@@ -1,19 +1,19 @@
 @if (missing() === 'account') {
   <!-- Without an account there would only be zeros. -->
   <div class="message">
-    <h1>Welcome!</h1>
-    <p>Start with an account: your wallet, your bank account, wherever your money is.</p>
-    <a mat-flat-button routerLink="/accounts/new">Create your first account</a>
+    <h1>Boas-vindas!</h1>
+    <p>Comece por uma conta: a carteira, o banco, onde o seu dinheiro estiver.</p>
+    <a mat-flat-button routerLink="/accounts/new">Adicionar a primeira conta</a>
   </div>
 } @else {
   <div class="page-header">
-    <h1>Dashboard</h1>
+    <h1>Resumo</h1>
     <!-- Always on screen. Until the API names the current month there is none to move from. -->
     <div class="months">
       <button
         mat-icon-button
         type="button"
-        aria-label="Previous month"
+        aria-label="Mês anterior"
         [disabled]="!month()"
         (click)="changeMonth(-1)"
       >
@@ -24,7 +24,7 @@
       <button
         mat-icon-button
         type="button"
-        aria-label="Next month"
+        aria-label="Próximo mês"
         [disabled]="month() === currentMonth()"
         (click)="changeMonth(1)"
       >
@@ -37,49 +37,51 @@
   @if (missing() === 'transaction') {
     <mat-card appearance="outlined" class="invite">
       <mat-card-content>
-        <p>No transactions yet. Record what you earn and spend to see where your money goes.</p>
-        <a mat-flat-button routerLink="/transactions/new">Add your first transaction</a>
+        <p>
+          Nenhum lançamento ainda. Anote o que entra e o que sai para ver para onde o dinheiro vai.
+        </p>
+        <a mat-flat-button routerLink="/transactions/new">Anotar o primeiro lançamento</a>
       </mat-card-content>
     </mat-card>
   }
 
   @if (status() === 'loading') {
     <div class="message">
-      <mat-spinner diameter="40" aria-label="Loading dashboard" />
+      <mat-spinner diameter="40" aria-label="Carregando o resumo" />
     </div>
   } @else if (status() === 'error') {
     <div class="message" role="alert">
-      <p>Could not load the dashboard.</p>
-      <button mat-flat-button type="button" (click)="load()">Try again</button>
+      <p>O resumo não carregou.</p>
+      <button mat-flat-button type="button" (click)="load()">Tentar de novo</button>
     </div>
   } @else if (dashboard(); as data) {
     <div class="cards">
       <mat-card appearance="outlined">
         <mat-card-content>
-          <h2>Total balance</h2>
+          <h2>Saldo hoje</h2>
           <p class="amount">{{ data.totalBalance | currency: 'BRL' }}</p>
           <!-- The API gives the balance of today, whatever the month of the other cards. -->
-          <p class="hint">As of today</p>
+          <p class="hint">Somando as contas</p>
         </mat-card-content>
       </mat-card>
 
       <mat-card appearance="outlined">
         <mat-card-content>
-          <h2>Income</h2>
+          <h2>Entrou</h2>
           <p class="amount">{{ data.income | currency: 'BRL' }}</p>
         </mat-card-content>
       </mat-card>
 
       <mat-card appearance="outlined">
         <mat-card-content>
-          <h2>Expenses</h2>
+          <h2>Gastou</h2>
           <p class="amount">{{ data.expense | currency: 'BRL' }}</p>
         </mat-card-content>
       </mat-card>
 
       <mat-card appearance="outlined">
         <mat-card-content>
-          <h2>Result</h2>
+          <h2>Sobrou</h2>
           <p class="amount" [class.negative]="data.result < 0">
             {{ data.result | currency: 'BRL' }}
           </p>

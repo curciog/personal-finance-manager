@@ -34,7 +34,9 @@ describe('RegisterPage', () => {
 
     api.expectOne('/api/v1/auth/register').flush(null, { status: 500, statusText: 'Server Error' });
 
-    expect(page.errorMessage()).toBe('Could not reach the service. Please try again later.');
+    expect(page.errorMessage()).toBe(
+      'Não foi possível falar com o serviço. Tente de novo daqui a pouco.',
+    );
   });
 
   it('says how long to wait after too many attempts', () => {
@@ -47,7 +49,7 @@ describe('RegisterPage', () => {
       headers: { 'Retry-After': '3600' },
     });
 
-    expect(page.errorMessage()).toBe('Too many attempts. Try again in 60 minutes.');
+    expect(page.errorMessage()).toBe('Muitas tentativas. Tente de novo em 60 minutos.');
   });
 
   it('puts the wait on the screen after too many attempts', async () => {
@@ -65,7 +67,7 @@ describe('RegisterPage', () => {
     await fixture.whenStable();
 
     expect(element.querySelector('[role="alert"]')?.textContent?.trim()).toBe(
-      'Too many attempts. Try again in 60 minutes.',
+      'Muitas tentativas. Tente de novo em 60 minutos.',
     );
   });
 
@@ -85,7 +87,7 @@ describe('RegisterPage', () => {
     await fixture.whenStable();
 
     expect(element.querySelector('mat-error')?.textContent?.trim()).toBe(
-      'This password is too common. Choose another one.',
+      'Essa senha é muito comum. Escolha outra.',
     );
     expect(element.querySelector('[role="alert"]')).toBeNull();
 
@@ -104,9 +106,7 @@ describe('RegisterPage', () => {
         { status: 400, statusText: 'Bad Request' },
       );
 
-    expect(page.errorMessage()).toBe(
-      'Could not create your account. Check the data and try again.',
-    );
+    expect(page.errorMessage()).toBe('A conta não foi criada. Confira os dados e tente de novo.');
   });
 
   it.each([
@@ -127,7 +127,7 @@ describe('RegisterPage', () => {
 
     await vi.waitFor(() => expect(page.loading()).toBe(false));
     expect(page.errorMessage()).toBe(
-      'Account created, but the page could not be opened. Please reload and sign in.',
+      'Conta criada, mas a página não abriu. Recarregue a página e entre.',
     );
   });
 });

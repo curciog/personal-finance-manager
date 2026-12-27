@@ -20,19 +20,19 @@ import static com.pfm.category.CategoryType.INCOME;
 public class CategoryService {
 
     private static final List<DefaultCategory> DEFAULTS = List.of(
-        new DefaultCategory("Food", EXPENSE, "#EF6C00", "restaurant"),
-        new DefaultCategory("Transport", EXPENSE, "#1E88E5", "directions_bus"),
-        new DefaultCategory("Housing", EXPENSE, "#6D4C41", "home"),
-        new DefaultCategory("Health", EXPENSE, "#E53935", "medical_services"),
-        new DefaultCategory("Education", EXPENSE, "#3949AB", "school"),
-        new DefaultCategory("Leisure", EXPENSE, "#8E24AA", "sports_esports"),
-        new DefaultCategory("Shopping", EXPENSE, "#D81B60", "shopping_bag"),
-        new DefaultCategory("Bills", EXPENSE, "#F9A825", "receipt_long"),
-        new DefaultCategory("Other", EXPENSE, "#757575", "more_horiz"),
-        new DefaultCategory("Salary", INCOME, "#43A047", "payments"),
+        new DefaultCategory("Alimentação", EXPENSE, "#EF6C00", "restaurant"),
+        new DefaultCategory("Transporte", EXPENSE, "#1E88E5", "directions_bus"),
+        new DefaultCategory("Moradia", EXPENSE, "#6D4C41", "home"),
+        new DefaultCategory("Saúde", EXPENSE, "#E53935", "medical_services"),
+        new DefaultCategory("Educação", EXPENSE, "#3949AB", "school"),
+        new DefaultCategory("Lazer", EXPENSE, "#8E24AA", "sports_esports"),
+        new DefaultCategory("Compras", EXPENSE, "#D81B60", "shopping_bag"),
+        new DefaultCategory("Contas da casa", EXPENSE, "#F9A825", "receipt_long"),
+        new DefaultCategory("Outros", EXPENSE, "#757575", "more_horiz"),
+        new DefaultCategory("Salário", INCOME, "#43A047", "payments"),
         new DefaultCategory("Freelance", INCOME, "#00897B", "work"),
-        new DefaultCategory("Investments", INCOME, "#00ACC1", "trending_up"),
-        new DefaultCategory("Other", INCOME, "#546E7A", "more_horiz"));
+        new DefaultCategory("Investimentos", INCOME, "#00ACC1", "trending_up"),
+        new DefaultCategory("Outras receitas", INCOME, "#546E7A", "more_horiz"));
 
     private final CategoryRepository categoryRepository;
 

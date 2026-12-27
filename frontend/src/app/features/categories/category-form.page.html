@@ -1,49 +1,49 @@
-<h1>{{ editing() ? 'Edit category' : 'New category' }}</h1>
+<h1>{{ editing() ? 'Editar categoria' : 'Nova categoria' }}</h1>
 
 @if (status() === 'loading') {
   <div class="message">
-    <mat-spinner diameter="40" aria-label="Loading category" />
+    <mat-spinner diameter="40" aria-label="Carregando a categoria" />
   </div>
 } @else if (status() === 'error') {
   <div class="message" role="alert">
-    <p>Could not load the category.</p>
-    <button mat-flat-button type="button" (click)="load()">Try again</button>
+    <p>A categoria não carregou.</p>
+    <button mat-flat-button type="button" (click)="load()">Tentar de novo</button>
   </div>
 } @else if (status() === 'notFound') {
   <div class="message" role="alert">
-    <p>Category not found.</p>
-    <a mat-button routerLink="/categories">Back to categories</a>
+    <p>Categoria não encontrada.</p>
+    <a mat-button routerLink="/categories">Voltar para as categorias</a>
   </div>
 } @else {
   <form [formGroup]="form" (ngSubmit)="save()">
     <mat-form-field>
-      <mat-label>Name</mat-label>
+      <mat-label>Nome</mat-label>
       <input matInput formControlName="name" />
       <mat-error>
         @if (form.controls.name.hasError('maxlength')) {
-          Use at most 60 characters.
+          Use até 60 caracteres.
         } @else {
-          Name is required.
+          A categoria precisa de um nome.
         }
       </mat-error>
     </mat-form-field>
 
     <mat-form-field>
-      <mat-label>Type</mat-label>
+      <mat-label>Tipo</mat-label>
       <mat-select formControlName="type">
-        <mat-option value="EXPENSE">Expense</mat-option>
-        <mat-option value="INCOME">Income</mat-option>
+        <mat-option value="EXPENSE">Gasto</mat-option>
+        <mat-option value="INCOME">Receita</mat-option>
       </mat-select>
-      <mat-error>Choose a type.</mat-error>
+      <mat-error>Falta escolher o tipo.</mat-error>
     </mat-form-field>
 
     <label class="color">
-      Color
+      Cor
       <input type="color" formControlName="color" />
     </label>
 
     <mat-form-field>
-      <mat-label>Icon</mat-label>
+      <mat-label>Ícone</mat-label>
       <mat-select formControlName="icon">
         <mat-select-trigger>
           <span class="chosen">
@@ -58,7 +58,7 @@
           </mat-option>
         }
       </mat-select>
-      <mat-error>Choose an icon.</mat-error>
+      <mat-error>Falta escolher o ícone.</mat-error>
     </mat-form-field>
 
     @if (errorMessage()) {
@@ -66,8 +66,10 @@
     }
 
     <button mat-flat-button type="submit" [disabled]="saving()">
-      {{ saving() ? 'Saving...' : 'Save' }}
+      {{ saving() ? 'Salvando...' : 'Salvar' }}
     </button>
-    <button mat-button type="button" routerLink="/categories" [disabled]="saving()">Cancel</button>
+    <button mat-button type="button" routerLink="/categories" [disabled]="saving()">
+      Cancelar
+    </button>
   </form>
 }

@@ -12,7 +12,7 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatDialog } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
-import { MatPaginatorModule, PageEvent } from '@angular/material/paginator';
+import { MatPaginatorIntl, MatPaginatorModule, PageEvent } from '@angular/material/paginator';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatSelectModule } from '@angular/material/select';
 import { MatSnackBar } from '@angular/material/snack-bar';
@@ -31,6 +31,7 @@ import {
   readQuery,
   writeQuery,
 } from './transaction-list.query';
+import { TransactionsPaginatorIntl } from './transactions-paginator-intl';
 import { Transaction, TransactionService } from './transaction.service';
 
 type Row = Transaction & { accountName: string; categoryName: string };
@@ -45,8 +46,8 @@ interface Lists {
 }
 
 const CATEGORY_GROUPS: { type: CategoryType; title: string }[] = [
-  { type: 'EXPENSE', title: 'Expenses' },
-  { type: 'INCOME', title: 'Income' },
+  { type: 'EXPENSE', title: 'Gastos' },
+  { type: 'INCOME', title: 'Receitas' },
 ];
 
 function nameById(items: { id: string; name: string }[]): Map<string, string> {
@@ -84,6 +85,7 @@ function datesInOrder(group: AbstractControl): ValidationErrors | null {
     MatSelectModule,
     MatTableModule,
   ],
+  providers: [{ provide: MatPaginatorIntl, useClass: TransactionsPaginatorIntl }],
   templateUrl: './transactions.page.html',
   styleUrl: './transactions.page.scss',
 })
@@ -219,7 +221,7 @@ export class TransactionsPage {
   }
 
   optionLabel({ name, active }: Account | Category): string {
-    return active ? name : `${name} (inactive)`;
+    return active ? name : `${name} (arquivada)`;
   }
 
   changePage({ pageIndex, pageSize }: PageEvent): void {
@@ -320,10 +322,10 @@ export class TransactionsPage {
         next: () => this.reload(),
         error: ({ status }: HttpErrorResponse) => {
           if (status === 404) {
-            this.notify('This transaction had already been deleted.');
+            this.notify('Esse lançamento já tinha sido excluído.');
             this.reload();
           } else {
-            this.notify('Could not delete the transaction. Please try again.');
+            this.notify('O lançamento não foi excluído. Tente de novo.');
           }
         },
       });
@@ -342,7 +344,7 @@ export class TransactionsPage {
   }
 
   private notify(message: string): void {
-    this.snackBar.open(message, 'Close', { duration: 5000 });
+    this.snackBar.open(message, 'Fechar', { duration: 5000 });
   }
 
   private loadLists(): Observable<Lists> {

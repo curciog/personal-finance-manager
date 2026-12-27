@@ -140,8 +140,8 @@ export class AccountFormPage {
           this.saving.set(false);
           this.errorMessage.set(
             error.status === 0 || error.status >= 500
-              ? 'Could not reach the service. Please try again later.'
-              : 'Could not save the account. Check the data and try again.',
+              ? 'Não foi possível falar com o serviço. Tente de novo daqui a pouco.'
+              : 'A conta não foi salva. Confira os dados e tente de novo.',
           );
         }
       },
@@ -169,8 +169,8 @@ export class AccountFormPage {
       this.saving.set(false);
       this.errorMessage.set(
         this.returnTo
-          ? 'Account saved, but the transaction could not be opened. Please reload and open Transactions.'
-          : 'Account saved, but the list could not be opened. Please reload and open Accounts.',
+          ? 'Conta salva, mas o lançamento não abriu. Recarregue a página e abra Lançamentos.'
+          : 'Conta salva, mas a lista não abriu. Recarregue a página e abra Contas.',
       );
     }
   }

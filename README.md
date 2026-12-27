@@ -1,6 +1,6 @@
 # Lápis
 
-Personal finance SaaS. The interface is in English and the default currency is BRL.
+Personal finance SaaS. The interface is in Brazilian Portuguese and the default currency is BRL.
 
 ## Stack
 
