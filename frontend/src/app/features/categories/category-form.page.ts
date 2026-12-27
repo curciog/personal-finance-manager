@@ -144,7 +144,8 @@ export class CategoryFormPage {
           // Saving again after a failed navigation must not create a second category.
           this.id.set(category.id);
           this.form.controls.type.disable();
-          this.openList();
+          // openList() handles a failed navigation itself.
+          void this.openList();
         }
       },
       error: (error: HttpErrorResponse) => {

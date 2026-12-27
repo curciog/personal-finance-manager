@@ -199,7 +199,8 @@ export class TransactionFormPage {
           // Saving again after a failed navigation must not create a second transaction.
           this.id.set(transaction.id);
           this.stored.set(transaction);
-          this.openList();
+          // openList() handles a failed navigation itself.
+          void this.openList();
         }
       },
       error: (error: HttpErrorResponse) => {

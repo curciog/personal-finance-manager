@@ -131,7 +131,8 @@ export class AccountFormPage {
         if (view === this.view) {
           // Saving again after a failed navigation must not create a second account.
           this.id.set(account.id);
-          this.leave(account.id);
+          // leave() handles a failed navigation itself.
+          void this.leave(account.id);
         }
       },
       error: (error: HttpErrorResponse) => {

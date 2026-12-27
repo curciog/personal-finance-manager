@@ -252,7 +252,8 @@ export class TransactionsPage {
       this.load();
       return;
     }
-    this.router.navigate([], {
+    // The page is already open, so only a bug would make this fail. The global handler reports it.
+    void this.router.navigate([], {
       relativeTo: this.route,
       queryParams,
       replaceUrl,
