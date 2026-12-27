@@ -1,7 +1,9 @@
 package com.pfm.auth;
 
+import com.pfm.user.UserRepository;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.http.HttpStatus;
+import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
@@ -21,12 +23,15 @@ public class RefreshTokenService {
 
     private final RefreshTokenRepository repository;
     private final RefreshTokenProperties properties;
+    private final UserRepository userRepository;
     private final SecureRandom random = new SecureRandom();
 
     public RefreshTokenService(RefreshTokenRepository repository,
-                               RefreshTokenProperties properties) {
+                               RefreshTokenProperties properties,
+                               UserRepository userRepository) {
         this.repository = repository;
         this.properties = properties;
+        this.userRepository = userRepository;
     }
 
     @Transactional
@@ -34,13 +39,22 @@ public class RefreshTokenService {
         return save(userId, UUID.randomUUID());
     }
 
+    /** Ends every session of the user and starts one, for the device that asked. */
+    @Transactional
+    public String replaceAll(UUID userId) {
+        repository.revokeAllOfUser(userId, Instant.now());
+        return create(userId);
+    }
+
     @Transactional(noRollbackFor = ResponseStatusException.class)
     public Rotation rotate(String token) {
         if (token == null) {
             throw invalidToken();
         }
+        String tokenHash = hash(token);
+        lockUserOf(tokenHash);
         Instant now = Instant.now();
-        RefreshToken current = repository.findByTokenHash(hash(token))
+        RefreshToken current = repository.findByTokenHash(tokenHash)
             .orElseThrow(this::invalidToken);
 
         if (current.isRevoked()) {
@@ -59,8 +73,24 @@ public class RefreshTokenService {
         if (token == null) {
             return;
         }
-        repository.findByTokenHash(hash(token))
+        String tokenHash = hash(token);
+        lockUserOf(tokenHash);
+        repository.findByTokenHash(tokenHash)
             .ifPresent(found -> repository.revokeFamily(found.getFamilyId(), Instant.now()));
+    }
+
+    // Only by expiry: a revoked token still in time is what tells that it was used again
+    @Scheduled(cron = "${app.refresh-token.cleanup-cron}", zone = "${app.time-zone}")
+    @Transactional
+    public void deleteExpired() {
+        repository.deleteExpired(Instant.now());
+    }
+
+    // Before any token is locked, here and in a password change: with one order for all of them,
+    // none can deadlock with another
+    private void lockUserOf(String tokenHash) {
+        repository.findUserIdByTokenHash(tokenHash)
+            .ifPresent(userRepository::findSharedById);
     }
 
     private String save(UUID userId, UUID familyId) {

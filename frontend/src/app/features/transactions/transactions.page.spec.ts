@@ -246,7 +246,7 @@ describe('TransactionsPage', () => {
     await harness.setPageSize(10);
 
     // The first row shown was the 21st, which is on the third page of 10.
-    expectPage(2, 10);
+    expect(api.match('/api/v1/transactions?page=2&size=10')).toHaveLength(1);
   });
 
   it('cancels the previous request when the page changes again', async () => {
@@ -598,7 +598,7 @@ describe('TransactionsPage', () => {
 
       await nextPage();
 
-      expectPage(1);
+      expect(api.match('/api/v1/transactions?page=1&size=20')).toHaveLength(1);
     });
 
     it.each([

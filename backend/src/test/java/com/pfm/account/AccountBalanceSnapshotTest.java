@@ -152,7 +152,7 @@ class AccountBalanceSnapshotTest {
     @Test
     void aRealConflictAnswers409() throws Exception {
         String credentials = """
-            {"name": "Bia", "email": "bia@example.com", "password": "Password123"}
+            {"name": "Bia", "email": "bia@example.com", "password": "Test-passphrase-42"}
             """;
         mockMvc.perform(post("/api/v1/auth/register")
             .contentType(MediaType.APPLICATION_JSON).content(credentials));

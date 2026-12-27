@@ -6,7 +6,9 @@
   }
   <span>Finance Manager</span>
   <span class="spacer"></span>
-  <span class="user">{{ auth.user()?.name }}</span>
+  <a class="user" routerLink="/settings" [attr.aria-label]="auth.user()?.name + ', settings'">{{
+    auth.user()?.name
+  }}</a>
   <button mat-icon-button type="button" aria-label="Sign out" (click)="logout()">
     <mat-icon>logout</mat-icon>
   </button>

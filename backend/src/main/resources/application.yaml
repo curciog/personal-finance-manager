@@ -14,6 +14,16 @@ spring:
     hibernate:
       ddl-auto: validate
 
+server:
+  # The limits of the attempts go by the address of the client. Behind a proxy, it is read from
+  # X-Forwarded-For, which is believed only when the request arrives from a trusted proxy
+  forward-headers-strategy: native
+  tomcat:
+    remoteip:
+      # Addresses or CIDR ranges, separated by commas. Tomcat alone would trust any private network,
+      # where a client could then make up a new address at each attempt
+      internal-proxies: ${TRUSTED_PROXIES:127.0.0.0/8,::1/128}
+
 app:
   time-zone: America/Sao_Paulo
   jwt:
@@ -21,3 +31,24 @@ app:
     access-token-ttl: 15m
   refresh-token:
     ttl: 7d
+    # When the expired ones are deleted: every day at 3 in the morning
+    cleanup-cron: "0 0 3 * * *"
+  # Attempts counted in memory; over a limit, the API answers 429
+  rate-limit:
+    # Keys kept at most by each count below
+    max-entries: 10000
+    # Failed logins
+    login-per-email-and-ip:
+      max-attempts: 5
+      window: 15m
+    login-per-ip:
+      max-attempts: 30
+      window: 15m
+    # Registrations, whatever their outcome
+    register-per-ip:
+      max-attempts: 10
+      window: 1h
+    # Wrong current passwords when changing it
+    password-change-per-user:
+      max-attempts: 5
+      window: 15m

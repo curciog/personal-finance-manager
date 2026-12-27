@@ -170,7 +170,7 @@ describe('CategoriesPage', () => {
     button.click();
     button.click();
 
-    api.expectOne('/api/v1/categories/1/deactivate');
+    expect(api.match('/api/v1/categories/1/deactivate')).toHaveLength(1);
   });
 
   it('disables only the button of the category being updated', async () => {

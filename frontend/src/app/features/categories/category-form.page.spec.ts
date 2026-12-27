@@ -153,7 +153,7 @@ describe('CategoryFormPage', () => {
     page.save();
     page.save();
 
-    api.expectOne('/api/v1/categories');
+    expect(api.match('/api/v1/categories')).toHaveLength(1);
   });
 
   it('disables Save and Cancel while saving', async () => {

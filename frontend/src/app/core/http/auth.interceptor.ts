@@ -32,7 +32,9 @@ export const authInterceptor: HttpInterceptorFn = (request, next) => {
             const asked = opening ? router.serializeUrl(opening) : router.url;
             // Other requests can fail when the app is already on its way to the login.
             if (!/^\/(login|register)\b/.test(asked)) {
-              router.navigate(['/login'], {
+              // Should the login not open, the global handler reports it, and the screen still gets
+              // the 401 to show.
+              void router.navigate(['/login'], {
                 queryParams: returnParams(asked),
                 info: SIGNED_OUT,
               });

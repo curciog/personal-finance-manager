@@ -16,10 +16,25 @@ public interface RefreshTokenRepository extends JpaRepository<RefreshToken, UUID
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     Optional<RefreshToken> findByTokenHash(String tokenHash);
 
+    // Without locking the token, to lock its user first
+    @Query("select t.userId from RefreshToken t where t.tokenHash = :tokenHash")
+    Optional<UUID> findUserIdByTokenHash(@Param("tokenHash") String tokenHash);
+
     @Modifying
     @Query("""
             update RefreshToken t set t.revokedAt = :now
             where t.familyId = :familyId and t.revokedAt is null
             """)
     void revokeFamily(@Param("familyId") UUID familyId, @Param("now") Instant now);
+
+    @Modifying
+    @Query("""
+            update RefreshToken t set t.revokedAt = :now
+            where t.userId = :userId and t.revokedAt is null
+            """)
+    void revokeAllOfUser(@Param("userId") UUID userId, @Param("now") Instant now);
+
+    @Modifying
+    @Query("delete from RefreshToken t where t.expiresAt <= :now")
+    void deleteExpired(@Param("now") Instant now);
 }

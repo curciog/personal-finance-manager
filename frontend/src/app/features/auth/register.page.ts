@@ -7,7 +7,16 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { Router, RouterLink } from '@angular/router';
 import { AuthService } from '../../core/auth/auth.service';
+import { tooManyAttemptsMessage } from '../../core/auth/too-many-attempts';
 import { BrandComponent } from '../../shared/brand.component';
+
+// The API has other reasons to refuse a password, such as its length.
+function refusedAsTooCommon(error: HttpErrorResponse): boolean {
+  const violations: { field: string; message: string }[] = error.error?.errors ?? [];
+  return violations.some(
+    ({ field, message }) => field === 'password' && message === 'is too easy to guess',
+  );
+}
 
 @Component({
   selector: 'app-register-page',
@@ -48,12 +57,19 @@ export class RegisterPage {
       next: () => this.openDashboard(),
       error: (error: HttpErrorResponse) => {
         this.loading.set(false);
+        if (refusedAsTooCommon(error)) {
+          // Shown by the field, until the password is changed.
+          this.form.controls.password.setErrors({ tooCommon: true });
+          return;
+        }
         this.errorMessage.set(
           error.status === 409
             ? 'This email is already registered.'
-            : error.status === 0 || error.status >= 500
-              ? 'Could not reach the service. Please try again later.'
-              : 'Could not create your account. Check the data and try again.',
+            : error.status === 429
+              ? tooManyAttemptsMessage(error)
+              : error.status === 0 || error.status >= 500
+                ? 'Could not reach the service. Please try again later.'
+                : 'Could not create your account. Check the data and try again.',
         );
       },
     });

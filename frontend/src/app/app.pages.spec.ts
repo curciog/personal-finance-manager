@@ -60,6 +60,7 @@ describe('identifying the pages', () => {
     ['/transactions', 'Transactions'],
     ['/transactions/new', 'New transaction'],
     ['/transactions/t1/edit', 'Edit transaction'],
+    ['/settings', 'Settings'],
   ])('names the tab of %s "%s"', async (url, page) => {
     await signedIn(url);
 
@@ -99,6 +100,19 @@ describe('identifying the pages', () => {
       });
 
     expect(pages(routes)).toEqual([]);
+  });
+
+  it('opens the settings from the name at the top', async () => {
+    await signedIn('/accounts');
+    (await request('/api/v1/accounts')).flush([]);
+    await titled('Accounts · Finance Manager');
+    await fixture.whenStable();
+
+    all('mat-toolbar a[href="/settings"]')[0].click();
+
+    await titled('Settings · Finance Manager');
+    await fixture.whenStable();
+    expect(all('main h1')[0].textContent).toBe('Settings');
   });
 
   it('changes the title with the page, and marks as main the page without the menu', async () => {

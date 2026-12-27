@@ -18,6 +18,9 @@ import java.nio.charset.StandardCharsets;
 @EnableConfigurationProperties(JwtProperties.class)
 public class JwtConfig {
 
+    /** The JWT_SECRET of .env.example: it is in the repository, so anyone can sign tokens with it. */
+    private static final String EXAMPLE_SECRET = "change-me-with-at-least-32-characters";
+
     @Bean
     JwtEncoder jwtEncoder(JwtProperties properties) {
         return new NimbusJwtEncoder(new ImmutableSecret<>(secretKey(properties)));
@@ -31,6 +34,14 @@ public class JwtConfig {
     }
 
     private SecretKey secretKey(JwtProperties properties) {
+        // contains, not equals: quotes or spaces around the value in .env reach us as part of it
+        if (properties.secret().contains(EXAMPLE_SECRET)) {
+            throw new IllegalStateException("""
+                JWT_SECRET is still the example value of .env.example. That value is public, \
+                so anyone could forge valid tokens with it. Generate your own with
+                    node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"
+                put the result in JWT_SECRET in your .env file and start the API again.""");
+        }
         byte[] bytes = properties.secret().getBytes(StandardCharsets.UTF_8);
         if (bytes.length < 32) {
             throw new IllegalStateException("JWT secret must have at least 32 bytes");

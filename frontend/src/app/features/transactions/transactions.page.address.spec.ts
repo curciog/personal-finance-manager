@@ -253,7 +253,7 @@ describe('TransactionsPage address', () => {
 
     await press('Apply');
 
-    expectList();
+    expect(api.match(isList)).toHaveLength(1);
   });
 
   it('ignores the values of the address that make no sense, without an error', async () => {
