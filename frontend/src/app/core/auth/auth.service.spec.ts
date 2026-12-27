@@ -31,10 +31,13 @@ describe('AuthService', () => {
   });
 
   it('shares one refresh request between callers', () => {
-    auth.refresh().subscribe();
-    auth.refresh().subscribe();
+    const received: string[] = [];
+    auth.refresh().subscribe((value) => received.push(value));
+    auth.refresh().subscribe((value) => received.push(value));
 
     api.expectOne('/api/v1/auth/refresh').flush(token);
+
+    expect(received).toEqual(['fake-token', 'fake-token']);
   });
 
   it('clears the session on logout', () => {
