@@ -14,6 +14,16 @@ spring:
     hibernate:
       ddl-auto: validate
 
+server:
+  # The limits of the attempts go by the address of the client. Behind a proxy, it is read from
+  # X-Forwarded-For, which is believed only when the request arrives from a trusted proxy
+  forward-headers-strategy: native
+  tomcat:
+    remoteip:
+      # Addresses or CIDR ranges, separated by commas. Tomcat alone would trust any private network,
+      # where a client could then make up a new address at each attempt
+      internal-proxies: ${TRUSTED_PROXIES:127.0.0.0/8,::1/128}
+
 app:
   time-zone: America/Sao_Paulo
   jwt:
