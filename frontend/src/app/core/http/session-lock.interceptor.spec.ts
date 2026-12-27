@@ -194,8 +194,9 @@ describe('sessionLockInterceptor', () => {
     http.get('/api/v1/accounts').subscribe();
     auth.logout().subscribe();
 
-    api.expectOne('/api/v1/accounts').flush([]);
-    api.expectOne('/api/v1/auth/logout').flush(null);
+    // Both sent at once, although the lock is taken.
+    const sent = ['/api/v1/accounts', '/api/v1/auth/logout'].map((url) => api.match(url).length);
+    expect(sent).toEqual([1, 1]);
   });
 
   it('keeps the session when the renewal takes too long', async () => {
