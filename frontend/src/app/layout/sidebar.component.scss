@@ -80,12 +80,17 @@ ul {
   list-style: none;
 }
 
-li {
-  display: flex;
+.account {
   align-items: baseline;
   justify-content: space-between;
   gap: 8px;
-  padding: 4px 10px;
+
+  // The one the list is filtered by is a clear sheet: the full blue is only for the screen being
+  // shown. Stays after the rule of .item it overrides.
+  &[aria-current] {
+    background: var(--aberto);
+    color: inherit;
+  }
 }
 
 // A long name is cut short, and the balance stays whole.

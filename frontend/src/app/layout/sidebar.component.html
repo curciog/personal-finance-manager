@@ -76,13 +76,22 @@
     <ul role="list">
       @for (account of listed(); track account.id) {
         <li>
-          <span class="name" [title]="account.name">
-            {{ account.name }}
-            @if (!account.active) {
-              <small>Arquivada</small>
-            }</span
-          >&ngsp;
-          <span class="value">{{ account.currentBalance | currency: 'BRL' }}</span>
+          <!-- The list of transactions, filtered by this account. -->
+          <a
+            class="item account"
+            routerLink="/transactions"
+            [queryParams]="{ accountId: account.id }"
+            routerLinkActive
+            [ariaCurrentWhenActive]="true"
+          >
+            <span class="name" [title]="account.name">
+              {{ account.name }}
+              @if (!account.active) {
+                <small>Arquivada</small>
+              }</span
+            >&ngsp;
+            <span class="value">{{ account.currentBalance | currency: 'BRL' }}</span>
+          </a>
         </li>
       }
     </ul>

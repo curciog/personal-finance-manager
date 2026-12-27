@@ -73,7 +73,7 @@ describe('ShellLayout', () => {
       await open();
       await receive([wallet, account('Savings', 100)]);
 
-      expect(all('app-sidebar a, app-sidebar button, app-sidebar li').map(written)).toEqual([
+      expect(all('app-sidebar a, app-sidebar button').map(written)).toEqual([
         'Resumo',
         'Lançamentos',
         'Saldo nas contas R$\u00a01.334,56',
@@ -87,6 +87,8 @@ describe('ShellLayout', () => {
         '/',
         '/transactions',
         '/accounts',
+        '/transactions?accountId=1',
+        '/transactions?accountId=Savings',
         '/accounts/new',
         '/settings',
       ]);
@@ -176,6 +178,60 @@ describe('ShellLayout', () => {
 
       find('app-sidebar a[href="/transactions"]')!.click();
       await vi.waitFor(() => expect(current()).toEqual(['Lançamentos']));
+    });
+
+    const link = (id: string): HTMLElement =>
+      find(`app-sidebar a[href="/transactions?accountId=${id}"]`)!;
+    // The screen being shown, and then the account the list is filtered by.
+    const marked = (): [string, string | null][] =>
+      all('app-sidebar [aria-current]').map((element) => [
+        written(element),
+        element.getAttribute('aria-current'),
+      ]);
+
+    it.each(['/transactions?accountId=1', '/transactions?accountId=1&type=EXPENSE&page=2'])(
+      'marks on %s the account the list is filtered by, apart from the screen',
+      async (url) => {
+        await open(url);
+        await receive([wallet, account('Savings', 100)]);
+
+        await vi.waitFor(() =>
+          expect(marked()).toEqual([
+            ['Lançamentos', 'page'],
+            ['Wallet R$\u00a01.234,56', 'true'],
+          ]),
+        );
+      },
+    );
+
+    it.each(['/transactions', '/transactions?accountId=other', '/accounts'])(
+      'marks no account on %s',
+      async (url) => {
+        await open(url);
+        await receive([wallet]);
+
+        await vi.waitFor(() => expect(current().length).toBe(1));
+        expect(link('1').hasAttribute('aria-current')).toBe(false);
+      },
+    );
+
+    it('opens the list filtered by the account that is clicked, and moves the mark', async () => {
+      await open('/');
+      await receive([wallet, account('Savings', 100)]);
+      const address = (): string => TestBed.inject(Router).url;
+
+      link('1').click();
+      await vi.waitFor(() => expect(link('1').getAttribute('aria-current')).toBe('true'));
+      expect(address()).toBe('/transactions?accountId=1');
+
+      link('Savings').click();
+      await vi.waitFor(() => expect(link('Savings').getAttribute('aria-current')).toBe('true'));
+      expect(link('1').hasAttribute('aria-current')).toBe(false);
+      expect(address()).toBe('/transactions?accountId=Savings');
+
+      find('app-sidebar a[href="/transactions"]')!.click();
+      await vi.waitFor(() => expect(link('Savings').hasAttribute('aria-current')).toBe(false));
+      expect(address()).toBe('/transactions');
     });
 
     const accounts = (): AccountService => TestBed.inject(AccountService);

@@ -229,6 +229,21 @@ describe('going from the transaction list to the form and back', () => {
     expect(location.path()).toBe('/transactions?page=2');
   });
 
+  it('filters the list by the account clicked on the menu, already on the list', async () => {
+    await openList('/transactions');
+    const field = (): string =>
+      fixture.nativeElement
+        .querySelector('.content [formControlName=accountId]')
+        .textContent.trim();
+    expect(field()).not.toContain('Wallet');
+
+    fixture.nativeElement.querySelector('app-sidebar a[href="/transactions?accountId=a1"]').click();
+
+    expect(await receiveList()).toEqual({ accountId: 'a1', page: '0', size: '20' });
+    expect(location.path()).toBe('/transactions?accountId=a1');
+    expect(field()).toContain('Wallet');
+  });
+
   it('opens the clean list from the menu, on the filtered list', async () => {
     await openList();
 
