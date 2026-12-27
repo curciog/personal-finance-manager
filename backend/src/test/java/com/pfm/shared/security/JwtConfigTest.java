@@ -2,6 +2,9 @@ package com.pfm.shared.security;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
+import org.springframework.security.oauth2.core.OAuth2TokenValidator;
+import org.springframework.security.oauth2.core.OAuth2TokenValidatorResult;
+import org.springframework.security.oauth2.jwt.Jwt;
 
 import java.io.IOException;
 import java.io.Reader;
@@ -17,6 +20,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class JwtConfigTest {
 
+    private static final OAuth2TokenValidator<Jwt> ANY_SESSION =
+        jwt -> OAuth2TokenValidatorResult.success();
+
     private final JwtConfig config = new JwtConfig();
 
     @Test
@@ -25,7 +31,7 @@ class JwtConfigTest {
 
         IllegalStateException encoder =
             assertThrows(IllegalStateException.class, () -> config.jwtEncoder(properties));
-        assertThrows(IllegalStateException.class, () -> config.jwtDecoder(properties));
+        assertThrows(IllegalStateException.class, () -> config.jwtDecoder(properties, ANY_SESSION));
 
         assertTrue(encoder.getMessage().contains("JWT_SECRET"));
         assertTrue(encoder.getMessage().contains("randomBytes"));
@@ -45,7 +51,7 @@ class JwtConfigTest {
         JwtProperties properties = properties("0f9c2b7a4e1d8f3a6c5b0e9d2a7f4c1b8e3d6a9f0c5b2e7d");
 
         assertDoesNotThrow(() -> config.jwtEncoder(properties));
-        assertDoesNotThrow(() -> config.jwtDecoder(properties));
+        assertDoesNotThrow(() -> config.jwtDecoder(properties, ANY_SESSION));
     }
 
     @Test

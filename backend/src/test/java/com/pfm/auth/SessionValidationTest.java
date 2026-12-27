@@ -1,0 +1,177 @@
+package com.pfm.auth;
+
+import com.jayway.jsonpath.JsonPath;
+import com.pfm.TestcontainersConfiguration;
+import com.pfm.user.User;
+import com.pfm.user.UserRepository;
+import jakarta.servlet.http.Cookie;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.context.annotation.Import;
+import org.springframework.http.MediaType;
+import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
+import org.springframework.security.oauth2.jwt.JwsHeader;
+import org.springframework.security.oauth2.jwt.JwtClaimsSet;
+import org.springframework.security.oauth2.jwt.JwtEncoder;
+import org.springframework.security.oauth2.jwt.JwtEncoderParameters;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
+
+import java.time.Instant;
+import java.util.List;
+import java.util.UUID;
+import java.util.stream.Stream;
+
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+@SpringBootTest
+@AutoConfigureMockMvc
+@Import(TestcontainersConfiguration.class)
+class SessionValidationTest {
+
+    @Autowired
+    private MockMvc mockMvc;
+
+    @Autowired
+    private UserRepository userRepository;
+
+    @Autowired
+    private RefreshTokenRepository refreshTokenRepository;
+
+    @Autowired
+    private JwtEncoder jwtEncoder;
+
+    private UUID userId;
+
+    @BeforeEach
+    void createUser() throws Exception {
+        userRepository.deleteAll();
+        mockMvc.perform(post("/api/v1/auth/register")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {"name": "Ana", "email": "ana@example.com", "password": "Test-passphrase-42"}
+                    """))
+            .andExpect(status().isCreated());
+        userId = userRepository.findAll().stream().map(User::getId).findFirst().orElseThrow();
+    }
+
+    @Test
+    void acceptsTheTokenIssuedBeforeARefresh() throws Exception {
+        MvcResult login = login();
+
+        refresh(login);
+
+        expectAccepted(accessToken(login));
+    }
+
+    @Test
+    void refusesTheTokenAfterALogout() throws Exception {
+        MvcResult login = login();
+        MvcResult other = login();
+
+        mockMvc.perform(post("/api/v1/auth/logout").cookie(cookie(login)))
+            .andExpect(status().isNoContent());
+
+        expectRefused(accessToken(login));
+        expectAccepted(accessToken(other));
+    }
+
+    @Test
+    void refusesEveryEarlierTokenAfterAPasswordChange() throws Exception {
+        MvcResult phone = login();
+        MvcResult laptop = login();
+
+        MvcResult changed = mockMvc.perform(put("/api/v1/users/me/password")
+                .header("Authorization", "Bearer " + accessToken(phone))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {"currentPassword": "Test-passphrase-42", "newPassword": "Another-passphrase-7"}
+                    """))
+            .andExpect(status().isNoContent())
+            .andReturn();
+
+        expectRefused(accessToken(phone));
+        expectRefused(accessToken(laptop));
+        // The device that asked goes on with the cookie of the answer
+        expectAccepted(accessToken(refresh(changed)));
+    }
+
+    @Test
+    void refusesTheTokenOfAnExpiredSession() throws Exception {
+        UUID familyId = UUID.randomUUID();
+        refreshTokenRepository.save(
+            new RefreshToken(userId, "expired", familyId, Instant.now().minusSeconds(1)));
+
+        expectRefused(tokenWith(familyId.toString()));
+    }
+
+    @ParameterizedTest
+    @MethodSource("invalidSessionIds")
+    void refusesATokenWithoutAValidSessionId(Object sid) throws Exception {
+        expectRefused(tokenWith(sid));
+    }
+
+    static Stream<Object> invalidSessionIds() {
+        return Stream.of(
+            null, "", "not-a-uuid", 42, true, List.of(UUID.randomUUID().toString()),
+            UUID.randomUUID().toString());
+    }
+
+    /** Signed by the API, so that only the session can be the reason to refuse it. */
+    private String tokenWith(Object sid) {
+        Instant now = Instant.now();
+        JwtClaimsSet.Builder claims = JwtClaimsSet.builder()
+            .subject(userId.toString())
+            .issuedAt(now)
+            .expiresAt(now.plusSeconds(60));
+        if (sid != null) {
+            claims.claim("sid", sid);
+        }
+        JwsHeader header = JwsHeader.with(MacAlgorithm.HS256).build();
+        return jwtEncoder.encode(JwtEncoderParameters.from(header, claims.build())).getTokenValue();
+    }
+
+    private void expectAccepted(String accessToken) throws Exception {
+        mockMvc.perform(get("/api/v1/users/me").header("Authorization", "Bearer " + accessToken))
+            .andExpect(status().isOk());
+    }
+
+    private void expectRefused(String accessToken) throws Exception {
+        mockMvc.perform(get("/api/v1/users/me").header("Authorization", "Bearer " + accessToken))
+            .andExpect(status().isUnauthorized())
+            .andExpect(jsonPath("$.detail").value("Authentication required"));
+    }
+
+    private MvcResult login() throws Exception {
+        return mockMvc.perform(post("/api/v1/auth/login")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {"email": "ana@example.com", "password": "Test-passphrase-42"}
+                    """))
+            .andExpect(status().isOk())
+            .andReturn();
+    }
+
+    private MvcResult refresh(MvcResult session) throws Exception {
+        return mockMvc.perform(post("/api/v1/auth/refresh").cookie(cookie(session)))
+            .andExpect(status().isOk())
+            .andReturn();
+    }
+
+    private static Cookie cookie(MvcResult result) {
+        return result.getResponse().getCookie(RefreshTokenCookie.NAME);
+    }
+
+    private static String accessToken(MvcResult result) throws Exception {
+        return JsonPath.read(result.getResponse().getContentAsString(), "$.accessToken");
+    }
+}

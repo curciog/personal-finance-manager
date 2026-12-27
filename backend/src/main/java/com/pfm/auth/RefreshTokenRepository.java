@@ -20,6 +20,9 @@ public interface RefreshTokenRepository extends JpaRepository<RefreshToken, UUID
     @Query("select t.userId from RefreshToken t where t.tokenHash = :tokenHash")
     Optional<UUID> findUserIdByTokenHash(@Param("tokenHash") String tokenHash);
 
+    // Tells whether a session goes on: it then has a token neither revoked nor expired
+    boolean existsByFamilyIdAndRevokedAtIsNullAndExpiresAtAfter(UUID familyId, Instant now);
+
     @Modifying
     @Query("""
             update RefreshToken t set t.revokedAt = :now
