@@ -56,6 +56,9 @@ html {
   // text, never red.
   --app-income-color: var(--entra);
   --app-expense-color: var(--tinta);
+  // The tabs at the bottom of a phone: 48px of tab, 4px around and the border, plus what an iPhone
+  // keeps to itself.
+  --app-tabs-height: calc(57px + env(safe-area-inset-bottom));
   // Between the title of a page, its filters and its list.
   --app-section-gap: 32px;
 }
@@ -71,6 +74,11 @@ body {
   // Reset the user agent margin.
   margin: 0;
   height: 100%;
+}
+
+// The notices of Material are held to the bottom of the window: above the tabs, when there are some.
+body:has(app-tabs) .mat-mdc-snack-bar-container {
+  margin-bottom: calc(var(--app-tabs-height) + 8px);
 }
 
 .income {

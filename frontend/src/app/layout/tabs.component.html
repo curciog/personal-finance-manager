@@ -1,0 +1,36 @@
+<nav aria-label="Principal">
+  <a
+    class="tab"
+    routerLink="/"
+    routerLinkActive
+    ariaCurrentWhenActive="page"
+    [routerLinkActiveOptions]="{ exact: true }"
+  >
+    <mat-icon>dashboard</mat-icon>
+    <span>Resumo</span>
+  </a>
+  <!-- Under its address is also the one of a new transaction, which is of the last tab. -->
+  <a
+    class="tab"
+    routerLink="/transactions"
+    routerLinkActive
+    [ariaCurrentWhenActive]="adding.isActive ? undefined : 'page'"
+  >
+    <mat-icon>receipt_long</mat-icon>
+    <span>Lançamentos</span>
+  </a>
+  <a class="tab" routerLink="/accounts" routerLinkActive ariaCurrentWhenActive="page">
+    <mat-icon>account_balance</mat-icon>
+    <span>Contas</span>
+  </a>
+  <a
+    class="tab add"
+    routerLink="/transactions/new"
+    routerLinkActive
+    #adding="routerLinkActive"
+    ariaCurrentWhenActive="page"
+  >
+    <mat-icon>add</mat-icon>
+    <span>Anotar</span>
+  </a>
+</nav>

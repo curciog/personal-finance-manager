@@ -525,25 +525,99 @@ describe('ShellLayout', () => {
     });
   });
 
-  it('keeps the bar and the menu of before on a phone, without asking for balances', async () => {
-    await open('/', 390);
+  // jsdom lays nothing out, so what can be checked is the rule that keeps the page in its place.
+  it.each([375, 1280])(
+    'does not let the padding push the end of a page away, at %s px',
+    async (width) => {
+      await open('/', width);
+      if (width > 768) {
+        await receive([]);
+      }
 
-    expect(find('app-sidebar')).toBeNull();
-    expect(find('mat-toolbar button[aria-label="Abrir menu"]')).not.toBeNull();
-    expect(all('mat-nav-list a').map((link) => link.getAttribute('href'))).toEqual([
-      '/',
-      '/accounts',
-      '/categories',
-      '/transactions',
-    ]);
+      expect(getComputedStyle(find('mat-sidenav-content')!).boxSizing).toBe('border-box');
+    },
+  );
 
-    // The window is widened.
-    expect(drawer().opened).toBe(false);
-    screen.resize(1280);
-    await fixture.whenStable();
+  describe('on a phone', () => {
+    // The icon of a tab is written as its name, so only the label is read.
+    const label = (tab: Element): string => written(tab.querySelector('span')!);
+    const currentTabs = (): string[] => all('app-tabs [aria-current]').map(label);
 
-    expect(find('mat-toolbar')).toBeNull();
-    await receive([wallet]);
-    expect(total()).toBe('R$\u00a01.234,56');
+    it.each([375, 768])(
+      'has the tabs at the bottom instead of the sidebar, at %s px',
+      async (width) => {
+        await open('/', width);
+
+        expect(all('app-tabs a').map((tab) => [label(tab), tab.getAttribute('href')])).toEqual([
+          ['Resumo', '/'],
+          ['Lançamentos', '/transactions'],
+          ['Contas', '/accounts'],
+          ['Anotar', '/transactions/new'],
+        ]);
+        expect(fixture.nativeElement.lastElementChild.tagName).toBe('APP-TABS');
+        expect(find('mat-sidenav')).toBeNull();
+        expect(find('app-sidebar')).toBeNull();
+        expect(menuButton()).toBeNull();
+        // afterEach fails if the balances were asked for.
+      },
+    );
+
+    it('keeps at the top the way to the settings and the way out', async () => {
+      await open('/', 375);
+
+      expect(find('mat-toolbar a.user')!.getAttribute('href')).toBe('/settings');
+      expect(find('mat-toolbar button[aria-label="Sair"]')).not.toBeNull();
+    });
+
+    it.each([
+      ['/', 'Resumo'],
+      ['/transactions', 'Lançamentos'],
+      ['/transactions?accountId=1&page=2', 'Lançamentos'],
+      ['/transactions/t1/edit', 'Lançamentos'],
+      ['/transactions/new', 'Anotar'],
+      ['/accounts', 'Contas'],
+      ['/accounts/new', 'Contas'],
+      ['/accounts/a1/edit', 'Contas'],
+    ])('marks on %s only the tab "%s"', async (url, tab) => {
+      await open(url, 375);
+
+      await vi.waitFor(() => expect(currentTabs()).toEqual([tab]));
+    });
+
+    it.each(['/settings', '/categories'])('marks no tab on %s', async (url) => {
+      await open(url, 375);
+
+      expect(currentTabs()).toEqual([]);
+    });
+
+    it('opens a new transaction with "Anotar", and moves the mark', async () => {
+      await open('/transactions', 375);
+
+      find('app-tabs a[href="/transactions/new"]')!.click();
+
+      await vi.waitFor(() => expect(currentTabs()).toEqual(['Anotar']));
+      expect(TestBed.inject(Router).url).toBe('/transactions/new');
+    });
+
+    it('takes an open drawer away with the window narrowed to a phone', async () => {
+      await open('/', 900);
+      await receive([wallet]);
+      menuButton()!.click();
+      await fixture.whenStable();
+
+      await resize(375);
+
+      expect(find('mat-sidenav')).toBeNull();
+      expect(find('.mat-drawer-backdrop.mat-drawer-shown')).toBeNull();
+      expect(find('app-tabs')).not.toBeNull();
+
+      await resize(1280);
+
+      expect(find('app-tabs')).toBeNull();
+      expect(find('mat-toolbar')).toBeNull();
+      await receive([wallet]);
+      expect(drawer().opened).toBe(true);
+      expect(total()).toBe('R$\u00a01.234,56');
+    });
   });
 });

@@ -137,7 +137,7 @@ describe('going from the transaction list to the form and back', () => {
     element.click();
     return Promise.resolve();
   };
-  const menu = (): Promise<void> => click('Lançamentos', 'app-sidebar, mat-nav-list');
+  const menu = (): Promise<void> => click('Lançamentos', 'app-sidebar');
   const fillNew = (): void => {
     const page: TransactionFormPage = fixture.debugElement.query(
       By.directive(TransactionFormPage),

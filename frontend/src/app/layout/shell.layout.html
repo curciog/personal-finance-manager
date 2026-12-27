@@ -1,9 +1,6 @@
-<!-- On a computer, the sidebar has the name of the app and the way out. -->
+<!-- A phone has no sidebar, which has the name of the app and the way out on a wider screen. -->
 @if (isMobile()) {
   <mat-toolbar class="header">
-    <button mat-icon-button type="button" aria-label="Abrir menu" (click)="drawer.toggle()">
-      <mat-icon>menu</mat-icon>
-    </button>
     <span>Lápis</span>
     <span class="spacer"></span>
     <a class="user" routerLink="/settings" [attr.aria-label]="auth.user()?.name + ', ajustes'">{{
@@ -16,67 +13,20 @@
 }
 
 <mat-sidenav-container class="container">
-  <!-- Material closes it on Esc even beside the page, where nothing would open it again. -->
-  <mat-sidenav
-    #drawer
-    [class.sidebar]="!isMobile()"
-    [class.overlaid]="!isMobile() && isDrawer()"
-    [mode]="isDrawer() ? 'over' : 'side'"
-    [opened]="!isDrawer()"
-    [disableClose]="!isDrawer()"
-  >
-    @if (isMobile()) {
-      <mat-nav-list>
-        <a
-          mat-list-item
-          routerLink="/"
-          routerLinkActive
-          #dashboard="routerLinkActive"
-          [routerLinkActiveOptions]="{ exact: true }"
-          [activated]="dashboard.isActive"
-          (click)="drawer.close()"
-        >
-          <mat-icon matListItemIcon>dashboard</mat-icon>
-          <span matListItemTitle>Resumo</span>
-        </a>
-        <a
-          mat-list-item
-          routerLink="/accounts"
-          routerLinkActive
-          #accounts="routerLinkActive"
-          [activated]="accounts.isActive"
-          (click)="drawer.close()"
-        >
-          <mat-icon matListItemIcon>account_balance</mat-icon>
-          <span matListItemTitle>Contas</span>
-        </a>
-        <a
-          mat-list-item
-          routerLink="/categories"
-          routerLinkActive
-          #categories="routerLinkActive"
-          [activated]="categories.isActive"
-          (click)="drawer.close()"
-        >
-          <mat-icon matListItemIcon>category</mat-icon>
-          <span matListItemTitle>Categorias</span>
-        </a>
-        <a
-          mat-list-item
-          routerLink="/transactions"
-          routerLinkActive
-          #transactions="routerLinkActive"
-          [activated]="transactions.isActive"
-          (click)="drawer.close()"
-        >
-          <mat-icon matListItemIcon>receipt_long</mat-icon>
-          <span matListItemTitle>Lançamentos</span>
-        </a>
-      </mat-nav-list>
-    } @else {
+  <!-- Removed on a phone, so that one left open as a drawer does not stay on the screen. -->
+  @if (!isMobile()) {
+    <!-- Material closes it on Esc even beside the page, where nothing would open it again. -->
+    <mat-sidenav
+      #drawer
+      class="sidebar"
+      [class.overlaid]="isDrawer()"
+      [mode]="isDrawer() ? 'over' : 'side'"
+      [opened]="!isDrawer()"
+      [disableClose]="!isDrawer()"
+    >
       <app-sidebar (signOut)="logout()" (itemChosen)="isDrawer() && drawer.close()" />
-    }
-  </mat-sidenav>
+    </mat-sidenav>
+  }
 
   <mat-sidenav-content class="content">
     <!-- Opens the sidebar between a phone, which has its bar, and a wide screen, which shows it. -->
@@ -86,7 +36,7 @@
         class="open-menu"
         type="button"
         aria-label="Abrir menu"
-        (click)="drawer.open()"
+        (click)="openDrawer()"
       >
         <mat-icon>menu</mat-icon>
       </button>
@@ -97,3 +47,8 @@
     </main>
   </mat-sidenav-content>
 </mat-sidenav-container>
+
+<!-- Below the page, and not over it, so that neither its end nor anything in it is covered. -->
+@if (isMobile()) {
+  <app-tabs />
+}
