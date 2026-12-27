@@ -2,7 +2,11 @@
 // and the space between the parts of a page.
 @use 'sass:string';
 @use '@angular/material' as mat;
-@use '@fontsource-variable/inter';
+@use '@fontsource-variable/figtree';
+@use '@fontsource-variable/gabarito';
+@use '@fontsource/reenie-beanie';
+// Colors and font names of the Lápis look. It sets color-scheme, following the system.
+@use './styles/lapis';
 
 html {
   height: 100%;
@@ -10,8 +14,11 @@ html {
     (
       // Violet, which is not taken for the green of income nor the red of expenses.
       color: mat.$violet-palette,
-      // Unquoted as a whole, so that the fallback stays a second family.
-      typography: string.unquote("'Inter Variable', sans-serif"),
+      // The fonts of lapis.css, one for the text and one for the titles.
+      typography: (
+        plain-family: string.unquote('var(--fonte)'),
+        brand-family: string.unquote('var(--fonte-titulo)'),
+      ),
       density: 0,
     )
   );
@@ -24,11 +31,6 @@ html {
 }
 
 body {
-  // Default the application to a light color theme. This can be changed to
-  // `dark` to enable the dark color theme, or to `light dark` to defer to the
-  // user's system settings.
-  color-scheme: light;
-
   // Set a default background, font and text colors for the application using
   // Angular Material's system-level CSS variables. Learn more about these
   // variables at https://material.angular.dev/guide/system-variables
