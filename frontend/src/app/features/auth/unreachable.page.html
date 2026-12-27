@@ -1,10 +1,12 @@
-@if (retrying()) {
-  <div class="message">
+<main>
+  @if (retrying()) {
     <mat-spinner diameter="40" aria-label="Tentando de novo" />
-  </div>
-} @else {
-  <div class="message" role="alert">
-    <p>Não foi possível falar com o serviço. Tente de novo daqui a pouco.</p>
-    <button mat-flat-button type="button" (click)="retry()">Tentar de novo</button>
-  </div>
-}
+  } @else {
+    <div class="message" role="alert">
+      <app-load-failure-drawing />
+      <h1>Não deu para carregar</h1>
+      <p>Pode ser a internet. O que você já anotou continua guardado.</p>
+      <button mat-flat-button type="button" (click)="retry()">Tentar de novo</button>
+    </div>
+  }
+</main>

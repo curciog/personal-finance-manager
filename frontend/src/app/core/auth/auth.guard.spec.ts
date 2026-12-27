@@ -85,9 +85,7 @@ describe('opening the app', () => {
     (await accountRequests()).forEach((one) => one.flush([]));
     await shows('Nenhuma conta ainda. Comece pelo banco que você mais usa.');
     expect(location.path()).toBe('/accounts');
-    expect(text()).not.toContain(
-      'Não foi possível falar com o serviço. Tente de novo daqui a pouco.',
-    );
+    expect(text()).not.toContain('Não deu para carregar');
   };
 
   it.each([0, 500, 502, 503, 504])(
@@ -95,7 +93,7 @@ describe('opening the app', () => {
     async (status) => {
       open('/accounts');
       await fail('/api/v1/auth/refresh', status);
-      await shows('Não foi possível falar com o serviço. Tente de novo daqui a pouco.');
+      await shows('Não deu para carregar');
       // Reloading the browser must ask for the same page, not for the error one.
       expect(location.path()).toBe('/accounts');
 
@@ -144,7 +142,7 @@ describe('opening the app', () => {
     open('/accounts');
     (await request('/api/v1/auth/refresh')).flush(token);
     await fail('/api/v1/users/me', 500);
-    await shows('Não foi possível falar com o serviço. Tente de novo daqui a pouco.');
+    await shows('Não deu para carregar');
     expect(location.path()).toBe('/accounts');
 
     await tryAgain();
@@ -174,9 +172,7 @@ describe('opening the app', () => {
     // afterEach fails if the login asked for another renewal.
     await shows('Que bom te ver de novo');
     expect(location.path()).toBe('/login?returnUrl=%2Faccounts');
-    expect(text()).not.toContain(
-      'Não foi possível falar com o serviço. Tente de novo daqui a pouco.',
-    );
+    expect(text()).not.toContain('Não deu para carregar');
   });
 
   it('goes to the login when trying again finds that the session ended', async () => {
@@ -276,7 +272,7 @@ describe('opening the app', () => {
     async (url) => {
       open(url);
       await fail('/api/v1/auth/refresh', 502);
-      await shows('Não foi possível falar com o serviço. Tente de novo daqui a pouco.');
+      await shows('Não deu para carregar');
       expect(location.path()).toBe(url);
 
       await tryAgain();
