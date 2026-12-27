@@ -13,6 +13,7 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatSnackBar } from '@angular/material/snack-bar';
+import { RouterLink } from '@angular/router';
 import { AuthService } from '../../core/auth/auth.service';
 import { tooManyAttemptsMessage } from '../../core/auth/too-many-attempts';
 
@@ -38,7 +39,7 @@ function sameAsNewPassword(control: AbstractControl): ValidationErrors | null {
 
 @Component({
   selector: 'app-settings-page',
-  imports: [ReactiveFormsModule, MatButtonModule, MatFormFieldModule, MatInputModule],
+  imports: [ReactiveFormsModule, RouterLink, MatButtonModule, MatFormFieldModule, MatInputModule],
   templateUrl: './settings.page.html',
   styleUrl: './settings.page.scss',
 })

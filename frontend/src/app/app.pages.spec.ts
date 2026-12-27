@@ -43,6 +43,15 @@ describe('identifying the pages', () => {
     open(url);
     (await request('/api/v1/auth/refresh')).flush(null, { status: 401, statusText: 'Error' });
   };
+  // Both the menu and the page of the accounts ask for them.
+  const noAccounts = async (): Promise<void> => {
+    const asked: TestRequest[] = [];
+    await vi.waitFor(() => {
+      asked.push(...api.match('/api/v1/accounts'));
+      expect(asked.length).toBe(2);
+    });
+    asked.forEach((one) => one.flush([]));
+  };
   const titled = (title: string): Promise<void> =>
     vi.waitFor(() => expect(document.title).toBe(title));
   const all = (selector: string): HTMLElement[] => [
@@ -102,13 +111,13 @@ describe('identifying the pages', () => {
     expect(pages(routes)).toEqual([]);
   });
 
-  it('opens the settings from the name at the top', async () => {
+  it('opens the settings from the foot of the menu', async () => {
     await signedIn('/accounts');
-    (await request('/api/v1/accounts')).flush([]);
+    await noAccounts();
     await titled('Contas · Lápis');
     await fixture.whenStable();
 
-    all('mat-toolbar a[href="/settings"]')[0].click();
+    all('app-sidebar a[href="/settings"]')[0].click();
 
     await titled('Ajustes · Lápis');
     await fixture.whenStable();
@@ -117,20 +126,18 @@ describe('identifying the pages', () => {
 
   it('changes the title with the page, and marks as main the page without the menu', async () => {
     await signedIn('/accounts');
-    (await request('/api/v1/accounts')).flush([]);
+    await noAccounts();
     await titled('Contas · Lápis');
     await fixture.whenStable();
 
     expect(all('main').length).toBe(1);
     expect(all('main h1')[0].textContent).toBe('Contas');
-    expect(all('main mat-nav-list, main mat-toolbar')).toEqual([]);
+    expect(all('main app-sidebar, main nav')).toEqual([]);
 
-    all('mat-nav-list a')
-      .find((link) => link.textContent!.includes('Categorias'))!
-      .click();
+    all('app-sidebar a[href="/transactions"]')[0].click();
 
-    await titled('Categorias · Lápis');
+    await titled('Lançamentos · Lápis');
     await fixture.whenStable();
-    expect(all('main h1')[0].textContent).toBe('Categorias');
+    expect(all('main h1')[0].textContent).toBe('Lançamentos');
   });
 });

@@ -9,6 +9,7 @@ import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/rou
 import { AuthService } from '../core/auth/auth.service';
 import { SIGNED_OUT } from '../core/auth/return-url';
 import { injectSmallScreen } from '../shared/small-screen';
+import { SidebarComponent } from './sidebar.component';
 
 @Component({
   selector: 'app-shell',
@@ -21,6 +22,7 @@ import { injectSmallScreen } from '../shared/small-screen';
     MatListModule,
     MatSidenavModule,
     MatToolbarModule,
+    SidebarComponent,
   ],
   templateUrl: './shell.layout.html',
   styleUrl: './shell.layout.scss',

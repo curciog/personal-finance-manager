@@ -9,7 +9,6 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { App } from '../../app';
 import { routes } from '../../app.routes';
-import { AccountService } from '../../features/accounts/account.service';
 import { authInterceptor } from '../http/auth.interceptor';
 
 // The whole app, with its real routes, opened at an address as after a reload.
@@ -58,6 +57,15 @@ describe('opening the app', () => {
       pending.flush(null, { status, statusText: 'Error' });
     }
   };
+  // Both the menu and the page of the accounts ask for them.
+  const accountRequests = async (): Promise<TestRequest[]> => {
+    const asked: TestRequest[] = [];
+    await vi.waitFor(() => {
+      asked.push(...api.match('/api/v1/accounts'));
+      expect(asked.length).toBe(2);
+    });
+    return asked;
+  };
   const restore = async (): Promise<void> => {
     (await request('/api/v1/auth/refresh')).flush(token);
     (await request('/api/v1/users/me')).flush(user);
@@ -74,7 +82,7 @@ describe('opening the app', () => {
     button('Tentar de novo').click();
   };
   const showsAccounts = async (): Promise<void> => {
-    (await request('/api/v1/accounts')).flush([]);
+    (await accountRequests()).forEach((one) => one.flush([]));
     await shows('Nenhuma conta ainda. Comece pelo banco que você mais usa.');
     expect(location.path()).toBe('/accounts');
     expect(text()).not.toContain(
@@ -104,6 +112,7 @@ describe('opening the app', () => {
 
     await tryAgain();
     await restore();
+    (await request('/api/v1/accounts')).flush([]);
     (await request('/api/v1/accounts/a1')).flush({
       id: 'a1',
       name: 'Wallet',
@@ -126,7 +135,7 @@ describe('opening the app', () => {
 
     await tryAgain();
     await restore();
-    (await request('/api/v1/accounts')).flush([]);
+    (await accountRequests()).forEach((one) => one.flush([]));
 
     await vi.waitFor(() => expect(location.path()).toBe('/accounts?from=bookmark'));
   });
@@ -183,6 +192,7 @@ describe('opening the app', () => {
   it('keeps what was typed when the service fails while saving', async () => {
     open('/accounts/new');
     await restore();
+    (await request('/api/v1/accounts')).flush([]);
     await shows('Nome');
     const name = (): HTMLInputElement => fixture.nativeElement.querySelector('input');
     name().value = 'Wallet';
@@ -204,7 +214,7 @@ describe('opening the app', () => {
     await shows('Não foi possível falar com o serviço. Tente de novo daqui a pouco.');
     expect(location.path()).toBe('/accounts/new');
     expect(name().value).toBe('Wallet');
-    expect(text()).toContain('Test User');
+    expect(fixture.nativeElement.querySelector('app-sidebar')).not.toBeNull();
   });
 
   // Fills the login page and answers it. What the next page asks for is left to the test.
@@ -245,7 +255,7 @@ describe('opening the app', () => {
     await restore();
 
     await arrivesAt('');
-    expect(text()).toContain('Test User');
+    expect(fixture.nativeElement.querySelector('app-sidebar')).not.toBeNull();
   });
 
   it.each([
@@ -345,7 +355,9 @@ describe('opening the app', () => {
   it('comes back to the page where the session ended', async () => {
     open('/accounts');
     await restore();
-    await fail('/api/v1/accounts', 401);
+    for (const pending of await accountRequests()) {
+      pending.flush(null, { status: 401, statusText: 'Unauthorized' });
+    }
     await fail('/api/v1/auth/refresh', 401);
     await shows('Que bom ter você de volta');
     expect(location.path()).toBe('/login?returnUrl=%2Faccounts');
@@ -368,13 +380,8 @@ describe('opening the app', () => {
   it('goes to the login once when several requests find that the session ended', async () => {
     open('/accounts');
     await restore();
-    const ofThePage = await request('/api/v1/accounts');
-    // A second one in flight, as a page with several requests has.
-    TestBed.inject(AccountService)
-      .list()
-      .subscribe({ error: () => undefined });
-    const another = await request('/api/v1/accounts');
-    for (const pending of [ofThePage, another]) {
+    // Two in flight: the one of the menu and the one of the page.
+    for (const pending of await accountRequests()) {
       pending.flush(null, { status: 401, statusText: 'Unauthorized' });
     }
     await fail('/api/v1/auth/refresh', 401);
@@ -387,10 +394,10 @@ describe('opening the app', () => {
   it('forgets the page on signing out, without asking for a renewal', async () => {
     open('/accounts');
     await restore();
-    (await request('/api/v1/accounts')).flush([]);
+    (await accountRequests()).forEach((one) => one.flush([]));
     await shows('Nenhuma conta ainda. Comece pelo banco que você mais usa.');
 
-    fixture.nativeElement.querySelector('button[aria-label="Sair"]').click();
+    button('Sair').click();
     (await request('/api/v1/auth/logout')).flush(null);
 
     // afterEach fails if the login asked for a renewal.

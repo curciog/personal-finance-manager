@@ -17,6 +17,10 @@ dd {
   font: var(--mat-sys-body-large);
 }
 
+.categories {
+  margin-bottom: var(--app-section-gap);
+}
+
 form {
   display: flex;
   flex-direction: column;

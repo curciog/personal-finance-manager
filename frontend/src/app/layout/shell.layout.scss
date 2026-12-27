@@ -44,6 +44,12 @@
 
 mat-sidenav {
   width: 240px;
+
+  // The sidebar goes from the top to the bottom, with square corners.
+  &.desktop {
+    width: 248px;
+    border-radius: 0;
+  }
 }
 
 .content {

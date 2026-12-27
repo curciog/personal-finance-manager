@@ -2,6 +2,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MatSnackBar } from '@angular/material/snack-bar';
+import { provideRouter } from '@angular/router';
 import { AuthService } from '../../core/auth/auth.service';
 import { SettingsPage } from './settings.page';
 
@@ -20,7 +21,7 @@ describe('SettingsPage', () => {
 
   beforeEach(async () => {
     TestBed.configureTestingModule({
-      providers: [provideHttpClient(), provideHttpClientTesting()],
+      providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()],
     });
     api = TestBed.inject(HttpTestingController);
     const auth = TestBed.inject(AuthService);
@@ -58,6 +59,13 @@ describe('SettingsPage', () => {
       .flush(body, { status, statusText: 'Error', headers });
     await fixture.whenStable();
   };
+
+  // The menu of a computer does not have them.
+  it('has the way to the categories', () => {
+    const link = element.querySelector('a[href="/categories"]');
+
+    expect(link?.textContent?.trim()).toBe('Categorias');
+  });
 
   it('shows the name and the email', () => {
     expect([...element.querySelectorAll('dd')].map((item) => item.textContent!.trim())).toEqual([

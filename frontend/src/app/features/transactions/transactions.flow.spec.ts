@@ -77,10 +77,18 @@ describe('going from the transaction list to the form and back', () => {
 
   // Waits, because the router loads the pages before they ask for anything.
   const request = (url: string): Promise<TestRequest> => vi.waitFor(() => api.expectOne(url));
-  const receiveNames = async (): Promise<void> => {
-    (await request('/api/v1/accounts')).flush([wallet]);
+  // More than one asks for the accounts when the app opens on a computer: the menu and the page.
+  const receiveNames = async (askingForAccounts = 1): Promise<void> => {
+    const asked: TestRequest[] = [];
+    await vi.waitFor(() => {
+      asked.push(...api.match('/api/v1/accounts'));
+      expect(asked.length).toBe(askingForAccounts);
+    });
+    asked.forEach((one) => one.flush([wallet]));
     (await request('/api/v1/categories')).flush([food]);
   };
+  // The menu of a computer asks for the balances again once a transaction is saved.
+  const receiveBalances = (): void => api.expectOne('/api/v1/accounts').flush([wallet]);
   // Answers the list, and tells what it asked for.
   const receiveList = async (): Promise<Record<string, string>> => {
     const list = await vi.waitFor(() =>
@@ -90,8 +98,8 @@ describe('going from the transaction list to the form and back', () => {
     await fixture.whenStable();
     return Object.fromEntries(new URL(list.request.urlWithParams, 'http://localhost').searchParams);
   };
-  const receiveForm = async (edited: boolean): Promise<void> => {
-    await receiveNames();
+  const receiveForm = async (edited: boolean, askingForAccounts = 1): Promise<void> => {
+    await receiveNames(askingForAccounts);
     if (edited) {
       (await request('/api/v1/transactions/t1')).flush(lunch);
     }
@@ -105,9 +113,9 @@ describe('going from the transaction list to the form and back', () => {
     (await request('/api/v1/auth/refresh')).flush({ accessToken: 'token' });
     (await request('/api/v1/users/me')).flush({ id: '1', name: 'Ana', email: 'ana@example.com' });
   };
-  const openList = async (url = filtered): Promise<void> => {
+  const openList = async (url = filtered, askingForAccounts = 2): Promise<void> => {
     await open(url);
-    await receiveNames();
+    await receiveNames(askingForAccounts);
     await receiveList();
   };
 
@@ -129,7 +137,7 @@ describe('going from the transaction list to the form and back', () => {
     element.click();
     return Promise.resolve();
   };
-  const menu = (): Promise<void> => click('Lançamentos', 'mat-nav-list');
+  const menu = (): Promise<void> => click('Lançamentos', 'app-sidebar, mat-nav-list');
   const fillNew = (): void => {
     const page: TransactionFormPage = fixture.debugElement.query(
       By.directive(TransactionFormPage),
@@ -147,13 +155,17 @@ describe('going from the transaction list to the form and back', () => {
     ['a phone', 390, false],
   ])('keeps the filters and the page after saving an edit on %s', async (_, width, table) => {
     screen.resize(width);
-    await openList();
+    // Only a computer has the menu with the balances.
+    await openList(filtered, table ? 2 : 1);
     expect(fixture.nativeElement.querySelector('.content table') !== null).toBe(table);
     await inPage('Editar');
     await receiveForm(true);
 
     await inPage('Salvar');
     (await request('/api/v1/transactions/t1')).flush(lunch);
+    if (table) {
+      receiveBalances();
+    }
     await receiveNames();
 
     expect(await receiveList()).toEqual(askedForFiltered);
@@ -183,6 +195,7 @@ describe('going from the transaction list to the form and back', () => {
 
     await inPage('Salvar');
     (await request('/api/v1/transactions')).flush({ ...lunch, id: 't2' });
+    receiveBalances();
     await receiveNames();
 
     expect(await receiveList()).toEqual({ page: '0', size: '20' });
@@ -191,7 +204,7 @@ describe('going from the transaction list to the form and back', () => {
 
   it('still knows the list after the edit form is reloaded', async () => {
     await open('/transactions/t1/edit?accountId=a1&type=EXPENSE&page=2');
-    await receiveForm(true);
+    await receiveForm(true, 2);
 
     await inPage('Cancelar');
     await receiveNames();
@@ -202,7 +215,7 @@ describe('going from the transaction list to the form and back', () => {
 
   it('keeps the filters on the way back from a transaction that is gone', async () => {
     await open('/transactions/t9/edit?page=2');
-    await receiveNames();
+    await receiveNames(2);
     (await request('/api/v1/transactions/t9')).flush(null, {
       status: 404,
       statusText: 'Not Found',
