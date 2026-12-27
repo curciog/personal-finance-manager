@@ -6,10 +6,10 @@
       <p class="refusal" role="alert">{{ errorMessage() }}</p>
     }
 
-    @let emailWrong = form.controls.email.touched && form.controls.email.invalid;
+    @let emailWrong = mistakes.has('email');
     <div class="field" [class.wrong]="emailWrong">
       <label for="email">E-mail</label>
-      <span class="control">
+      <span class="control" (focusout)="mistakes.leave('email', $event)">
         <input
           id="email"
           type="email"
@@ -29,10 +29,10 @@
       </p>
     </div>
 
-    @let passwordWrong = form.controls.password.touched && form.controls.password.invalid;
+    @let passwordWrong = mistakes.has('password');
     <div class="field" [class.wrong]="passwordWrong">
       <label for="password">Senha</label>
-      <span class="control">
+      <span class="control" (focusout)="mistakes.leave('password', $event)">
         <input
           id="password"
           [type]="passwordShown() ? 'text' : 'password'"
@@ -45,10 +45,10 @@
         <button
           class="reveal"
           type="button"
-          [attr.aria-pressed]="passwordShown()"
+          (mousedown)="$event.preventDefault()"
           (click)="passwordShown.set(!passwordShown())"
         >
-          Mostrar
+          {{ passwordShown() ? 'Esconder' : 'Mostrar' }}
         </button>
       </span>
       <p id="password-help" class="help" aria-live="polite">
@@ -58,8 +58,15 @@
       </p>
     </div>
 
-    <button class="submit" type="submit" [attr.aria-disabled]="loading()">
-      {{ loading() ? 'Entrando...' : 'Entrar' }}
+    <!-- Keeps the focus where it is: a mistake showing up on leaving the field would push the button
+         away before the click ends. -->
+    <button
+      class="submit"
+      type="submit"
+      [attr.aria-disabled]="loading()"
+      (mousedown)="$event.preventDefault()"
+    >
+      {{ loading() ? 'Entrando…' : 'Entrar' }}
     </button>
     <p class="other">
       Primeira vez aqui?

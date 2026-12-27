@@ -39,6 +39,18 @@ describe('RegisterPage', () => {
     );
   });
 
+  it.each([
+    [409, 'Esse e-mail já tem cadastro. Entre ou use outro.'],
+    [0, 'Não foi possível falar com o serviço. Tente de novo daqui a pouco.'],
+  ])('keeps the notice for the answer %s', (status, notice) => {
+    page.form.setValue(data);
+    page.submit();
+
+    api.expectOne('/api/v1/auth/register').flush(null, { status, statusText: 'Error' });
+
+    expect(page.errorMessage()).toBe(notice);
+  });
+
   it('says how long to wait after too many attempts', () => {
     page.form.setValue(data);
     page.submit();
@@ -90,6 +102,7 @@ describe('RegisterPage', () => {
     const help = element.querySelector('#password-help')!;
     expect(help.textContent!.trim()).toBe('Essa senha é muito comum. Escolha outra.');
     expect(help.closest('.field')!.classList).toContain('wrong');
+    expect(document.activeElement).toBe(element.querySelector('#password'));
     expect(element.querySelector('[role="alert"]')).toBeNull();
 
     fixture.componentInstance.form.controls.password.setValue('another-password');
@@ -154,10 +167,13 @@ describe('RegisterPage', () => {
       input(id).value = value;
       input(id).dispatchEvent(new Event('input'));
     };
+    // Goes into the field and out of it.
     const leave = async (id: string): Promise<void> => {
-      input(id).dispatchEvent(new Event('blur'));
+      input(id).focus();
+      input(id).blur();
       await fixture.whenStable();
     };
+    const focused = (): string | undefined => document.activeElement?.id;
     const send = async (): Promise<void> => {
       element.querySelector<HTMLButtonElement>('button[type=submit]')!.click();
       await fixture.whenStable();
@@ -183,42 +199,107 @@ describe('RegisterPage', () => {
       expect(links()).toEqual([['Entrar', '/login']]);
     });
 
-    it('says the rule of the password from the start, and marks it when broken', async () => {
-      const rule = 'Use pelo menos 8 caracteres.';
-      expect(field('password')).toEqual([false, 'false', rule]);
+    const rule = 'Use pelo menos 8 caracteres.';
 
-      type('password', 'short');
-      await leave('password');
+    it.each([
+      ['', rule],
+      ['a', `${rule} Faltam 7.`],
+      ['abcde', `${rule} Faltam 3.`],
+      ['abcdefg', `${rule} Falta 1.`],
+      ['abcdefgh', rule],
+    ])('counts what is missing of "%s", without marking it while typed', async (typed, said) => {
+      input('password').focus();
+      type('password', typed);
+      await fixture.whenStable();
 
-      expect(field('password')).toEqual([true, 'true', rule]);
+      expect(field('password')).toEqual([false, 'false', said]);
     });
 
-    it('marks every field left empty when the form is sent', async () => {
+    it('marks a short password once the field is left, "Mostrar" included', async () => {
+      const reveal = element.querySelector<HTMLButtonElement>('.reveal')!;
+      input('password').focus();
+      type('password', 'abcde');
+
+      reveal.focus();
+      await fixture.whenStable();
+      expect(field('password')[0]).toBe(false);
+
+      reveal.blur();
+      await fixture.whenStable();
+      expect(field('password')).toEqual([true, 'true', `${rule} Faltam 3.`]);
+    });
+
+    it('says nothing of a field that is left empty', async () => {
+      for (const id of ['name', 'email', 'password']) {
+        await leave(id);
+        expect(field(id).slice(0, 2)).toEqual([false, 'false']);
+      }
+    });
+
+    it('marks every wrong field when sent, and puts the cursor in the first one', async () => {
       await send();
 
       expect(field('name')).toEqual([true, 'true', 'Escreva o seu nome.']);
       expect(field('email')[0]).toBe(true);
       expect(field('password')[0]).toBe(true);
+      expect(focused()).toBe('name');
+
+      type('name', 'Ana');
+      await send();
+      expect(focused()).toBe('email');
+
+      type('email', 'ana@example.com');
+      await send();
+      expect(focused()).toBe('password');
     });
 
-    it('shows the password while "Mostrar" is pressed, without sending the form', async () => {
+    it('says "Criando…" while sending, and does not send again', async () => {
+      const button = element.querySelector<HTMLButtonElement>('button[type=submit]')!;
+      type('name', 'Ana');
+      type('email', 'ana@example.com');
+      type('password', 'password123');
+
+      await send();
+      await send();
+      expect(button.textContent!.trim()).toBe('Criando…');
+      expect(button.getAttribute('aria-disabled')).toBe('true');
+
+      api.expectOne('/api/v1/auth/register').flush(null, { status: 409, statusText: 'Conflict' });
+      await fixture.whenStable();
+      expect(button.textContent!.trim()).toBe('Criar conta');
+    });
+
+    it('shows and hides the password, keeping what was typed', async () => {
       const reveal = element.querySelector<HTMLButtonElement>('.reveal')!;
-      const state = (): [string, string | null] => [
+      const state = (): string[] => [
         input('password').type,
-        reveal.getAttribute('aria-pressed'),
+        input('password').value,
+        reveal.textContent!.trim(),
       ];
-      expect(reveal.textContent!.trim()).toBe('Mostrar');
-      expect(state()).toEqual(['password', 'false']);
       expect(input('password').getAttribute('autocomplete')).toBe('new-password');
+      type('password', 'typed by hand');
+      expect(state()).toEqual(['password', 'typed by hand', 'Mostrar']);
 
       reveal.click();
       await fixture.whenStable();
-      expect(state()).toEqual(['text', 'true']);
+      expect(state()).toEqual(['text', 'typed by hand', 'Esconder']);
 
       reveal.click();
       await fixture.whenStable();
-      expect(state()).toEqual(['password', 'false']);
+      expect(state()).toEqual(['password', 'typed by hand', 'Mostrar']);
     });
+
+    it.each(['.reveal', 'button[type=submit]'])(
+      'leaves the cursor in the field when %s is clicked',
+      (selector) => {
+        const press = new MouseEvent('mousedown', { bubbles: true, cancelable: true });
+
+        element.querySelector(selector)!.dispatchEvent(press);
+
+        // A press that is prevented does not move the focus.
+        expect(press.defaultPrevented).toBe(true);
+      },
+    );
 
     it('has the drawings of the kit in the page, hidden from screen readers', () => {
       const drawings = ['app-computer-drawing', 'app-phone-drawing'].map((name) =>

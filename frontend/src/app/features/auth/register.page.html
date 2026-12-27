@@ -6,10 +6,10 @@
       <p class="refusal" role="alert">{{ errorMessage() }}</p>
     }
 
-    @let nameWrong = form.controls.name.touched && form.controls.name.invalid;
+    @let nameWrong = mistakes.has('name');
     <div class="field" [class.wrong]="nameWrong">
       <label for="name">Seu nome ou apelido</label>
-      <span class="control">
+      <span class="control" (focusout)="mistakes.leave('name', $event)">
         <input
           id="name"
           type="text"
@@ -27,10 +27,10 @@
       </p>
     </div>
 
-    @let emailWrong = form.controls.email.touched && form.controls.email.invalid;
+    @let emailWrong = mistakes.has('email');
     <div class="field" [class.wrong]="emailWrong">
       <label for="email">E-mail</label>
-      <span class="control">
+      <span class="control" (focusout)="mistakes.leave('email', $event)">
         <input
           id="email"
           type="email"
@@ -50,10 +50,10 @@
       </p>
     </div>
 
-    @let passwordWrong = form.controls.password.touched && form.controls.password.invalid;
+    @let passwordWrong = mistakes.has('password');
     <div class="field" [class.wrong]="passwordWrong">
       <label for="password">Senha</label>
-      <span class="control">
+      <span class="control" (focusout)="mistakes.leave('password', $event)">
         <input
           id="password"
           [type]="passwordShown() ? 'text' : 'password'"
@@ -66,24 +66,31 @@
         <button
           class="reveal"
           type="button"
-          [attr.aria-pressed]="passwordShown()"
+          (mousedown)="$event.preventDefault()"
           (click)="passwordShown.set(!passwordShown())"
         >
-          Mostrar
+          {{ passwordShown() ? 'Esconder' : 'Mostrar' }}
         </button>
       </span>
-      <!-- Says the rule before it is broken, and turns red when it is. -->
+      <!-- Says the rule from the start, counts what is missing and turns red with the mistake. -->
       <p id="password-help" class="help" aria-live="polite">
         @if (form.controls.password.hasError('tooCommon')) {
           Essa senha é muito comum. Escolha outra.
         } @else {
-          Use pelo menos 8 caracteres.
+          {{ passwordRule() }}
         }
       </p>
     </div>
 
-    <button class="submit" type="submit" [attr.aria-disabled]="loading()">
-      {{ loading() ? 'Criando...' : 'Criar conta' }}
+    <!-- Keeps the focus where it is: a mistake showing up on leaving the field would push the button
+         away before the click ends. -->
+    <button
+      class="submit"
+      type="submit"
+      [attr.aria-disabled]="loading()"
+      (mousedown)="$event.preventDefault()"
+    >
+      {{ loading() ? 'Criando…' : 'Criar conta' }}
     </button>
     <p class="other">
       Já usa o Lápis?

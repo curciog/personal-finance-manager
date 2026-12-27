@@ -4,7 +4,11 @@ import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angula
 import { Router, RouterLink } from '@angular/router';
 import { AuthService } from '../../core/auth/auth.service';
 import { tooManyAttemptsMessage } from '../../core/auth/too-many-attempts';
+import { injectFieldMistakes } from './field-mistakes';
 import { SignInLayout } from './sign-in.layout';
+
+// The same as the API asks for.
+const PASSWORD_LENGTH = 8;
 
 // The API has other reasons to refuse a password, such as its length.
 function refusedAsTooCommon(error: HttpErrorResponse): boolean {
@@ -27,15 +31,30 @@ export class RegisterPage {
   readonly form = inject(NonNullableFormBuilder).group({
     name: ['', Validators.required],
     email: ['', [Validators.required, Validators.email]],
-    password: ['', [Validators.required, Validators.minLength(8)]],
+    password: ['', [Validators.required, Validators.minLength(PASSWORD_LENGTH)]],
   });
+  readonly mistakes = injectFieldMistakes(this.form);
   readonly loading = signal(false);
   readonly passwordShown = signal(false);
   readonly errorMessage = signal('');
 
+  // The rule of the password and, once something is typed, how much of it is still missing.
+  passwordRule(): string {
+    const typed = this.form.controls.password.value.length;
+    const missing = PASSWORD_LENGTH - typed;
+    const rule = `Use pelo menos ${PASSWORD_LENGTH} caracteres.`;
+    if (!typed || missing <= 0) {
+      return rule;
+    }
+    return `${rule} ${missing === 1 ? 'Falta' : 'Faltam'} ${missing}.`;
+  }
+
   submit(): void {
-    if (this.form.invalid || this.loading()) {
-      this.form.markAllAsTouched();
+    if (this.loading()) {
+      return;
+    }
+    if (this.form.invalid) {
+      this.mistakes.showAll();
       return;
     }
     this.loading.set(true);
@@ -49,8 +68,7 @@ export class RegisterPage {
         if (refusedAsTooCommon(error)) {
           // Shown by the field, until the password is changed.
           this.form.controls.password.setErrors({ tooCommon: true });
-          // Sent with Enter, the field may never have been left, and its error would not show.
-          this.form.controls.password.markAsTouched();
+          this.mistakes.point('password');
           return;
         }
         this.errorMessage.set(

@@ -5,6 +5,7 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { AuthService } from '../../core/auth/auth.service';
 import { appUrl } from '../../core/auth/return-url';
 import { tooManyAttemptsMessage } from '../../core/auth/too-many-attempts';
+import { injectFieldMistakes } from './field-mistakes';
 import { SignInLayout } from './sign-in.layout';
 
 @Component({
@@ -22,13 +23,17 @@ export class LoginPage {
     email: ['', [Validators.required, Validators.email]],
     password: ['', Validators.required],
   });
+  readonly mistakes = injectFieldMistakes(this.form);
   readonly loading = signal(false);
   readonly passwordShown = signal(false);
   readonly errorMessage = signal('');
 
   submit(): void {
-    if (this.form.invalid || this.loading()) {
-      this.form.markAllAsTouched();
+    if (this.loading()) {
+      return;
+    }
+    if (this.form.invalid) {
+      this.mistakes.showAll();
       return;
     }
     this.loading.set(true);

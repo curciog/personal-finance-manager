@@ -106,11 +106,6 @@ input {
   font-size: 14px;
   font-weight: 600;
   cursor: pointer;
-
-  // The word stays the same, so this is what shows that the password is in sight.
-  &[aria-pressed='true'] {
-    background: var(--acento-claro);
-  }
 }
 
 .help {

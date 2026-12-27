@@ -22,8 +22,8 @@ describe('LoginPage', () => {
     page.submit();
 
     api.expectNone('/api/v1/auth/login');
-    // Touched fields are the ones that show their errors.
-    expect(page.form.touched).toBe(true);
+    expect(page.mistakes.has('email')).toBe(true);
+    expect(page.mistakes.has('password')).toBe(true);
   });
 
   it('sends only one request when submitted twice', () => {
@@ -120,10 +120,13 @@ describe('LoginPage', () => {
       input(id).value = value;
       input(id).dispatchEvent(new Event('input'));
     };
+    // Goes into the field and out of it.
     const leave = async (id: string): Promise<void> => {
-      input(id).dispatchEvent(new Event('blur'));
+      input(id).focus();
+      input(id).blur();
       await fixture.whenStable();
     };
+    const focused = (): string | undefined => document.activeElement?.id;
     const send = async (): Promise<void> => {
       element.querySelector<HTMLButtonElement>('button[type=submit]')!.click();
       await fixture.whenStable();
@@ -150,42 +153,69 @@ describe('LoginPage', () => {
       expect(links()).toEqual([['Criar conta', '/register']]);
     });
 
-    it('marks a field as wrong once it is left, and says what is expected', async () => {
+    it('says nothing of a field that is left empty', async () => {
+      await leave('email');
+      await leave('password');
+
+      expect(field('email')).toEqual([false, 'false', '']);
+      expect(field('password')).toEqual([false, 'false', '']);
+    });
+
+    it('marks a field filled in wrong once it is left, and not while it is typed', async () => {
+      const wrong = [true, 'true', 'Confira o e-mail. Escreva como nome@exemplo.com.br.'];
+      input('email').focus();
+      type('email', 'ana');
+      await fixture.whenStable();
       expect(field('email')).toEqual([false, 'false', '']);
 
-      type('email', 'ana');
-      await leave('email');
-      expect(field('email')).toEqual([
-        true,
-        'true',
-        'Confira o e-mail. Escreva como nome@exemplo.com.br.',
-      ]);
-      expect(field('password')).toEqual([false, 'false', '']);
+      input('email').blur();
+      await fixture.whenStable();
+      expect(field('email')).toEqual(wrong);
 
+      input('email').focus();
       type('email', 'ana@example.com');
       await fixture.whenStable();
       expect(field('email')).toEqual([false, 'false', '']);
+
+      // Left right, so a new visit starts over.
+      input('email').blur();
+      input('email').focus();
+      type('email', 'ana@');
+      await fixture.whenStable();
+      expect(field('email')).toEqual([false, 'false', '']);
+      input('email').blur();
+      await fixture.whenStable();
+      expect(field('email')).toEqual(wrong);
     });
 
-    it('marks every field left empty when the form is sent', async () => {
+    it('marks every wrong field when sent, and puts the cursor in the first one', async () => {
       await send();
 
       expect(field('email')[0]).toBe(true);
       expect(field('password')).toEqual([true, 'true', 'Escreva a sua senha.']);
+      expect(focused()).toBe('email');
+
+      type('email', 'ana@example.com');
+      await send();
+      expect(focused()).toBe('password');
     });
 
-    it('keeps the button in reach of the keyboard while signing in', async () => {
+    it('says "Entrando…" while sending, and does not send again', async () => {
       const button = element.querySelector<HTMLButtonElement>('button[type=submit]')!;
       type('email', 'ana@example.com');
       type('password', 'password123');
 
       await send();
-      expect(button.textContent!.trim()).toBe('Entrando...');
+      expect(button.textContent!.trim()).toBe('Entrando…');
       expect(button.getAttribute('aria-disabled')).toBe('true');
+      // Not disabled, which would drop the focus of who sent it with the keyboard.
       expect(button.disabled).toBe(false);
       await send();
+      // Nor does what was changed in the meantime count as a new attempt.
+      type('email', '');
+      await send();
+      expect(field('email')[0]).toBe(false);
 
-      // One request, although the button was used twice.
       api.expectOne('/api/v1/auth/login').flush(null, { status: 401, statusText: 'Unauthorized' });
       await fixture.whenStable();
       expect(button.textContent!.trim()).toBe('Entrar');
@@ -193,24 +223,37 @@ describe('LoginPage', () => {
       expect(text('[role="alert"]')).toBe('E-mail ou senha não conferem. Tente de novo.');
     });
 
-    it('shows the password while "Mostrar" is pressed, without sending the form', async () => {
+    it('shows and hides the password, keeping what was typed', async () => {
       const reveal = element.querySelector<HTMLButtonElement>('.reveal')!;
-      const state = (): [string, string | null] => [
+      const state = (): string[] => [
         input('password').type,
-        reveal.getAttribute('aria-pressed'),
+        input('password').value,
+        reveal.textContent!.trim(),
       ];
-      expect(reveal.textContent!.trim()).toBe('Mostrar');
-      expect(state()).toEqual(['password', 'false']);
       expect(input('password').getAttribute('autocomplete')).toBe('current-password');
+      type('password', 'typed by hand');
+      expect(state()).toEqual(['password', 'typed by hand', 'Mostrar']);
 
       reveal.click();
       await fixture.whenStable();
-      expect(state()).toEqual(['text', 'true']);
+      expect(state()).toEqual(['text', 'typed by hand', 'Esconder']);
 
       reveal.click();
       await fixture.whenStable();
-      expect(state()).toEqual(['password', 'false']);
+      expect(state()).toEqual(['password', 'typed by hand', 'Mostrar']);
     });
+
+    it.each(['.reveal', 'button[type=submit]'])(
+      'leaves the cursor in the field when %s is clicked',
+      (selector) => {
+        const press = new MouseEvent('mousedown', { bubbles: true, cancelable: true });
+
+        element.querySelector(selector)!.dispatchEvent(press);
+
+        // A press that is prevented does not move the focus.
+        expect(press.defaultPrevented).toBe(true);
+      },
+    );
 
     it('has the drawings of the kit in the page, hidden from screen readers', () => {
       const drawings = ['app-computer-drawing', 'app-phone-drawing'].map((name) =>
