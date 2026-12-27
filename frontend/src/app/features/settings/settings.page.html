@@ -11,7 +11,15 @@
 
 <form [formGroup]="form" (ngSubmit)="changePassword()">
   <!-- Tells password managers which account the new password belongs to. -->
-  <input type="email" autocomplete="username" [value]="user()?.email" readonly hidden />
+  <label for="account-email" hidden>Email</label>
+  <input
+    id="account-email"
+    type="email"
+    autocomplete="username"
+    [value]="user()?.email"
+    readonly
+    hidden
+  />
 
   <!-- The fields grow with their errors, instead of letting a long one cover what comes next. -->
   <mat-form-field subscriptSizing="dynamic">
