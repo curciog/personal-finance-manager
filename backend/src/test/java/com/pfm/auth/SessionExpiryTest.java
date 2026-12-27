@@ -71,14 +71,18 @@ class SessionExpiryTest {
     }
 
     @Test
-    void refusesAnAccessTokenAfterItsFifteenMinutes() throws Exception {
+    void refusesAnAccessTokenAfterItsFifteenMinutesAndTheTolerance() throws Exception {
         String accessToken =
             JsonPath.read(login().getResponse().getContentAsString(), "$.accessToken");
+
+        advance(Duration.ofMinutes(15));
         expectFromMe(accessToken, 200);
 
-        // And the 60 seconds that Spring allows for clocks that differ
-        advance(Duration.ofMinutes(17));
+        // The last second of the 60 that Spring allows for clocks that differ
+        advance(Duration.ofSeconds(60));
+        expectFromMe(accessToken, 200);
 
+        advance(Duration.ofSeconds(1));
         expectFromMe(accessToken, 401);
     }
 
