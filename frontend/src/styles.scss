@@ -22,6 +22,35 @@ html {
       density: 0,
     )
   );
+  // The colors of the theme that Lápis takes over. Stays after mat.theme, which declares them first.
+  @include mat.theme-overrides(
+    (
+      // The main button.
+      primary: var(--botao),
+      on-primary: var(--botao-texto),
+      // The selected item, as in the menu and in the list of a select.
+      secondary-container: var(--ativo),
+      on-secondary-container: var(--ativo-texto),
+      // The screen.
+      background: var(--papel),
+      surface: var(--papel),
+      // Fields and what lies on the screen. Without surface-variant the fields stay lilac.
+      surface-variant: var(--folha-clara),
+      surface-container-lowest: var(--folha-clara),
+      surface-container-low: var(--folha-clara),
+      surface-container: var(--folha-clara),
+      surface-container-high: var(--folha-clara),
+      surface-container-highest: var(--folha-clara),
+      // Text.
+      on-background: var(--tinta),
+      on-surface: var(--tinta),
+      on-surface-variant: var(--tinta-2),
+      // Borders.
+      outline: var(--linha-2),
+      outline-variant: var(--linha),
+      error: var(--erro),
+    )
+  );
 
   // Money in and money out, in the lists and in the chart. Plain colors, which a canvas can take.
   --app-income-color: #146c2e;
