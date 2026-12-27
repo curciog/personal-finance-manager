@@ -6,7 +6,7 @@ import { Component } from '@angular/core';
   // The name is written beside the icon, which therefore has nothing to say.
   template: `
     <img src="favicon.svg" alt="" width="48" height="48" />
-    <span>Finance Manager</span>
+    <span>Lápis</span>
   `,
   styles: `
     :host {

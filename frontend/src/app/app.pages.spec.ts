@@ -64,7 +64,7 @@ describe('identifying the pages', () => {
   ])('names the tab of %s "%s"', async (url, page) => {
     await signedIn(url);
 
-    await titled(`${page} · Finance Manager`);
+    await titled(`${page} · Lápis`);
   });
 
   it.each([
@@ -73,12 +73,12 @@ describe('identifying the pages', () => {
   ])('names the tab of %s and has its title as the heading', async (url, page, heading) => {
     await signedOut(url);
 
-    await titled(`${page} · Finance Manager`);
+    await titled(`${page} · Lápis`);
     await fixture.whenStable();
     expect(all('h1').map((h1) => h1.textContent!.trim())).toEqual([heading]);
     expect(all('main h1').length).toBe(1);
     // Outside the layout, so the page itself says which app this is.
-    expect(all('app-brand')[0].textContent!.trim()).toBe('Finance Manager');
+    expect(all('app-brand')[0].textContent!.trim()).toBe('Lápis');
     expect(all('app-brand img')[0].getAttribute('src')).toBe('favicon.svg');
   });
 
@@ -86,7 +86,7 @@ describe('identifying the pages', () => {
     open('/accounts');
     (await request('/api/v1/auth/refresh')).flush(null, { status: 503, statusText: 'Error' });
 
-    await titled('Service unavailable · Finance Manager');
+    await titled('Service unavailable · Lápis');
   });
 
   it('gives every page a title, so that a new one is not left without it', () => {
@@ -105,12 +105,12 @@ describe('identifying the pages', () => {
   it('opens the settings from the name at the top', async () => {
     await signedIn('/accounts');
     (await request('/api/v1/accounts')).flush([]);
-    await titled('Accounts · Finance Manager');
+    await titled('Accounts · Lápis');
     await fixture.whenStable();
 
     all('mat-toolbar a[href="/settings"]')[0].click();
 
-    await titled('Settings · Finance Manager');
+    await titled('Settings · Lápis');
     await fixture.whenStable();
     expect(all('main h1')[0].textContent).toBe('Settings');
   });
@@ -118,7 +118,7 @@ describe('identifying the pages', () => {
   it('changes the title with the page, and marks as main the page without the menu', async () => {
     await signedIn('/accounts');
     (await request('/api/v1/accounts')).flush([]);
-    await titled('Accounts · Finance Manager');
+    await titled('Accounts · Lápis');
     await fixture.whenStable();
 
     expect(all('main').length).toBe(1);
@@ -129,7 +129,7 @@ describe('identifying the pages', () => {
       .find((link) => link.textContent!.includes('Categories'))!
       .click();
 
-    await titled('Categories · Finance Manager');
+    await titled('Categories · Lápis');
     await fixture.whenStable();
     expect(all('main h1')[0].textContent).toBe('Categories');
   });
