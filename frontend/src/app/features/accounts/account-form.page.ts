@@ -9,7 +9,7 @@ import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatSelectModule } from '@angular/material/select';
 import { ActivatedRoute, Router, RouterLink, UrlTree } from '@angular/router';
 import { Subscription } from 'rxjs';
-import { toNumber, validAmount } from '../../shared/amount';
+import { toAmountText, toNumber, validAmount } from '../../shared/amount';
 import { ACCOUNT_TYPE_LABELS, AccountData, AccountService, AccountType } from './account.service';
 
 // Goes with the navigation back to the page that asked for a new account.
@@ -52,7 +52,7 @@ export class AccountFormPage {
     name: ['', [Validators.required, Validators.pattern(/\S/), Validators.maxLength(100)]],
     description: ['', Validators.maxLength(255)],
     type: ['' as AccountType | '', Validators.required],
-    initialBalance: ['0.00', [Validators.required, validAmount]],
+    initialBalance: ['0,00', [Validators.required, validAmount]],
   });
 
   // Set when another page sent the user here to create an account and wants them back, as the
@@ -97,7 +97,7 @@ export class AccountFormPage {
           name,
           description: description ?? '',
           type,
-          initialBalance: initialBalance.toFixed(2),
+          initialBalance: toAmountText(initialBalance),
         });
         this.status.set('ready');
       },

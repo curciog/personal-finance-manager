@@ -213,6 +213,7 @@ describe('TransactionFormPage', () => {
     ['amount', '-1', 'Não entendi o valor. Escreva como 1.250,00.'],
     ['amount', '10,505', 'Não entendi o valor. Escreva como 1.250,00.'],
     ['amount', '1.00,00', 'Não entendi o valor. Escreva como 1.250,00.'],
+    ['amount', '1,6,0', 'Não entendi o valor. Escreva como 1.250,00.'],
     ['amount', '1000000000000', 'Não entendi o valor. Escreva como 1.250,00.'],
     ['amount', '1,234.56', 'Não entendi o valor. Escreva como 1.250,00.'],
     ['amount', '1e3', 'Não entendi o valor. Escreva como 1.250,00.'],
@@ -284,6 +285,33 @@ describe('TransactionFormPage', () => {
     expect(navigate).toHaveBeenCalledWith(['/transactions'], { queryParamsHandling: '' });
   });
 
+  it.each([
+    ['1.250,00', 1250],
+    ['1.250', 1250],
+    ['87,40', 87.4],
+    ['12.5', 12.5],
+  ])('sends the amount "%s" as %s', async (typed, amount) => {
+    await openNew();
+    page.form.setValue({ ...filled, amount: typed });
+    page.save();
+
+    expect(api.expectOne('/api/v1/transactions').request.body.amount).toBe(amount);
+  });
+
+  // What the field shows has to be taken back as the same amount.
+  it('shows a stored amount the Brazilian way, and saves it unchanged', async () => {
+    createPage('t1');
+    receiveLists();
+    api.expectOne('/api/v1/transactions/t1').flush({ ...old, amount: 1250 });
+    await fixture.whenStable();
+    expect(input('Valor').value).toBe('1.250,00');
+
+    await clickSave();
+
+    const { request } = api.expectOne({ method: 'PUT', url: '/api/v1/transactions/t1' });
+    expect(request.body.amount).toBe(1250);
+  });
+
   it('keeps the cents of the largest amount', async () => {
     await openNew();
     page.form.setValue({ ...filled, amount: '999999999999,99' });
@@ -302,7 +330,7 @@ describe('TransactionFormPage', () => {
     expect(await chosen('type')).toBe('Gasto');
     expect(
       ['Descrição', 'Valor', 'Data', 'Observação (opcional)'].map((label) => input(label).value),
-    ).toEqual(['Lunch', '10.50', '2026-12-24', 'Paid in cash']);
+    ).toEqual(['Lunch', '10,50', '2026-12-24', 'Paid in cash']);
 
     write('Descrição', 'Dinner');
     write('Valor', '20');

@@ -91,7 +91,7 @@ describe('AccountFormPage', () => {
   it('updates the account with the changed fields and returns to the list', () => {
     createPage('1');
     api.expectOne('/api/v1/accounts/1').flush(saved);
-    expect(page.form.getRawValue()).toEqual({ ...data, initialBalance: '10.50' });
+    expect(page.form.getRawValue()).toEqual({ ...data, initialBalance: '10,50' });
 
     const changes = {
       name: 'Trip fund',
@@ -229,7 +229,7 @@ describe('AccountFormPage', () => {
       await fixture.whenStable();
 
       expect(balance().type).toBe('text');
-      expect(balance().value).toBe('0.00');
+      expect(balance().value).toBe('0,00');
     });
 
     it.each([
@@ -239,6 +239,8 @@ describe('AccountFormPage', () => {
       ['-1.250,00', -1250],
       ['999.999.999.999,99', 999999999999.99],
       ['10.50', 10.5],
+      ['87,40', 87.4],
+      ['12.5', 12.5],
       [' 1234,5 ', 1234.5],
       ['0', 0],
       ['-7,25', -7.25],
@@ -254,6 +256,7 @@ describe('AccountFormPage', () => {
       '1,234.56',
       '10,505',
       '1.00,00',
+      '1,6,0',
       '1.2345',
       '1.000.000.000.000',
       '1e3',
@@ -275,9 +278,10 @@ describe('AccountFormPage', () => {
     });
 
     it.each([
-      [10.5, '10.50'],
-      [0, '0.00'],
-      [-7, '-7.00'],
+      [10.5, '10,50'],
+      [1250, '1.250,00'],
+      [0, '0,00'],
+      [-1250, '-1.250,00'],
     ])('shows a stored %s as "%s" when editing', async (stored, shown) => {
       createPage('1');
       api.expectOne('/api/v1/accounts/1').flush({ ...saved, initialBalance: stored });

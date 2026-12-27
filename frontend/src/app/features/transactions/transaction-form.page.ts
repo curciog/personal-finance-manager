@@ -16,7 +16,7 @@ import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatSelectModule } from '@angular/material/select';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { forkJoin, of, Subscription, tap } from 'rxjs';
-import { toNumber, validPositiveAmount } from '../../shared/amount';
+import { toAmountText, toNumber, validPositiveAmount } from '../../shared/amount';
 import { today } from '../../shared/today';
 import type { AccountCreated } from '../accounts/account-form.page';
 import { Account, AccountService } from '../accounts/account.service';
@@ -163,7 +163,7 @@ export class TransactionFormPage {
             accountId,
             categoryId,
             description,
-            amount: transaction.amount.toFixed(2),
+            amount: toAmountText(transaction.amount),
             transactionDate,
             notes: transaction.notes ?? '',
           });

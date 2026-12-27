@@ -1,3 +1,4 @@
+import { formatNumber } from '@angular/common';
 import { AbstractControl, ValidationErrors } from '@angular/forms';
 
 // Money is typed as text: a number input reads "10,50" as 1050 in a browser set to English.
@@ -11,6 +12,12 @@ const DOT_BEFORE_CENTS = /^-?\d+\.\d{1,2}$/;
 export function toNumber(amount: string): number {
   const text = amount.trim();
   return Number(DOT_BEFORE_CENTS.test(text) ? text : text.replaceAll('.', '').replace(',', '.'));
+}
+
+// As a field shows an amount that came from the API: 1.250,00. Always the Brazilian way, which is how
+// toNumber reads it back.
+export function toAmountText(amount: number): string {
+  return formatNumber(amount, 'pt-BR', '1.2-2');
 }
 
 // Negative, zero or positive. An empty value is left to Validators.required.
