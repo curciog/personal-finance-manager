@@ -4,6 +4,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink, RouterLinkActive } from '@angular/router';
 import { catchError, merge, of, startWith, Subject, switchMap } from 'rxjs';
 import { Account, AccountService } from '../features/accounts/account.service';
+import { injectInSettings } from '../shared/settings-pages';
 
 // Summed in cents: in fractions, 0.3 minus 0.1 and 0.2 would be shown as -R$ 0,00.
 function sumOfBalances(accounts: Account[]): number {
@@ -27,6 +28,8 @@ function sumOfBalances(accounts: Account[]): number {
 export class SidebarComponent {
   private readonly accountService = inject(AccountService);
   private readonly retries = new Subject<void>();
+
+  readonly inSettings = injectInSettings();
 
   readonly signOut = output<void>();
   // A link or the way out was clicked, so a drawer can be put away.

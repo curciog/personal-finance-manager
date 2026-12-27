@@ -135,27 +135,33 @@ describe('ShellLayout', () => {
       expect(drawer().opened).toBe(false);
     });
 
-    it.each([
-      '/',
-      '/transactions',
-      '/accounts',
-      '/transactions?accountId=1',
-      '/accounts/new',
-      '/settings',
-    ])('closes when "%s" is chosen', async (address) => {
+    it.each(['/', '/transactions', '/accounts', '/transactions?accountId=1', '/accounts/new'])(
+      'closes when "%s" is chosen',
+      async (address) => {
+        await openDrawer();
+
+        find(`app-sidebar a[href="${address}"]`)!.click();
+        await fixture.whenStable();
+
+        expect(drawer().opened).toBe(false);
+        await vi.waitFor(() => expect(TestBed.inject(Router).url).toBe(address));
+      },
+    );
+
+    it('closes when "Ajustes" is chosen, which opens the accounts', async () => {
       await openDrawer();
 
-      find(`app-sidebar a[href="${address}"]`)!.click();
+      find('app-sidebar .foot a')!.click();
       await fixture.whenStable();
 
       expect(drawer().opened).toBe(false);
-      await vi.waitFor(() => expect(TestBed.inject(Router).url).toBe(address));
+      await vi.waitFor(() => expect(TestBed.inject(Router).url).toBe('/accounts'));
     });
 
     it('closes when the screen already shown is chosen', async () => {
-      await openDrawer('/settings');
+      await openDrawer('/accounts');
 
-      find('app-sidebar a[href="/settings"]')!.click();
+      find('app-sidebar .foot a')!.click();
       await fixture.whenStable();
 
       expect(drawer().opened).toBe(false);
@@ -241,7 +247,7 @@ describe('ShellLayout', () => {
         '/transactions?accountId=1',
         '/transactions?accountId=Savings',
         '/accounts/new',
-        '/settings',
+        '/accounts',
       ]);
     });
 
@@ -300,7 +306,7 @@ describe('ShellLayout', () => {
       await fixture.whenStable();
     };
     // Everything on the menu that does not depend on the balances.
-    const rest = ['/', '/transactions', '/accounts', '/accounts/new', '/settings'];
+    const rest = ['/', '/transactions', '/accounts', '/accounts/new', '/accounts'];
     const links = (): (string | null)[] =>
       all('app-sidebar a').map((link) => link.getAttribute('href'));
 
@@ -370,10 +376,16 @@ describe('ShellLayout', () => {
       ['/', 'Resumo'],
       ['/transactions?type=EXPENSE&page=2', 'Lançamentos'],
       ['/transactions/new', 'Lançamentos'],
-      ['/accounts', 'Saldo nas contas'],
-      ['/accounts/a1/edit', 'Saldo nas contas'],
-      ['/accounts/new', 'Adicionar conta'],
+      // The three pages of Ajustes, and their forms.
+      ['/accounts', 'Ajustes'],
+      ['/accounts?from=bookmark', 'Ajustes'],
+      ['/accounts/a1/edit', 'Ajustes'],
+      ['/categories', 'Ajustes'],
+      ['/categories/new', 'Ajustes'],
+      ['/categories/c1/edit', 'Ajustes'],
       ['/settings', 'Ajustes'],
+      // It has its own item.
+      ['/accounts/new', 'Adicionar conta'],
     ])('marks on %s only "%s" as the current screen', async (url, label) => {
       await open(url);
       await receive([]);
@@ -389,8 +401,8 @@ describe('ShellLayout', () => {
       await receive([]);
       await vi.waitFor(() => expect(current()).toEqual(['Adicionar conta']));
 
-      find('app-sidebar a[href="/accounts"]')!.click();
-      await vi.waitFor(() => expect(current()).toEqual(['Saldo nas contas R$\u00a00,00']));
+      find('app-sidebar .total')!.click();
+      await vi.waitFor(() => expect(current()).toEqual(['Ajustes']));
 
       find('app-sidebar a[href="/transactions"]')!.click();
       await vi.waitFor(() => expect(current()).toEqual(['Lançamentos']));
@@ -578,16 +590,15 @@ describe('ShellLayout', () => {
       ['/accounts', 'Contas'],
       ['/accounts/new', 'Contas'],
       ['/accounts/a1/edit', 'Contas'],
+      // Categories and the profile are inside Contas.
+      ['/categories', 'Contas'],
+      ['/categories/new', 'Contas'],
+      ['/categories/c1/edit', 'Contas'],
+      ['/settings', 'Contas'],
     ])('marks on %s only the tab "%s"', async (url, tab) => {
       await open(url, 375);
 
       await vi.waitFor(() => expect(currentTabs()).toEqual([tab]));
-    });
-
-    it.each(['/settings', '/categories'])('marks no tab on %s', async (url) => {
-      await open(url, 375);
-
-      expect(currentTabs()).toEqual([]);
     });
 
     it('opens a new transaction with "Anotar", and moves the mark', async () => {

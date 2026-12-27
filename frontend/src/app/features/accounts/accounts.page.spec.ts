@@ -31,7 +31,10 @@ describe('AccountsPage', () => {
   ];
 
   const links = (): string[] =>
-    [...fixture.nativeElement.querySelectorAll('a')].map((link) => link.getAttribute('href'));
+    // Those of the page itself, without the tabs to the other pages of Ajustes.
+    [...fixture.nativeElement.querySelectorAll('a')]
+      .filter((link) => !link.closest('app-settings-tabs'))
+      .map((link) => link.getAttribute('href'));
 
   const receiveAccounts = async (accounts: Account[]): Promise<void> => {
     api.expectOne('/api/v1/accounts').flush(accounts);

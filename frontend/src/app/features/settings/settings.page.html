@@ -1,3 +1,5 @@
+<app-settings-tabs />
+
 <h1>Ajustes</h1>
 
 <dl>
@@ -6,8 +8,6 @@
   <dt>E-mail</dt>
   <dd>{{ user()?.email }}</dd>
 </dl>
-
-<a mat-stroked-button class="categories" routerLink="/categories">Categorias</a>
 
 <h2>Trocar senha</h2>
 
@@ -75,3 +75,8 @@
     {{ saving() ? 'Trocando...' : 'Trocar senha' }}
   </button>
 </form>
+
+<!-- On a wider screen it is on the menu. -->
+@if (smallScreen()) {
+  <button mat-stroked-button class="sign-out" type="button" (click)="signOut()">Sair</button>
+}

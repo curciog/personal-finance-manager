@@ -51,13 +51,8 @@
 </nav>
 
 <section class="accounts" aria-label="Contas">
-  <!-- The way to the accounts. Under its address is also the one of a new account, marked below. -->
-  <a
-    class="item total"
-    routerLink="/accounts"
-    routerLinkActive
-    [ariaCurrentWhenActive]="adding.isActive ? undefined : 'page'"
-  >
+  <!-- Also goes to the accounts, but the screen is marked on Ajustes. -->
+  <a class="item total" routerLink="/accounts">
     <span>Saldo nas contas</span>&ngsp;
     @if (accounts()) {
       <span class="sum">{{ total() | currency: 'BRL' }}</span>
@@ -125,6 +120,13 @@
 </section>
 
 <div class="foot">
-  <a class="item" routerLink="/settings" routerLinkActive ariaCurrentWhenActive="page">Ajustes</a>
+  <!-- A new account has its own item above, so it is not marked here too. -->
+  <a
+    class="item"
+    routerLink="/accounts"
+    [attr.aria-current]="inSettings() && !adding.isActive ? 'page' : null"
+  >
+    Ajustes
+  </a>
   <button class="item" type="button" (click)="signOut.emit()">Sair</button>
 </div>

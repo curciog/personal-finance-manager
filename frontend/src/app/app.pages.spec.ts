@@ -111,17 +111,68 @@ describe('identifying the pages', () => {
     expect(pages(routes)).toEqual([]);
   });
 
-  it('opens the settings from the foot of the menu', async () => {
-    await signedIn('/accounts');
-    await noAccounts();
-    await titled('Contas · Lápis');
-    await fixture.whenStable();
-
-    all('app-sidebar a[href="/settings"]')[0].click();
-
+  it('opens the accounts from "Ajustes", at the foot of the menu', async () => {
+    await signedIn('/settings');
     await titled('Ajustes · Lápis');
     await fixture.whenStable();
-    expect(all('main h1')[0].textContent).toBe('Ajustes');
+
+    all('app-sidebar .foot a')[0].click();
+
+    await titled('Contas · Lápis');
+    await fixture.whenStable();
+    expect(all('main h1')[0].textContent).toBe('Contas');
+  });
+
+  const sections = (): [string, string | null, string | null][] =>
+    all('main app-settings-tabs a').map((tab) => [
+      tab.textContent!.trim(),
+      tab.getAttribute('href'),
+      tab.getAttribute('aria-current'),
+    ]);
+
+  it.each([
+    ['/accounts', 'Contas'],
+    ['/categories', 'Categorias'],
+    ['/settings', 'Perfil'],
+  ])('has at the top of %s the three pages of Ajustes, with "%s" marked', async (url, current) => {
+    await signedIn(url);
+
+    const expected = [
+      ['Contas', '/accounts'],
+      ['Categorias', '/categories'],
+      ['Perfil', '/settings'],
+    ].map(([label, href]) => [label, href, label === current ? 'page' : null]);
+    await vi.waitFor(() => expect(sections()).toEqual(expected));
+    expect(all('main app-settings-tabs')[0].previousElementSibling).toBeNull();
+  });
+
+  it('goes from one page of Ajustes to another, which stays marked on the menu', async () => {
+    await signedIn('/settings');
+    await titled('Ajustes · Lápis');
+    await fixture.whenStable();
+    const marked = (): string[] =>
+      all('app-sidebar [aria-current]').map((item) => item.textContent!.trim());
+
+    for (const [label, title] of [
+      ['Categorias', 'Categorias'],
+      ['Contas', 'Contas'],
+      ['Perfil', 'Ajustes'],
+    ]) {
+      await vi.waitFor(() => expect(sections().length).toBe(3));
+      all('main app-settings-tabs a')
+        .find((tab) => tab.textContent!.trim() === label)!
+        .click();
+
+      await titled(`${title} · Lápis`);
+      await vi.waitFor(() => expect(marked()).toEqual(['Ajustes']));
+    }
+  });
+
+  it.each(['/accounts/new', '/categories/new'])('has no tabs on the form at %s', async (url) => {
+    await signedIn(url);
+    await vi.waitFor(() => expect(all('main h1').length).toBe(1));
+
+    expect(all('app-settings-tabs')).toEqual([]);
   });
 
   it('changes the title with the page, and marks as main the page without the menu', async () => {
@@ -132,7 +183,7 @@ describe('identifying the pages', () => {
 
     expect(all('main').length).toBe(1);
     expect(all('main h1')[0].textContent).toBe('Contas');
-    expect(all('main app-sidebar, main nav')).toEqual([]);
+    expect(all('main app-sidebar, main app-tabs')).toEqual([]);
 
     all('app-sidebar a[href="/transactions"]')[0].click();
 

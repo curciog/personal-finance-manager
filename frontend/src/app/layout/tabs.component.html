@@ -19,7 +19,8 @@
     <mat-icon>receipt_long</mat-icon>
     <span>Lançamentos</span>
   </a>
-  <a class="tab" routerLink="/accounts" routerLinkActive ariaCurrentWhenActive="page">
+  <!-- The three pages of Ajustes are inside this tab. -->
+  <a class="tab" routerLink="/accounts" [attr.aria-current]="inSettings() ? 'page' : null">
     <mat-icon>account_balance</mat-icon>
     <span>Contas</span>
   </a>

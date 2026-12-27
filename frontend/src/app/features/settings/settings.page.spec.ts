@@ -2,8 +2,9 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MatSnackBar } from '@angular/material/snack-bar';
-import { provideRouter } from '@angular/router';
+import { provideRouter, Router } from '@angular/router';
 import { AuthService } from '../../core/auth/auth.service';
+import { fakeScreen } from '../../shared/screen.fake';
 import { SettingsPage } from './settings.page';
 
 describe('SettingsPage', () => {
@@ -12,6 +13,7 @@ describe('SettingsPage', () => {
   let element: HTMLElement;
   let api: HttpTestingController;
   let notify: ReturnType<typeof vi.spyOn>;
+  let screen: ReturnType<typeof fakeScreen>;
 
   const data = {
     currentPassword: 'Test-passphrase-42',
@@ -20,8 +22,14 @@ describe('SettingsPage', () => {
   };
 
   beforeEach(async () => {
+    screen = fakeScreen();
     TestBed.configureTestingModule({
-      providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()],
+      providers: [
+        provideRouter([]),
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        screen.provider,
+      ],
     });
     api = TestBed.inject(HttpTestingController);
     const auth = TestBed.inject(AuthService);
@@ -60,11 +68,40 @@ describe('SettingsPage', () => {
     await fixture.whenStable();
   };
 
-  // The menu of a computer does not have them.
-  it('has the way to the categories', () => {
-    const link = element.querySelector('a[href="/categories"]');
+  const signOutButton = (): HTMLButtonElement | undefined =>
+    [...element.querySelectorAll('button')].find((item) => item.textContent!.trim() === 'Sair');
+  const onAPhone = async (): Promise<void> => {
+    screen.resize(375);
+    await fixture.whenStable();
+  };
 
-    expect(link?.textContent?.trim()).toBe('Categorias');
+  it('leaves the way out to the menu on a wider screen', () => {
+    expect(signOutButton()).toBeUndefined();
+  });
+
+  it('signs out from the page on a phone, and shows the login', async () => {
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    await onAPhone();
+
+    signOutButton()!.click();
+    api.expectOne('/api/v1/auth/logout').flush(null);
+
+    expect(navigate).toHaveBeenCalledWith(['/login'], expect.anything());
+    expect(TestBed.inject(AuthService).accessToken).toBeNull();
+  });
+
+  it('says that it could not sign out, and stays', async () => {
+    await onAPhone();
+
+    signOutButton()!.click();
+    api.expectOne('/api/v1/auth/logout').flush(null, { status: 500, statusText: 'Error' });
+
+    expect(notify).toHaveBeenCalledWith(
+      'Você continua conectado: não deu para sair. Tente de novo.',
+      'Fechar',
+      { duration: 5000 },
+    );
+    expect(TestBed.inject(AuthService).accessToken).toBe('token');
   });
 
   it('shows the name and the email', () => {

@@ -1,6 +1,7 @@
 import { Component } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
 import { RouterLink, RouterLinkActive } from '@angular/router';
+import { injectInSettings } from '../shared/settings-pages';
 
 // The menu of a phone, at the bottom, within reach of the thumb.
 @Component({
@@ -9,4 +10,6 @@ import { RouterLink, RouterLinkActive } from '@angular/router';
   templateUrl: './tabs.component.html',
   styleUrl: './tabs.component.scss',
 })
-export class TabsComponent {}
+export class TabsComponent {
+  readonly inSettings = injectInSettings();
+}

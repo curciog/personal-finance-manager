@@ -13,9 +13,11 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatSnackBar } from '@angular/material/snack-bar';
-import { RouterLink } from '@angular/router';
 import { AuthService } from '../../core/auth/auth.service';
+import { injectSignOut } from '../../core/auth/sign-out';
 import { tooManyAttemptsMessage } from '../../core/auth/too-many-attempts';
+import { SettingsTabsComponent } from '../../shared/settings-tabs.component';
+import { injectSmallScreen } from '../../shared/small-screen';
 
 type ApiField = 'currentPassword' | 'newPassword';
 
@@ -39,7 +41,13 @@ function sameAsNewPassword(control: AbstractControl): ValidationErrors | null {
 
 @Component({
   selector: 'app-settings-page',
-  imports: [ReactiveFormsModule, RouterLink, MatButtonModule, MatFormFieldModule, MatInputModule],
+  imports: [
+    SettingsTabsComponent,
+    ReactiveFormsModule,
+    MatButtonModule,
+    MatFormFieldModule,
+    MatInputModule,
+  ],
   templateUrl: './settings.page.html',
   styleUrl: './settings.page.scss',
 })
@@ -49,6 +57,8 @@ export class SettingsPage {
   private readonly formDirective = viewChild.required(FormGroupDirective);
 
   readonly user = this.auth.user;
+  readonly smallScreen = injectSmallScreen();
+  readonly signOut = injectSignOut();
   readonly saving = signal(false);
   readonly errorMessage = signal('');
 
