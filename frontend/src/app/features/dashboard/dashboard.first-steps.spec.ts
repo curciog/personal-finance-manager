@@ -26,6 +26,7 @@ describe('DashboardPage for someone who is starting', () => {
   const noTransaction = { ...zeros, hasAccounts: true };
   const started = { ...zeros, hasAccounts: true, hasTransactions: true };
   const failure = { status: 500, statusText: 'Server Error' };
+  const welcome = 'Tudo começa por uma conta';
 
   const find = (selector: string): HTMLElement | null =>
     fixture.nativeElement.querySelector(selector);
@@ -66,8 +67,11 @@ describe('DashboardPage for someone who is starting', () => {
   it('shows only a welcome and the way to the first account, without any account', async () => {
     await open(noAccount);
 
-    expect(find('h1')!.textContent).toBe('Boas-vindas!');
-    expect(linkTo('Adicionar a primeira conta')).toBe('/accounts/new');
+    expect(find('h1')!.textContent).toBe(welcome);
+    expect(find('.first-visit p')!.textContent).toBe(
+      'Ela pode ser o banco que você mais usa ou o dinheiro da carteira.',
+    );
+    expect(linkTo('Adicionar conta')).toBe('/accounts/new');
     expect(text()).not.toContain('R$');
     expect(find('mat-card')).toBeNull();
     expect(find('.months')).toBeNull();
@@ -75,10 +79,22 @@ describe('DashboardPage for someone who is starting', () => {
     expect(linkTo('Anotar o primeiro lançamento')).toBeUndefined();
   });
 
+  it('draws on the pink the drawing of the kit, in the page and not in an image', async () => {
+    await open(noAccount);
+
+    const drawing = find('.pink app-first-account-drawing > svg')!;
+    expect(drawing.getAttribute('aria-hidden')).toBe('true');
+    const lines = [...drawing.querySelectorAll('path')];
+    expect(lines.length).toBeGreaterThan(0);
+    // What lets the pink say the color of the drawing.
+    expect(lines.every((line) => line.getAttribute('style')!.includes('var(--desenho'))).toBe(true);
+    expect(find('img')).toBeNull();
+  });
+
   it('shows neither zeros nor a welcome before the answer', () => {
     expect(find('mat-spinner')).not.toBeNull();
     expect(text()).not.toContain('R$');
-    expect(text()).not.toContain('Boas-vindas');
+    expect(text()).not.toContain(welcome);
     expect(find('app-recent-transactions-card')).toBeNull();
 
     dashboard();
@@ -93,7 +109,7 @@ describe('DashboardPage for someone who is starting', () => {
     expect(find('.invite')!.nextElementSibling).toBe(find('.cards'));
     expect(find('.charts')).toBeNull();
     expect(find('app-recent-transactions-card')).toBeNull();
-    expect(text()).not.toContain('Boas-vindas');
+    expect(text()).not.toContain(welcome);
   });
 
   it('keeps inviting while another month loads, and when it fails', async () => {
@@ -116,7 +132,7 @@ describe('DashboardPage for someone who is starting', () => {
     expect(cards()).toBe(4);
     expect(find('.charts')).not.toBeNull();
     expect(linkTo('Anotar o primeiro lançamento')).toBeUndefined();
-    expect(text()).not.toContain('Boas-vindas');
+    expect(text()).not.toContain(welcome);
   });
 
   it('shows the error, and no welcome or invitation, when the first load fails', async () => {
@@ -126,8 +142,8 @@ describe('DashboardPage for someone who is starting', () => {
     await fixture.whenStable();
 
     expect(text()).toContain('O resumo não carregou.');
-    expect(text()).not.toContain('Boas-vindas');
-    expect(linkTo('Adicionar a primeira conta')).toBeUndefined();
+    expect(text()).not.toContain(welcome);
+    expect(linkTo('Adicionar conta')).toBeUndefined();
     expect(linkTo('Anotar o primeiro lançamento')).toBeUndefined();
   });
 
@@ -139,6 +155,6 @@ describe('DashboardPage for someone who is starting', () => {
     find('[role=alert] button')!.click();
     await open(noAccount);
 
-    expect(find('h1')!.textContent).toBe('Boas-vindas!');
+    expect(find('h1')!.textContent).toBe(welcome);
   });
 });

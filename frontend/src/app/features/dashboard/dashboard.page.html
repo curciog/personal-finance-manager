@@ -1,9 +1,12 @@
 @if (missing() === 'account') {
   <!-- Without an account there would only be zeros. -->
-  <div class="message">
-    <h1>Boas-vindas!</h1>
-    <p>Comece por uma conta: a carteira, o banco, onde o seu dinheiro estiver.</p>
-    <a mat-flat-button routerLink="/accounts/new">Adicionar a primeira conta</a>
+  <div class="first-visit">
+    <div class="pink">
+      <app-first-account-drawing />
+    </div>
+    <h1>Tudo começa por uma conta</h1>
+    <p>Ela pode ser o banco que você mais usa ou o dinheiro da carteira.</p>
+    <a mat-flat-button routerLink="/accounts/new">Adicionar conta</a>
   </div>
 } @else {
   <div class="page-header">
