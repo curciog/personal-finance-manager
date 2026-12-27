@@ -1,4 +1,4 @@
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { Observable, Subject, tap } from 'rxjs';
 
@@ -31,11 +31,23 @@ export class AccountService {
   private readonly http = inject(HttpClient);
   private readonly changes = new Subject<void>();
 
-  // Emits each time something a balance comes from is saved, for the balances that stay on screen.
+  // Emits each time something a balance comes from may have changed, for the balances that stay on
+  // screen.
   readonly balancesChanged = this.changes.asObservable();
 
+  // A change that fails can still have happened: with no answer or an error of the service, nobody
+  // knows, and what is not found was already changed elsewhere. A refusal changes nothing.
   announcingBalanceChange<T>(request: Observable<T>): Observable<T> {
-    return request.pipe(tap(() => this.changes.next()));
+    return request.pipe(
+      tap({
+        next: () => this.changes.next(),
+        error: ({ status }: HttpErrorResponse) => {
+          if (status === 0 || status === 404 || status >= 500) {
+            this.changes.next();
+          }
+        },
+      }),
+    );
   }
 
   list(): Observable<Account[]> {

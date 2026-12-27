@@ -141,29 +141,78 @@ describe('ShellLayout', () => {
       expect(total()).toBe('R$\u00a00,00');
     });
 
-    it('shows that the balances are loading, without a total that would be wrong', async () => {
+    const bars = (): number => all('app-sidebar .bar').length;
+    const notice = (): HTMLElement | null => find('app-sidebar [role="alert"]');
+    const tryAgain = (): void => notice()!.querySelector('button')!.click();
+    const fail = async (status = 500): Promise<void> => {
+      api.expectOne('/api/v1/accounts').flush(null, { status, statusText: 'Error' });
+      await fixture.whenStable();
+    };
+    // Everything on the menu that does not depend on the balances.
+    const rest = ['/', '/transactions', '/accounts', '/accounts/new', '/settings'];
+    const links = (): (string | null)[] =>
+      all('app-sidebar a').map((link) => link.getAttribute('href'));
+
+    it('shows grey bars in the place of the values while the first ones are on the way', async () => {
       await open();
 
-      expect(written(find('app-sidebar [role="status"]')!)).toBe('Carregando as contas...');
+      // One for the total, and a name and a value on each of the three rows.
+      expect(bars()).toBe(7);
+      expect(find('app-sidebar ul')!.getAttribute('aria-hidden')).toBe('true');
+      expect(written(find('app-sidebar [role="status"]')!)).toBe('Carregando os saldos...');
       expect(find('app-sidebar .total .sum')).toBeNull();
+      expect(links()).toEqual(rest);
       await receive([]);
+
+      expect(bars()).toBe(0);
       expect(find('app-sidebar [role="status"]')).toBeNull();
       expect(total()).toBe('R$\u00a00,00');
     });
 
-    it('offers to ask again when the balances do not arrive', async () => {
+    it('says that the balances did not load, and offers to ask again', async () => {
       await open();
-      api.expectOne('/api/v1/accounts').flush(null, { status: 500, statusText: 'Error' });
-      await fixture.whenStable();
+      await fail();
 
-      expect(written(find('app-sidebar [role="alert"] p')!)).toBe('As contas não carregaram.');
+      expect(written(notice()!.querySelector('p')!)).toBe('Os saldos não carregaram.');
+      expect(written(notice()!.querySelector('button')!)).toBe('Tentar de novo');
+      // Bars would say they are still on the way.
+      expect(bars()).toBe(0);
       expect(find('app-sidebar .total .sum')).toBeNull();
+      // The rest of the menu stays.
+      expect(links()).toEqual(rest);
+      expect(all('app-sidebar .foot button').map(written)).toEqual(['Sair']);
 
-      find('app-sidebar [role="alert"] button')!.click();
+      tryAgain();
+      await fixture.whenStable();
+      expect(notice()).toBeNull();
+      expect(bars()).toBe(7);
       await receive([wallet]);
 
-      expect(find('app-sidebar [role="alert"]')).toBeNull();
       expect(total()).toBe('R$\u00a01.234,56');
+    });
+
+    it('keeps the old balances when the new ones do not arrive', async () => {
+      await open();
+      await receive([wallet]);
+
+      TestBed.inject(AccountService).deactivate('1').subscribe();
+      api.expectOne('/api/v1/accounts/1/deactivate').flush(null);
+      await fixture.whenStable();
+      expect(bars()).toBe(0);
+      await fail();
+
+      expect(written(notice()!.querySelector('p')!)).toBe('Os saldos não carregaram.');
+      expect(total()).toBe('R$\u00a01.234,56');
+      expect(balances()).toEqual(['Wallet R$\u00a01.234,56']);
+
+      tryAgain();
+      await fixture.whenStable();
+      expect(notice()).toBeNull();
+      expect(total()).toBe('R$\u00a01.234,56');
+      expect(bars()).toBe(0);
+      await receive([{ ...wallet, currentBalance: 50 }]);
+
+      expect(total()).toBe('R$\u00a050,00');
     });
 
     it.each([
@@ -279,11 +328,46 @@ describe('ShellLayout', () => {
       expect(total()).toBe('R$\u00a050,00');
     });
 
+    // 0 is a request that never got an answer. What is gone was deleted elsewhere.
+    it.each([0, 404, 500, 503])(
+      'asks for the balances again when a change fails with %s, which leaves them in doubt',
+      async (status) => {
+        await open();
+        await receive([wallet]);
+
+        transactions()
+          .delete('t1')
+          .subscribe({ error: () => undefined });
+        api.expectOne('/api/v1/transactions/t1').flush(null, { status, statusText: 'Error' });
+
+        await receive([{ ...wallet, currentBalance: 50 }]);
+        expect(total()).toBe('R$\u00a050,00');
+      },
+    );
+
+    it.each([400, 409, 429])(
+      'does not ask again when the API refuses a change with %s',
+      async (status) => {
+        await open();
+        await receive([wallet]);
+
+        accounts()
+          .create(anAccount)
+          .subscribe({ error: () => undefined });
+        api
+          .expectOne({ method: 'POST', url: '/api/v1/accounts' })
+          .flush(null, { status, statusText: 'Error' });
+        await fixture.whenStable();
+
+        api.expectNone('/api/v1/accounts');
+      },
+    );
+
     it('signs out from the foot of the menu', async () => {
       await open();
       await receive([]);
 
-      find('app-sidebar button[type="button"]')!.click();
+      find('app-sidebar .foot button')!.click();
       api.expectOne('/api/v1/auth/logout').flush(null);
 
       await vi.waitFor(() => expect(TestBed.inject(Router).url).toBe('/login'));

@@ -114,6 +114,46 @@ ul {
   white-space: nowrap;
 }
 
+// The .barra-cinza of the Lápis kit, in the place of a value on the way.
+.bar {
+  display: block;
+  height: 10px;
+  border-radius: 3px;
+  background: var(--barra-vazia);
+}
+
+// As tall as the line of the total, so that the menu does not jump when it arrives.
+.sum-bar {
+  width: 140px;
+  height: 18px;
+  margin: 5px 0;
+}
+
+// The same for the rows of the accounts.
+.placeholder {
+  display: flex;
+  justify-content: space-between;
+  padding: 11px 10px;
+}
+
+.name-bar {
+  width: 80px;
+}
+
+.value-bar {
+  width: 72px;
+}
+
+// Said to a screen reader, which the bars tell nothing.
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
 .notice {
   margin: 4px 0 8px;
   padding: 0 10px;

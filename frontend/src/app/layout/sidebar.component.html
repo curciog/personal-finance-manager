@@ -61,17 +61,20 @@
     <span>Saldo nas contas</span>&ngsp;
     @if (accounts()) {
       <span class="sum">{{ total() | currency: 'BRL' }}</span>
+    } @else if (!failed()) {
+      <span class="bar sum-bar" aria-hidden="true"></span>
     }
   </a>
 
+  <!-- Only the balances fail: the rest of the menu stays in use. -->
   @if (failed()) {
     <div class="notice" role="alert">
-      <p>As contas não carregaram.</p>
+      <p>Os saldos não carregaram.</p>
       <button class="item" type="button" (click)="load()">Tentar de novo</button>
     </div>
-  } @else if (!accounts()) {
-    <p class="notice" role="status">Carregando as contas...</p>
-  } @else {
+  }
+
+  @if (accounts()) {
     <!-- role: Safari stops calling it a list once the bullets are gone. -->
     <ul role="list">
       @for (account of inUse(); track account.id) {
@@ -94,6 +97,17 @@
         <li class="archived">
           <span>Arquivadas</span>&ngsp;
           <span class="value">{{ archivedBalance() | currency: 'BRL' }}</span>
+        </li>
+      }
+    </ul>
+  } @else if (!failed()) {
+    <!-- Grey bars where the first balances will be. -->
+    <p class="visually-hidden" role="status">Carregando os saldos...</p>
+    <ul aria-hidden="true">
+      @for (row of [1, 2, 3]; track row) {
+        <li class="placeholder">
+          <span class="bar name-bar"></span>
+          <span class="bar value-bar"></span>
         </li>
       }
     </ul>

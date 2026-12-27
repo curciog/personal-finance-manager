@@ -27,7 +27,7 @@ export class SidebarComponent {
 
   readonly signOut = output<void>();
 
-  // Null until they arrive, and after a failure.
+  // Null until the first ones arrive. After that, the last ones that did.
   readonly accounts = signal<Account[] | null>(null);
   readonly failed = signal(false);
 
@@ -48,7 +48,10 @@ export class SidebarComponent {
         takeUntilDestroyed(),
       )
       .subscribe((accounts) => {
-        this.accounts.set(accounts);
+        // A failure keeps the balances already on screen.
+        if (accounts) {
+          this.accounts.set(accounts);
+        }
         this.failed.set(accounts === null);
       });
   }

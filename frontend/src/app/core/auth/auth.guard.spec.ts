@@ -214,7 +214,9 @@ describe('opening the app', () => {
     await shows('Não foi possível falar com o serviço. Tente de novo daqui a pouco.');
     expect(location.path()).toBe('/accounts/new');
     expect(name().value).toBe('Wallet');
-    expect(fixture.nativeElement.querySelector('app-sidebar')).not.toBeNull();
+    // Nobody knows if it was saved, so the menu asks for the balances again, and says it cannot.
+    await fail('/api/v1/accounts', 503);
+    await shows('Os saldos não carregaram.');
   });
 
   // Fills the login page and answers it. What the next page asks for is left to the test.
