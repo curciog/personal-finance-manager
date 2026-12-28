@@ -89,33 +89,36 @@
     </p>
   </div>
 } @else if (smallScreen()) {
-  <!-- role: Safari stops calling it a list once the bullets are gone. -->
-  <ul class="items" role="list">
-    @for (row of rows(); track row.id) {
-      <li>
-        <div class="main">
-          <span class="name">{{ row.description }}</span>
-          <span class="value">
+  <!-- The day is written once, above what happened in it. -->
+  @for (day of days(); track day.date) {
+    <h2 class="day">{{ day.date | date }}</h2>
+    <!-- role: Safari stops calling it a list once the bullets are gone. -->
+    <ul class="items" role="list">
+      @for (row of day.rows; track row.id) {
+        <li>
+          <div class="main">
+            <span class="name">{{ row.description }}</span>
+            <span class="value">
+              <ng-container
+                [ngTemplateOutlet]="amount"
+                [ngTemplateOutletContext]="{ $implicit: row }"
+              />
+            </span>
+          </div>
+          <div class="details">
+            <span><span class="visually-hidden">Categoria:</span> {{ row.categoryName }}</span>
+            <span><span class="visually-hidden">Conta:</span> {{ row.accountName }}</span>
+          </div>
+          <div class="item-actions">
             <ng-container
-              [ngTemplateOutlet]="amount"
+              [ngTemplateOutlet]="actions"
               [ngTemplateOutletContext]="{ $implicit: row }"
             />
-          </span>
-        </div>
-        <div class="details">
-          <span>{{ row.transactionDate | date }}</span>
-          <span><span class="visually-hidden">Categoria:</span> {{ row.categoryName }}</span>
-          <span><span class="visually-hidden">Conta:</span> {{ row.accountName }}</span>
-        </div>
-        <div class="item-actions">
-          <ng-container
-            [ngTemplateOutlet]="actions"
-            [ngTemplateOutletContext]="{ $implicit: row }"
-          />
-        </div>
-      </li>
-    }
-  </ul>
+          </div>
+        </li>
+      }
+    </ul>
+  }
 } @else {
   <div class="table">
     <table mat-table [dataSource]="rows()">

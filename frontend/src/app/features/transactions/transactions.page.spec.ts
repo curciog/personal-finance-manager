@@ -581,12 +581,25 @@ describe('TransactionsPage', () => {
       expect(parts(items()[0], '.main > *')).toEqual(['December pay', '+R$ 1.234,50']);
       expect(parts(items()[1], '.main > *')).toEqual(['Lunch', 'R$ 10,50']);
       // Said to a screen reader, now that there are no column headers.
-      expect(parts(items()[1], '.details > *')).toEqual([
-        '01/01/2026',
-        'Categoria: Food',
-        'Conta: Old bank',
-      ]);
+      expect(parts(items()[1], '.details > *')).toEqual(['Categoria: Food', 'Conta: Old bank']);
       expect(items()[1].querySelector('.main .expense')).not.toBeNull();
+    });
+
+    it('writes each day once, above its transactions', async () => {
+      const coffee: Transaction = { ...lunch, id: 't3', description: 'Coffee' };
+
+      await receiveFirstPage([pay, lunch, coffee]);
+
+      const days = [...fixture.nativeElement.querySelectorAll('h2')] as HTMLElement[];
+      expect(
+        days.map((day) => [
+          day.textContent!.trim(),
+          parts(day.nextElementSibling as HTMLElement, '.name'),
+        ]),
+      ).toEqual([
+        ['24/12/2026', ['December pay']],
+        ['01/01/2026', ['Lunch', 'Coffee']],
+      ]);
     });
 
     it('has the Edit and Delete of each transaction, and they work', async () => {

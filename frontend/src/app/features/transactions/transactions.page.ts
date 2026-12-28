@@ -112,6 +112,20 @@ export class TransactionsPage {
   readonly pageSize = signal(20);
   // Loaded with the first page and reused by the other ones.
   readonly lists = signal<Lists | null>(null);
+  // The rows of each day, for the list of a small screen. The API sends the newest first, so the
+  // ones of a day come together.
+  readonly days = computed(() => {
+    const days: { date: string; rows: Row[] }[] = [];
+    for (const row of this.rows()) {
+      const last = days.at(-1);
+      if (last?.date === row.transactionDate) {
+        last.rows.push(row);
+      } else {
+        days.push({ date: row.transactionDate, rows: [row] });
+      }
+    }
+    return days;
+  });
   // Tells an empty result of the filters from having no transactions at all.
   readonly filtered = signal(false);
   // Ids of the transactions being deleted, so only their buttons are disabled.
