@@ -291,11 +291,15 @@ describe('RegisterPage', () => {
       api.expectOne('/api/v1/auth/register');
     });
 
-    // A letter with an accent takes two of the 72 bytes that the API accepts.
+    // A letter with an accent takes two of the 72 bytes that the API accepts. Who typed fewer than 72
+    // characters is not told to use up to 72.
+    const tooManyBytes = 'Essa senha é longa demais. Use uma menor.';
+
     it.each([
-      ['73 letters', 'x'.repeat(73), 'x'.repeat(72)],
-      ['37 letters with accents', 'é'.repeat(37), 'é'.repeat(36)],
-    ])('refuses a password of %s, and takes one letter less', async (_, long, fits) => {
+      ['73 letters', 'x'.repeat(73), 'x'.repeat(72), 'Use até 72 caracteres.'],
+      ['37 letters with accents', 'é'.repeat(37), 'é'.repeat(36), tooManyBytes],
+      ['19 emojis', '🔑'.repeat(19), '🔑'.repeat(18), tooManyBytes],
+    ])('refuses a password of %s, and takes one less', async (_, long, fits, message) => {
       type('name', 'Ana');
       type('email', 'ana@example.com');
       input('password').focus();
@@ -303,9 +307,9 @@ describe('RegisterPage', () => {
       await fixture.whenStable();
 
       // Said while typing, as what is missing is, and marked only on leaving.
-      expect(field('password')).toEqual([false, 'false', 'Use até 72 caracteres.']);
+      expect(field('password')).toEqual([false, 'false', message]);
       await leave('password');
-      expect(field('password')).toEqual([true, 'true', 'Use até 72 caracteres.']);
+      expect(field('password')).toEqual([true, 'true', message]);
       await send();
       expect(focused()).toBe('password');
       api.expectNone('/api/v1/auth/register');
