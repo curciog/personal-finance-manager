@@ -176,7 +176,7 @@ const Financas = (() => {
   function faturasEmAberto(lancamentos, cartao) {
     const atual = faturaDe(cartao, HOJE);
     const meses = lancamentos.filter((l) => l.conta === cartao.id && !l.previsto).map((l) => faturaDoLancamento(cartao, l));
-    return [...new Set([...meses, atual])].filter((mes) => mes <= atual).sort()
+    return [...new Set([...meses, atual])].filter((mes) => mes <= atual).sort((a, b) => a.localeCompare(b))
       .map((mes) => fatura(lancamentos, cartao, mes))
       .filter((f) => f.mes === atual || f.resto > 0);
   }
@@ -297,7 +297,7 @@ const Financas = (() => {
   // O que ainda sai de cada conta, na ordem dos dias, até o fim do mês ou por 15 dias, o que for mais longe. Assim o aluguel
   // que vence antes do salário aparece ainda em dezembro. Compra no cartão só pesa quando a fatura vence.
   function aSair(lancamentos, contas, cartoes) {
-    const fim = [diaNoMes(mesDe(HOJE), 31), somaDias(HOJE, 15)].sort().at(-1);
+    const fim = [diaNoMes(mesDe(HOJE), 31), somaDias(HOJE, 15)].sort((a, b) => a.localeCompare(b)).at(-1);
     const itens = projetar(lancamentos, mesDe(fim)).filter((l) => !l.pausado && !aconteceu(l) && l.data <= fim).flatMap((l) => {
       const sai = { conta: l.conta, valor: -l.valor, data: l.data, nome: l.fatura ? `fatura do ${cartoes.find((c) => c.id === l.para)?.nome}` : l.desc };
       if (l.tipo === 'transferencia') return [sai, { ...sai, conta: l.para, valor: l.valor }];
@@ -396,10 +396,10 @@ const Financas = (() => {
   // planos guarda só o que a pessoa escreveu, em { mês: { categoria: centavos } }. Um mês sem valor próprio repete o anterior,
   // e null quer dizer que a categoria ficou sem plano dali em diante.
   function planejado(planos, mes, categoria) {
-    const de = Object.keys(planos).filter((m) => m <= mes && categoria in planos[m]).sort().at(-1);
+    const de = Object.keys(planos).filter((m) => m <= mes && categoria in planos[m]).sort((a, b) => a.localeCompare(b)).at(-1);
     return de ? planos[de][categoria] : null;
   }
-  const proximoPlano = (planos, mes, categoria) => Object.keys(planos).filter((m) => m > mes && categoria in planos[m]).sort()[0];
+  const proximoPlano = (planos, mes, categoria) => Object.keys(planos).filter((m) => m > mes && categoria in planos[m]).sort((a, b) => a.localeCompare(b))[0];
   // Do mês atual em diante, o valor vale até o próximo que a pessoa escreveu. Em um mês que já passou, muda só ele.
   // "soNele" faz o mesmo com um mês atual ou futuro, para IPVA, férias e o que não se repete.
   function planejar(planos, mes, categoria, valor, soNele = mes < mesDe(HOJE)) {
