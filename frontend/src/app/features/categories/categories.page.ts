@@ -1,7 +1,6 @@
 import { NgTemplateOutlet } from '@angular/common';
 import { Component, computed, inject, signal } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
-import { MatIconModule } from '@angular/material/icon';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { MatTableModule } from '@angular/material/table';
@@ -23,7 +22,6 @@ const SECTIONS: { type: CategoryType; title: string }[] = [
     NgTemplateOutlet,
     RouterLink,
     MatButtonModule,
-    MatIconModule,
     MatProgressSpinnerModule,
     MatTableModule,
   ],
@@ -47,7 +45,7 @@ export class CategoriesPage {
   );
 
   readonly smallScreen = injectSmallScreen();
-  readonly columns = ['icon', 'name', 'active', 'actions'];
+  readonly columns = ['name', 'active', 'actions'];
 
   constructor() {
     this.load();

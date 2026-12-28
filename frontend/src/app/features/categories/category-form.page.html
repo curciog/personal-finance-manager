@@ -41,30 +41,6 @@
       <mat-error>Falta escolher o tipo.</mat-error>
     </mat-form-field>
 
-    <label class="color">
-      Cor
-      <input type="color" formControlName="color" />
-    </label>
-
-    <mat-form-field>
-      <mat-label>Ícone</mat-label>
-      <mat-select formControlName="icon">
-        <mat-select-trigger>
-          <span class="chosen">
-            <mat-icon>{{ form.controls.icon.value }}</mat-icon>
-            {{ iconLabel(form.controls.icon.value) }}
-          </span>
-        </mat-select-trigger>
-        @for (icon of icons(); track icon.value) {
-          <mat-option [value]="icon.value">
-            <mat-icon>{{ icon.value }}</mat-icon>
-            {{ icon.label }}
-          </mat-option>
-        }
-      </mat-select>
-      <mat-error>Falta escolher o ícone.</mat-error>
-    </mat-form-field>
-
     @if (errorMessage()) {
       <p class="error" role="alert">{{ errorMessage() }}</p>
     }

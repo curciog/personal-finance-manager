@@ -17,17 +17,13 @@ section + section {
   margin-top: 32px;
 }
 
-// Same widths in both tables, so their columns line up.
-.icon {
-  width: 24px;
-}
-
 // The badge stays whole when a long name is cut short.
 .name-and-badge {
   display: flex;
   align-items: center;
 }
 
+// Same widths in both tables, so their columns line up.
 .status {
   width: 120px;
 }
@@ -35,43 +31,6 @@ section + section {
 .actions {
   width: 220px;
   white-space: nowrap;
-}
-
-.circle {
-  display: grid;
-  place-items: center;
-  width: 40px;
-  height: 40px;
-  border-radius: 50%;
-  color: #fff;
-}
-
-// Smaller in a table, to fit in its rows.
-td .circle {
-  width: 24px;
-  height: 24px;
-
-  mat-icon {
-    width: 16px;
-    height: 16px;
-    font-size: 16px;
-  }
-}
-
-// An item of the list: the icon at the left of the name and the status.
-.category {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-
-  .circle {
-    flex: none;
-  }
-
-  .text {
-    flex: 1;
-    min-width: 0;
-  }
 }
 
 .badge {

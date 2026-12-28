@@ -79,7 +79,7 @@ describe('CategoriesPage', () => {
 
     beforeEach(() => screen.resize(390));
 
-    it('lists each section, with icon, name and status', async () => {
+    it('lists each section, with name and status', async () => {
       await receiveCategories([food, salary, pets]);
 
       expect(table()).toBeNull();
@@ -88,19 +88,11 @@ describe('CategoriesPage', () => {
         ['Food Padrão', 'Pets'],
         ['Salary Padrão'],
       ]);
-      expect(items().map((item) => parts(item, 'mat-icon')[0])).toEqual([
-        'restaurant',
-        'restaurant',
-        'restaurant',
-      ]);
       expect(items().map((item) => parts(item, '.details')[0])).toEqual([
         'Em uso',
         'Arquivada',
         'Em uso',
       ]);
-      expect(items()[0].querySelector<HTMLElement>('.circle')!.style.backgroundColor).toBe(
-        'rgb(239, 108, 0)',
-      );
     });
 
     it('has the Edit and Deactivate of each category, and they work', async () => {
@@ -134,6 +126,18 @@ describe('CategoriesPage', () => {
       { title: 'Gastos', names: ['Food', 'Pets'] },
       { title: 'Receitas', names: ['Salary'] },
     ]);
+  });
+
+  it.each([
+    ['a table', 1280],
+    ['a list', 390],
+  ])('shows neither the icon nor the color of a category in %s', async (_, width) => {
+    screen.resize(width);
+    await receiveCategories([food]);
+
+    expect(text()).toContain('Food');
+    expect(text()).not.toContain('restaurant');
+    expect(fixture.nativeElement.querySelector('mat-icon, [style*="background"]')).toBeNull();
   });
 
   it('shows a message when there are no categories', async () => {

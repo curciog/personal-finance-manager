@@ -27,23 +27,15 @@
         <ul class="items" role="list">
           @for (category of section.categories; track category.id) {
             <li>
-              <div class="category">
-                <ng-container
-                  [ngTemplateOutlet]="icon"
-                  [ngTemplateOutletContext]="{ $implicit: category }"
-                />
-                <div class="text">
-                  <div class="main">
-                    <span class="name">
-                      {{ category.name }}
-                      @if (category.isDefault) {
-                        <span class="badge">Padrão</span>
-                      }
-                    </span>
-                  </div>
-                  <div class="details">{{ category.active ? 'Em uso' : 'Arquivada' }}</div>
-                </div>
+              <div class="main">
+                <span class="name">
+                  {{ category.name }}
+                  @if (category.isDefault) {
+                    <span class="badge">Padrão</span>
+                  }
+                </span>
               </div>
+              <div class="details">{{ category.active ? 'Em uso' : 'Arquivada' }}</div>
               <div class="item-actions">
                 <ng-container
                   [ngTemplateOutlet]="actions"
@@ -56,16 +48,6 @@
       } @else {
         <div class="table">
           <table mat-table [dataSource]="section.categories">
-            <ng-container matColumnDef="icon">
-              <th mat-header-cell *matHeaderCellDef class="icon" aria-label="Ícone"></th>
-              <td mat-cell *matCellDef="let category" class="icon">
-                <ng-container
-                  [ngTemplateOutlet]="icon"
-                  [ngTemplateOutletContext]="{ $implicit: category }"
-                />
-              </td>
-            </ng-container>
-
             <ng-container matColumnDef="name">
               <th mat-header-cell *matHeaderCellDef>Nome</th>
               <td mat-cell *matCellDef="let category" class="grow">
@@ -105,12 +87,6 @@
 }
 
 <!-- The same in the table and in the list. -->
-<ng-template #icon let-category>
-  <span class="circle" [style.background-color]="category.color">
-    <mat-icon>{{ category.icon }}</mat-icon>
-  </span>
-</ng-template>
-
 <ng-template #actions let-category>
   <a
     mat-button
