@@ -188,6 +188,21 @@ describe('identifying the pages', () => {
     }
   });
 
+  // Material fills its fields unless told otherwise, and no style can tell it.
+  it.each(['/accounts/new', '/categories/new', '/transactions', '/settings'])(
+    'gives an outline to every field of %s',
+    async (url) => {
+      await signedIn(url);
+      await vi.waitFor(() => expect(all('main mat-form-field').length).toBeGreaterThan(0));
+      await fixture.whenStable();
+
+      const appearances = all('main mat-form-field').map((field) =>
+        field.classList.contains('mat-form-field-appearance-outline'),
+      );
+      expect(appearances).not.toContain(false);
+    },
+  );
+
   it.each(['/accounts/new', '/categories/new'])('has no tabs on the form at %s', async (url) => {
     await signedIn(url);
     await vi.waitFor(() => expect(all('main h1').length).toBe(1));

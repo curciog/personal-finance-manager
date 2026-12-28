@@ -1,5 +1,5 @@
-// The look of the app is decided here: the theme of Angular Material, the font, the colors of money
-// and the space between the parts of a page.
+// The look of the app is decided here: the theme of Angular Material, the font, its buttons and
+// fields, the colors of money and the space between the parts of a page.
 @use 'sass:string';
 @use '@angular/material' as mat;
 @use '@fontsource-variable/figtree';
@@ -7,6 +7,24 @@
 @use '@fontsource/reenie-beanie';
 // Colors and font names of the Lápis look. It sets color-scheme, following the system.
 @use './styles/lapis';
+
+// The height of every button of Material, the ones with only an icon included.
+@mixin button-height($height) {
+  @include mat.button-overrides(
+    (
+      filled-container-height: $height,
+      outlined-container-height: $height,
+      protected-container-height: $height,
+      text-container-height: $height,
+      tonal-container-height: $height,
+    )
+  );
+  @include mat.icon-button-overrides(
+    (
+      state-layer-size: $height,
+    )
+  );
+}
 
 html {
   height: 100%;
@@ -61,6 +79,62 @@ html {
   --app-tabs-height: calc(57px + env(safe-area-inset-bottom));
   // Between the title of a page, its filters and its list.
   --app-section-gap: 32px;
+}
+
+// The buttons and fields of Material. That the fields have an outline is set in shell.layout.ts, as
+// no style can choose it.
+html {
+  @include button-height(36px);
+  @include mat.button-overrides(
+    (
+      filled-container-shape: 6px,
+      outlined-container-shape: 6px,
+      protected-container-shape: 6px,
+      text-container-shape: 6px,
+      tonal-container-shape: 6px,
+    )
+  );
+  @include mat.icon-button-overrides(
+    (
+      container-shape: 6px,
+    )
+  );
+  @include mat.form-field-overrides(
+    (
+      outlined-container-shape: 8px,
+    )
+  );
+}
+
+// Material leaves an outlined field clear, and has no token for what is behind it.
+.mat-mdc-form-field .mdc-text-field--outlined {
+  border-radius: 8px;
+  background-color: var(--folha-clara);
+}
+
+// On a phone, room for a finger, and letters no smaller than 16px in the fields, or an iPhone zooms
+// in on the one that gets the focus. Larger if the user asked the browser for larger text.
+@media (max-width: 768px) {
+  html {
+    @include button-height(44px);
+    @include mat.form-field-overrides(
+      (
+        container-text-size: max(16px, 1rem),
+        outlined-label-text-size: max(16px, 1rem),
+      )
+    );
+    @include mat.select-overrides(
+      (
+        trigger-text-size: max(16px, 1rem),
+      )
+    );
+    // The page size of a list, which the paginator writes smaller than the other fields.
+    @include mat.paginator-overrides(
+      (
+        select-trigger-text-size: max(16px, 1rem),
+      )
+    );
+  }
 }
 
 body {

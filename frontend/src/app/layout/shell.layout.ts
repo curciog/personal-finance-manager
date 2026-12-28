@@ -1,5 +1,6 @@
 import { Component, viewChild } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
+import { MAT_FORM_FIELD_DEFAULT_OPTIONS } from '@angular/material/form-field';
 import { MatSidenav, MatSidenavModule } from '@angular/material/sidenav';
 import { RouterOutlet } from '@angular/router';
 import { injectSignOut } from '../core/auth/sign-out';
@@ -18,6 +19,9 @@ import { IconComponent } from '../shared/icon.component';
     SidebarComponent,
     TabsComponent,
   ],
+  // Every field of the pages inside with an outline; the rest of its look is in styles.scss. Here,
+  // and not in app.config.ts, which would have the fields loaded before the sign-in screen.
+  providers: [{ provide: MAT_FORM_FIELD_DEFAULT_OPTIONS, useValue: { appearance: 'outline' } }],
   templateUrl: './shell.layout.html',
   styleUrl: './shell.layout.scss',
 })
