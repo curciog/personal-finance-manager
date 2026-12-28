@@ -22,7 +22,11 @@
       </span>
       <p id="name-help" class="help" aria-live="polite">
         @if (nameWrong) {
-          Escreva o seu nome.
+          @if (form.controls.name.hasError('maxlength')) {
+            Use até 100 caracteres.
+          } @else {
+            Escreva o seu nome.
+          }
         }
       </p>
     </div>

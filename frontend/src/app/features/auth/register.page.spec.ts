@@ -274,6 +274,48 @@ describe('RegisterPage', () => {
       ]);
     });
 
+    it('refuses a name of more than 100 characters, and takes one of 100', async () => {
+      type('name', 'a'.repeat(101));
+      type('email', 'ana@example.com');
+      type('password', 'password123');
+      await leave('name');
+
+      expect(field('name')).toEqual([true, 'true', 'Use até 100 caracteres.']);
+      await send();
+      expect(focused()).toBe('name');
+      api.expectNone('/api/v1/auth/register');
+
+      type('name', 'a'.repeat(100));
+      await send();
+      expect(field('name')).toEqual([false, 'false', '']);
+      api.expectOne('/api/v1/auth/register');
+    });
+
+    // A letter with an accent takes two of the 72 bytes that the API accepts.
+    it.each([
+      ['73 letters', 'x'.repeat(73), 'x'.repeat(72)],
+      ['37 letters with accents', 'é'.repeat(37), 'é'.repeat(36)],
+    ])('refuses a password of %s, and takes one letter less', async (_, long, fits) => {
+      type('name', 'Ana');
+      type('email', 'ana@example.com');
+      input('password').focus();
+      type('password', long);
+      await fixture.whenStable();
+
+      // Said while typing, as what is missing is, and marked only on leaving.
+      expect(field('password')).toEqual([false, 'false', 'Use até 72 caracteres.']);
+      await leave('password');
+      expect(field('password')).toEqual([true, 'true', 'Use até 72 caracteres.']);
+      await send();
+      expect(focused()).toBe('password');
+      api.expectNone('/api/v1/auth/register');
+
+      type('password', fits);
+      await send();
+      expect(field('password')).toEqual([false, 'false', rule]);
+      api.expectOne('/api/v1/auth/register');
+    });
+
     it('stays at "Criando…" until the page opens, without sending again', async () => {
       const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
       const label = (): string => text('button[type=submit]');
