@@ -47,11 +47,9 @@ export class Chart {
   }
 }
 
-export const ArcElement = { id: 'arc' };
 export const BarController = { id: 'barController' };
 export const BarElement = { id: 'bar' };
 export const CategoryScale = { id: 'category' };
-export const DoughnutController = { id: 'doughnutController' };
 export const Legend = { id: 'legend' };
 export const LinearScale = { id: 'linear' };
 export const Tooltip = { id: 'tooltip' };

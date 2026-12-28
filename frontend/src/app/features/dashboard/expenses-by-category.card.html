@@ -5,26 +5,18 @@
     @if (expenses().length === 0) {
       <p class="empty">Nenhum gasto neste mês.</p>
     } @else {
-      <div class="content">
-        <app-chart
-          class="chart"
-          type="doughnut"
-          [data]="chartData()"
-          [options]="chartOptions"
-          description="Gráfico de rosca do gasto por categoria. A lista a seguir traz os valores."
-        />
-        <!-- Says which slice is which even when two categories have the same color. -->
-        <ul>
-          @for (row of rows(); track row.categoryId) {
-            <li>
-              <span class="color" aria-hidden="true" [style.background-color]="row.color"></span>
-              <span class="name">{{ row.name }}</span>
-              <span class="value">{{ row.total | currency: 'BRL' }}</span>
-              <span class="share">{{ row.share | percent: '1.0-1' }}</span>
-            </li>
-          }
-        </ul>
-      </div>
+      <!-- role: Safari stops calling it a list once the bullets are gone. -->
+      <ul role="list">
+        @for (row of rows(); track row.categoryId) {
+          <li>
+            <span class="name">{{ row.name }}</span>
+            <span class="value">{{ row.total | currency: 'BRL' }}</span>
+            <span class="share">{{ row.share | percent: '1.0-1' }}</span>
+            <!-- Draws what the numbers say, so there is nothing in it to be read. -->
+            <span class="bar" aria-hidden="true" [style.width.%]="row.size * 100"></span>
+          </li>
+        }
+      </ul>
     }
   </mat-card-content>
 </mat-card>

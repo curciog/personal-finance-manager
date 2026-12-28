@@ -282,23 +282,26 @@ describe('DashboardPage', () => {
       expensesByCategory: [food, bills],
       monthlyTotals: [{ month: '2026-12', income: 500, expense: 320.5 }],
     };
-    const drawn = (type: 'bar' | 'doughnut'): FakeChart =>
-      FakeChart.shown.find((chart) => chart.type === type)!;
+    // The only chart: the expenses by category are a list.
+    const drawn = (): FakeChart => {
+      expect(FakeChart.shown.length).toBe(1);
+      return FakeChart.shown[0];
+    };
+    const categories = (): string[] =>
+      [...fixture.nativeElement.querySelectorAll('app-expenses-by-category-card li .name')].map(
+        (name) => name.textContent.trim(),
+      );
     const goBack = async (changes: Partial<Dashboard>): Promise<void> => {
       click('Mês anterior');
       expectDashboard('2026-11').flush({ ...december, ...changes, month: '2026-11' });
       await fixture.whenStable();
     };
 
-    it('hands the data and colors of the month to both charts', async () => {
+    it('hands the month to the list of categories and to the chart, with its colors', async () => {
       await receive(filled);
 
-      expect(FakeChart.shown.length).toBe(2);
-      expect(drawn('doughnut').data).toEqual({
-        labels: ['Food', 'Bills'],
-        datasets: [{ data: [300, 20.5], backgroundColor: ['#e53935', '#1e88e5'] }],
-      });
-      expect(drawn('bar').data).toEqual({
+      expect(categories()).toEqual(['Food', 'Bills']);
+      expect(drawn().data).toEqual({
         labels: ['dez. 2026'],
         datasets: [
           { label: 'Receita', data: [500], backgroundColor: '#111111' },
@@ -307,22 +310,21 @@ describe('DashboardPage', () => {
       });
     });
 
-    it('redraws both with the new month, leaving none of the old ones', async () => {
+    it('redraws both with the new month, leaving nothing of the old one', async () => {
       await receive(filled);
-      const before = FakeChart.shown;
+      const before = drawn();
 
       await goBack({
         expensesByCategory: [{ ...bills, total: 70 }],
         monthlyTotals: [{ month: '2026-11', income: 0, expense: 70 }],
       });
 
-      expect(before.map((chart) => chart.destroyed)).toEqual([true, true]);
-      expect(FakeChart.shown.length).toBe(2);
-      expect(drawn('doughnut').data.labels).toEqual(['Bills']);
-      expect(drawn('bar').data.labels).toEqual(['nov. 2026']);
+      expect(before.destroyed).toBe(true);
+      expect(categories()).toEqual(['Bills']);
+      expect(drawn().data.labels).toEqual(['nov. 2026']);
     });
 
-    it('shows the empty messages instead of the charts for a month without money', async () => {
+    it('shows the empty messages instead of both for a month without money', async () => {
       await receive(filled);
 
       await goBack({
@@ -335,14 +337,13 @@ describe('DashboardPage', () => {
       expect(FakeChart.shown).toEqual([]);
     });
 
-    it('destroys both charts when the page is left', async () => {
+    it('destroys the chart when the page is left', async () => {
       await receive(filled);
-      const charts = FakeChart.shown;
-      expect(charts.length).toBe(2);
+      const chart = drawn();
 
       fixture.destroy();
 
-      expect(charts.map((chart) => chart.destroyed)).toEqual([true, true]);
+      expect(chart.destroyed).toBe(true);
     });
   });
 
