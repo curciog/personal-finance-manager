@@ -105,7 +105,7 @@ describe('MonthlyTotalsCard', () => {
     expect(colors()).toEqual(painted('#111111', '#222222', '#333333', '#444444'));
   });
 
-  it('draws again when a theme is forced on the page', async () => {
+  it('draws again when a theme is forced on the page, and when it is no longer', async () => {
     await create(totals);
 
     paint('#555555', '#666666', '#777777', '#888888');
@@ -114,6 +114,54 @@ describe('MonthlyTotalsCard', () => {
     await vi.waitFor(() =>
       expect(colors()).toEqual(painted('#555555', '#666666', '#777777', '#888888')),
     );
+
+    paint('#111111', '#222222', '#333333', '#444444');
+    document.documentElement.removeAttribute('data-tema');
+
+    await vi.waitFor(() =>
+      expect(colors()).toEqual(painted('#111111', '#222222', '#333333', '#444444')),
+    );
+  });
+
+  it('keeps the months and the values when the theme changes', async () => {
+    await create(totals);
+    const values = () => ({
+      months: chart()!.data.labels,
+      values: chart()!.data.datasets.map((dataset) => dataset.data),
+    });
+    const before = values();
+
+    paint('#555555', '#666666', '#777777', '#888888');
+    screen.darken();
+    await fixture.whenStable();
+
+    expect(values()).toEqual(before);
+  });
+
+  it('draws in the colors of the theme chosen while there was no chart', async () => {
+    await create(zeros);
+
+    paint('#555555', '#666666', '#777777', '#888888');
+    screen.darken();
+    await show(totals);
+
+    expect(colors()).toEqual(painted('#555555', '#666666', '#777777', '#888888'));
+  });
+
+  it('stops watching the theme once it leaves the screen', async () => {
+    const observe = vi.spyOn(MutationObserver.prototype, 'observe');
+    await create(totals);
+    const call = observe.mock.calls.findIndex(([, options]) =>
+      options?.attributeFilter?.includes('data-tema'),
+    );
+    const disconnect = vi.spyOn(observe.mock.contexts[call] as MutationObserver, 'disconnect');
+    observe.mockRestore();
+    expect(screen.watchesTheme()).toBe(true);
+
+    fixture.destroy();
+
+    expect(screen.watchesTheme()).toBe(false);
+    expect(disconnect).toHaveBeenCalled();
   });
 
   it('draws income beside expenses, in their colors, month by month, with a legend', async () => {

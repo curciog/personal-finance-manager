@@ -24,5 +24,7 @@ export function fakeScreen(initialWidth = 1280) {
     resize: (value: number) => width.next(value),
     // As when the system changes its theme.
     darken: (value = true) => dark.next(value),
+    // Whether someone is still waiting to hear of it.
+    watchesTheme: () => dark.observed,
   };
 }

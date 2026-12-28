@@ -54,6 +54,32 @@ describe('ExpensesByCategoryCard', () => {
     expect(third).toBeCloseTo(16.67, 1);
   });
 
+  // The API sends the largest first, but the bars do not count on it.
+  it('measures each bar against the largest, wherever it comes', async () => {
+    await create([fun, food, bills]);
+
+    const [first, second, third] = bars();
+    expect(first).toBeCloseTo(16.67, 1);
+    expect(second).toBe(100);
+    expect(third).toBe(50);
+  });
+
+  it('draws the bars thin, in the accent color, and never too short to be seen', async () => {
+    await create([food, { ...fun, total: 0.01 }]);
+    const bar = all('li .bar')[1];
+
+    // jsdom works out no color from a variable, so this one is read from the rule of the bar.
+    const rules = [...document.styleSheets].flatMap((sheet) => [
+      ...sheet.cssRules,
+    ]) as CSSStyleRule[];
+    const background = rules
+      .filter((rule) => rule.selectorText && bar.matches(rule.selectorText))
+      .map((rule) => rule.style.getPropertyValue('background'));
+    expect(background.filter(Boolean)).toEqual(['var(--acento)']);
+    expect(getComputedStyle(bar).height).toBe('4px');
+    expect(getComputedStyle(bar).minWidth).toBe('4px');
+  });
+
   it('gives the categories no color of their own, and the bars nothing to read', async () => {
     await create([food, bills, fun]);
 
