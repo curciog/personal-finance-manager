@@ -96,6 +96,36 @@ describe('CategoryFormPage', () => {
     request.flush(saved);
   });
 
+  // Whatever they are, also the ones the app would not choose.
+  it.each([
+    ['a default category', '#EF6C00', 'restaurant'],
+    ['one with an icon of its own', '#000000', 'anchor'],
+  ])('gives back the color and the icon of %s', async (_, color, icon) => {
+    createPage('1');
+    api.expectOne('/api/v1/categories/1').flush({ ...saved, color, icon });
+    await fixture.whenStable();
+
+    page.form.patchValue({ name: 'Animals' });
+    page.save();
+
+    const { request } = api.expectOne({ method: 'PUT', url: '/api/v1/categories/1' });
+    expect(request.body).toEqual({ name: 'Animals', color, icon });
+  });
+
+  it('gives back the color and the icon of the category on screen, not of the last one', async () => {
+    createPage('1');
+    api.expectOne('/api/v1/categories/1').flush(saved);
+
+    params.next(convertToParamMap({ id: '2' }));
+    const other = { ...saved, id: '2', color: '#EF6C00', icon: 'restaurant' };
+    api.expectOne('/api/v1/categories/2').flush(other);
+    await fixture.whenStable();
+    page.save();
+
+    const { request } = api.expectOne({ method: 'PUT', url: '/api/v1/categories/2' });
+    expect(request.body).toEqual({ name: 'Pets', color: '#EF6C00', icon: 'restaurant' });
+  });
+
   it('asks for neither a color nor an icon', async () => {
     createPage();
     await fixture.whenStable();

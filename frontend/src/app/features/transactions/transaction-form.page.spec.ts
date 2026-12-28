@@ -625,11 +625,11 @@ describe('TransactionFormPage', () => {
       expect(navigate).toHaveBeenCalledWith(['/transactions'], leftForTheList);
     });
 
-    it('stays on the form when it fails, to try again', async () => {
+    it.each([0, 500])('stays on the form when it fails with %s, to try again', async (status) => {
       await openOld();
       const notice = vi.spyOn(TestBed.inject(MatSnackBar), 'open');
 
-      await respond(await confirmDelete(), 500);
+      await respond(await confirmDelete(), status);
 
       expect(notice).toHaveBeenCalledWith(
         'O lançamento não foi excluído. Tente de novo.',

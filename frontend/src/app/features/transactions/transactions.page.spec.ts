@@ -585,21 +585,44 @@ describe('TransactionsPage', () => {
       expect(items()[1].querySelector('.main .expense')).not.toBeNull();
     });
 
-    it('writes each day once, above its transactions', async () => {
-      const coffee: Transaction = { ...lunch, id: 't3', description: 'Coffee' };
+    // Each day heading, with the names of what is listed under it.
+    const days = () =>
+      ([...fixture.nativeElement.querySelectorAll('h2.day')] as HTMLElement[]).map((day) => [
+        day.textContent!.trim(),
+        parts(day.nextElementSibling as HTMLElement, '.name'),
+      ]);
+    const coffee: Transaction = { ...lunch, id: 't3', description: 'Coffee' };
 
+    it('writes each day once, above its transactions', async () => {
       await receiveFirstPage([pay, lunch, coffee]);
 
-      const days = [...fixture.nativeElement.querySelectorAll('h2')] as HTMLElement[];
-      expect(
-        days.map((day) => [
-          day.textContent!.trim(),
-          parts(day.nextElementSibling as HTMLElement, '.name'),
-        ]),
-      ).toEqual([
+      expect(days()).toEqual([
         ['24/12/2026', ['December pay']],
         ['01/01/2026', ['Lunch', 'Coffee']],
       ]);
+    });
+
+    it('writes the day again on the next page, when its transactions go on there', async () => {
+      await receiveFirstPage([lunch], 21);
+      expect(days()).toEqual([['01/01/2026', ['Lunch']]]);
+
+      await nextPage();
+      expectPage(1).flush(pageOf([coffee], 21));
+      await fixture.whenStable();
+
+      expect(days()).toEqual([['01/01/2026', ['Coffee']]]);
+    });
+
+    it('groups only the list: the table keeps the date in each row', async () => {
+      screen.resize(1280);
+      await receiveFirstPage([lunch, coffee]);
+
+      expect(days()).toEqual([]);
+      expect([cells(1)[0], cells(2)[0]]).toEqual(['01/01/2026', '01/01/2026']);
+
+      screen.resize(390);
+      await fixture.whenStable();
+      expect(days()).toEqual([['01/01/2026', ['Lunch', 'Coffee']]]);
     });
 
     it('opens the edit form from anywhere on the row, which has no buttons', async () => {
