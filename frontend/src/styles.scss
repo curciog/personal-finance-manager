@@ -1,5 +1,5 @@
-// The look of the app is decided here: the theme of Angular Material, the font, its buttons and
-// fields, the colors of money and the space between the parts of a page.
+// The look of the app is decided here: the theme of Angular Material, the font, its buttons,
+// fields and tables, the colors of money and the space between the parts of a page.
 @use 'sass:string';
 @use '@angular/material' as mat;
 @use '@fontsource-variable/figtree';
@@ -136,6 +136,87 @@ html {
       )
     );
   }
+}
+
+// The tables of the wider screens, with the measures of planilha.css of the Lápis kit: more rows
+// fit on the screen.
+html {
+  @include mat.table-overrides(
+    (
+      header-container-height: 32px,
+      header-headline-color: var(--tinta-2),
+      header-headline-size: 12px,
+      header-headline-line-height: 20px,
+      header-headline-weight: 500,
+      row-item-container-height: 36px,
+      row-item-label-text-size: 13px,
+      row-item-label-text-line-height: 20px,
+      row-item-outline-color: var(--linha),
+    )
+  );
+}
+
+.mat-mdc-table {
+  // Digits of the same width, so that the amounts line up one under the other.
+  font-variant-numeric: tabular-nums;
+
+  .mat-mdc-header-cell,
+  .mat-mdc-cell {
+    padding: 0 10px;
+  }
+
+  .mat-mdc-header-cell {
+    border-bottom-color: var(--linha-2);
+    // A title of two words that broke would make the header taller.
+    white-space: nowrap;
+  }
+
+  .mat-mdc-row:hover > .mat-mdc-cell {
+    background: var(--toque);
+  }
+
+  // The buttons of a row are smaller and quieter than its values. Without the room for a finger that
+  // Material puts around each one, which would reach into the rows above and below.
+  .mat-mdc-row {
+    @include mat.button-overrides(
+      (
+        text-container-height: 28px,
+        text-horizontal-padding: 8px,
+        text-label-text-size: 13px,
+        text-label-text-weight: 500,
+        text-label-text-color: var(--tinta-2),
+        text-touch-target-display: none,
+      )
+    );
+  }
+
+  .mat-mdc-row .mat-mdc-button:is(:hover, :focus-visible) {
+    @include mat.button-overrides(
+      (
+        text-label-text-color: var(--acento),
+      )
+    );
+  }
+
+  // The words of the first button in line with the title of the column.
+  .mat-mdc-cell.mat-column-actions {
+    padding-left: 2px;
+  }
+
+  // The column that takes what the others leave, and gives way first.
+  .mat-mdc-cell.grow {
+    width: 100%;
+    max-width: 0;
+  }
+}
+
+// Text on one line, cut short where it does not fit, so that a row keeps its height. Who uses it
+// says the whole text in a title.
+.one-line {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 body {

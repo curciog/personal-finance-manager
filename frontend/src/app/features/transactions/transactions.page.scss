@@ -54,3 +54,8 @@ table {
 .number {
   text-align: right;
 }
+
+// The name of a category or of an account, which does not push the description out.
+.name-cell {
+  max-width: 12em;
+}

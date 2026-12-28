@@ -27,6 +27,11 @@ table {
   font: var(--mat-sys-body-small);
 }
 
+// Short enough for a name and its description to fit in the height of a row.
+td .description {
+  line-height: 15px;
+}
+
 .number {
   text-align: right;
 }

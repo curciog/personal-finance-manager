@@ -188,6 +188,35 @@ describe('identifying the pages', () => {
     }
   });
 
+  // A row of a table keeps its height by cutting a long text, which is then read in its title.
+  it.each([
+    ['/accounts', ['Wallet', 'For the small things']],
+    ['/categories', ['Food']],
+    ['/transactions', ['Bread', 'Food', 'Wallet']],
+  ])('tells in a title the whole of each text that a table of %s may cut', async (url, texts) => {
+    const bodies: Record<string, object> = {
+      '/api/v1/accounts': [
+        { id: 'a1', name: 'Wallet', description: 'For the small things', type: 'CASH' },
+      ],
+      '/api/v1/categories': [{ id: 'c1', name: 'Food', type: 'EXPENSE', icon: 'restaurant' }],
+      '/api/v1/transactions': {
+        items: [{ id: 't1', accountId: 'a1', categoryId: 'c1', description: 'Bread' }],
+        totalElements: 1,
+      },
+    };
+    await signedIn(url);
+    const cut = (): HTMLElement[] => all('main td .one-line');
+    await vi.waitFor(() => {
+      api
+        .match((asked) => asked.url in bodies)
+        .forEach((one) => one.flush(bodies[one.request.url]));
+      expect(cut().length).toBe(texts.length);
+    });
+
+    expect(cut().map((text) => text.textContent!.trim())).toEqual(texts);
+    expect(cut().map((text) => text.title)).toEqual(texts);
+  });
+
   // Material fills its fields unless told otherwise, and no style can tell it.
   it.each(['/accounts/new', '/categories/new', '/transactions', '/settings'])(
     'gives an outline to every field of %s',

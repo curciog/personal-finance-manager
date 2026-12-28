@@ -51,10 +51,12 @@
     <table mat-table [dataSource]="accounts()">
       <ng-container matColumnDef="name">
         <th mat-header-cell *matHeaderCellDef>Nome</th>
-        <td mat-cell *matCellDef="let account">
-          {{ account.name }}
+        <td mat-cell *matCellDef="let account" class="grow">
+          <span class="one-line" [title]="account.name">{{ account.name }}</span>
           @if (account.description) {
-            <div class="description">{{ account.description }}</div>
+            <span class="description one-line" [title]="account.description">
+              {{ account.description }}
+            </span>
           }
         </td>
       </ng-container>
