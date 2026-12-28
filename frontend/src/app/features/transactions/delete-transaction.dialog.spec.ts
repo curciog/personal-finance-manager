@@ -39,7 +39,7 @@ describe('DeleteTransactionDialog', () => {
   afterEach(() => vi.unstubAllEnvs());
 
   it.each([
-    ['EXPENSE' as const, '-R$\u00a01.234,50'],
+    ['EXPENSE' as const, 'R$\u00a01.234,50'],
     ['INCOME' as const, '+R$\u00a01.234,50'],
   ])('shows what is going to be deleted, for an %s', async (type, amount) => {
     // Behind UTC, where reading a day as UTC midnight shows the day before.

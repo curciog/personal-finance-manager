@@ -716,7 +716,8 @@ describe('TransactionsPage', () => {
       await askToDelete(1);
 
       expect(dialog()!.textContent).toContain('Lunch');
-      expect(dialog()!.textContent).toContain('-R$\u00a010,50');
+      expect(dialog()!.textContent).toContain('R$\u00a010,50');
+      expect(dialog()!.textContent).not.toContain('-R$');
       api.expectNone((request) => request.method === 'DELETE');
     });
 
