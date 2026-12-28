@@ -56,7 +56,11 @@ export class RegisterPage {
   // there is too much of it.
   passwordRule(): string {
     if (this.form.controls.password.hasError('tooLong')) {
-      return `Use até ${PASSWORD_MAX_LENGTH} caracteres.`;
+      // Within the characters it is the bytes that went over, and the limit of characters would make
+      // no sense to who typed fewer. An emoji counts as one, as a person counts it.
+      return [...this.form.controls.password.value].length > PASSWORD_MAX_LENGTH
+        ? `Use até ${PASSWORD_MAX_LENGTH} caracteres.`
+        : 'Essa senha é longa demais. Use uma menor.';
     }
     const typed = this.form.controls.password.value.length;
     const missing = PASSWORD_LENGTH - typed;
