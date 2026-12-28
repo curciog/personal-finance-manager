@@ -192,6 +192,16 @@ describe('TransactionsPage', () => {
     expect(links).toEqual(['/transactions/new', '/transactions/t1/edit', '/transactions/t2/edit']);
   });
 
+  // jsdom lays nothing out, so what can be checked is the rule that made the table wider than the
+  // room for it, hiding Edit and Delete.
+  it('asks for no width of its own for the table, which would push its actions out', async () => {
+    await receiveFirstPage([pay]);
+
+    const table = fixture.nativeElement.querySelector('table') as HTMLElement;
+
+    expect(getComputedStyle(table).minWidth).not.toContain('px');
+  });
+
   it('colors income and expense differently', async () => {
     await receiveFirstPage([pay, lunch]);
 

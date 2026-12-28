@@ -66,13 +66,12 @@
   line-height: 18px;
 }
 
+// The table is as wide as the room for it, so that Edit and Delete are always in sight. Only an amount
+// too large to be likely would make it wider, and then it scrolls.
 .table {
   overflow-x: auto;
-}
-
-// Keeps the columns readable on small screens, where the wrapper scrolls instead.
-table {
-  min-width: max(880px, 100%);
+  // Lets the names below be sized by this room, and not by the window: the menu takes part of it.
+  container-type: inline-size;
 }
 
 .actions {
@@ -88,7 +87,8 @@ table {
   text-align: right;
 }
 
-// The name of a category or of an account, which does not push the description out.
+// The name of a category or of an account. The description gives way first, and in a narrow table
+// these are cut shorter too, or they would push the actions out.
 .name-cell {
-  max-width: 12em;
+  max-width: clamp(5em, 50cqi - 260px, 12em);
 }
