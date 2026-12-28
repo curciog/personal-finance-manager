@@ -1,6 +1,13 @@
 .months {
   display: flex;
   align-items: center;
+
+  // Centered, as Material places a drawing of its own size only.
+  button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
 }
 
 // Wide enough for the longest name, so the buttons stay put from one month to the next.

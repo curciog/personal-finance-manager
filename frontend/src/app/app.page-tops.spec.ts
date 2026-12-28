@@ -51,6 +51,12 @@ describe('the top of the pages', () => {
   const back = (): HTMLButtonElement =>
     find('main header button[aria-label="Voltar"]') as HTMLButtonElement;
 
+  // The drawing of a button: which one and the width of its line.
+  const drawing = (button: Element): (string | null)[] => {
+    const icon = button.querySelector('app-icon')!;
+    return [icon.getAttribute('name'), icon.querySelector('svg')!.getAttribute('stroke-width')];
+  };
+
   const month = {
     month: '2026-12',
     totalBalance: 0,
@@ -73,6 +79,12 @@ describe('the top of the pages', () => {
     expect(
       [...top.querySelectorAll('button')].map((button) => button.getAttribute('aria-label')),
     ).toEqual(['Mês anterior', 'Próximo mês']);
+    // The arrows of the kit, and not the ones of Material.
+    expect([...top.querySelectorAll('button')].map(drawing)).toEqual([
+      ['previous', '1.5'],
+      ['next', '1.5'],
+    ]);
+    expect(top.querySelector('mat-icon')).toBeNull();
     // There is no bar above it, with the name of the app and the way out.
     expect(find('mat-toolbar')).toBeNull();
     expect(all('[aria-label="Sair"]')).toEqual([]);
@@ -133,6 +145,7 @@ describe('the top of the pages', () => {
 
     const top = await pink(heading);
     expect(top.firstElementChild).toBe(back());
+    expect(drawing(back())).toEqual(['previous', '1.5']);
     back().click();
 
     await vi.waitFor(() => expect(address()).toBe(list));

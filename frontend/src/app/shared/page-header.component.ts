@@ -32,7 +32,7 @@ import { injectSmallScreen } from './small-screen';
           [queryParamsHandling]="backParams()"
           [disabled]="backDisabled()"
         >
-          <app-icon name="back" [size]="20" />
+          <app-icon name="previous" [size]="20" />
         </button>
       }
       <h1>{{ heading() }}</h1>
@@ -83,9 +83,13 @@ import { injectSmallScreen } from './small-screen';
       }
     }
 
-    // The arrow, and not the room around it, is in line with the text of the page.
+    // The arrow, narrow in its drawing, comes to the line of the text of the page. Centered, as
+    // Material places a drawing of its own size only.
     .back {
-      margin-left: -12px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      margin-left: -16px;
     }
   `,
 })

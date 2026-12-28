@@ -1,11 +1,11 @@
-import { Component, input } from '@angular/core';
+import { Component, computed, input } from '@angular/core';
 
 export type IconName =
-  'summary' | 'transactions' | 'accounts' | 'settings' | 'signOut' | 'drawer' | 'back';
+  'summary' | 'transactions' | 'accounts' | 'settings' | 'signOut' | 'drawer' | 'previous' | 'next';
 
-// The drawings of the menu, from docs/design/lapis-kit/referencia/icones.html, on a grid of 16, and
-// the arrow back of a form, which the kit does not have. They take the color of the text around
-// them, and say nothing: what they stand for is written or named.
+// The drawings of the menu and the arrows, from docs/design/lapis-kit/referencia/icones.html, on a
+// grid of 16. They take the color of the text around them, and say nothing: what they stand for is
+// written or named.
 @Component({
   selector: 'app-icon',
   template: `
@@ -15,7 +15,7 @@ export type IconName =
       fill="none"
       stroke="currentColor"
       aria-hidden="true"
-      [attr.stroke-width]="size() === 20 ? 1.3 : 1.4"
+      [attr.stroke-width]="strokeWidth()"
       [style.width.px]="size()"
       [style.height.px]="size()"
     >
@@ -43,8 +43,12 @@ export type IconName =
           <svg:rect x="2" y="3" width="12" height="10" rx="1.5" />
           <svg:path d="M6.5 3v10" />
         }
-        @case ('back') {
-          <svg:path d="M13.5 8h-11M7 3.5 2.5 8 7 12.5" />
+        <!-- Back, on a form, and the month before. -->
+        @case ('previous') {
+          <svg:path d="M10 3 5 8l5 5" />
+        }
+        @case ('next') {
+          <svg:path d="m6 3 5 5-5 5" />
         }
       }
     </svg>
@@ -58,6 +62,14 @@ export type IconName =
 })
 export class IconComponent {
   readonly name = input.required<IconName>();
-  // 16 on the sidebar and on what opens it, 20 on a phone.
+  // 16 on a computer, 20 on a phone.
   readonly size = input<16 | 20>(16);
+
+  // The arrows have a width of their own, at either size.
+  readonly strokeWidth = computed(() => {
+    if (this.name() === 'previous' || this.name() === 'next') {
+      return 1.5;
+    }
+    return this.size() === 20 ? 1.3 : 1.4;
+  });
 }

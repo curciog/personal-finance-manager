@@ -2,7 +2,6 @@ import { CurrencyPipe, DatePipe, TitleCasePipe } from '@angular/common';
 import { Component, DestroyRef, inject, signal } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
-import { MatIconModule } from '@angular/material/icon';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { RouterLink } from '@angular/router';
 import { Subscription } from 'rxjs';
@@ -11,7 +10,9 @@ import { ExpensesByCategoryCard } from './expenses-by-category.card';
 import { FirstAccountDrawing } from './first-account.drawing';
 import { MonthlyTotalsCard } from './monthly-totals.card';
 import { RecentTransactionsCard } from './recent-transactions.card';
+import { IconComponent } from '../../shared/icon.component';
 import { PageHeaderComponent } from '../../shared/page-header.component';
+import { injectSmallScreen } from '../../shared/small-screen';
 
 // Months are text like 2026-12, as the API writes them. Counted as numbers, so that no Date and
 // its time zone get involved.
@@ -35,7 +36,7 @@ type Missing = 'account' | 'transaction' | 'nothing';
     RouterLink,
     MatButtonModule,
     MatCardModule,
-    MatIconModule,
+    IconComponent,
     MatProgressSpinnerModule,
     ExpensesByCategoryCard,
     FirstAccountDrawing,
@@ -48,6 +49,7 @@ type Missing = 'account' | 'transaction' | 'nothing';
 export class DashboardPage {
   private readonly dashboardService = inject(DashboardService);
   private request?: Subscription;
+  readonly smallScreen = injectSmallScreen();
 
   // Unknown until the API answers, so that a new user does not see the zeros first. Kept while
   // another month loads.

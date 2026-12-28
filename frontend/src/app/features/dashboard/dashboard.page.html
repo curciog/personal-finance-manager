@@ -19,7 +19,7 @@
         [disabled]="!month()"
         (click)="changeMonth(-1)"
       >
-        <mat-icon>chevron_left</mat-icon>
+        <app-icon name="previous" [size]="smallScreen() ? 20 : 16" />
       </button>
       <span class="month" aria-live="polite">{{ month() | date: 'MMMM yyyy' | titlecase }}</span>
       <!-- The months ahead would come with zeros. -->
@@ -30,7 +30,7 @@
         [disabled]="month() === currentMonth()"
         (click)="changeMonth(1)"
       >
-        <mat-icon>chevron_right</mat-icon>
+        <app-icon name="next" [size]="smallScreen() ? 20 : 16" />
       </button>
     </div>
   </app-page-header>
