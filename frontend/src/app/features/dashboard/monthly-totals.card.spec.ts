@@ -1,5 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Chart as FakeChart } from '../../shared/chart-js.fake';
+import { fakeScreen } from '../../shared/screen.fake';
 import { MonthlyTotal } from './dashboard.service';
 import { MonthlyTotalsCard } from './monthly-totals.card';
 
@@ -41,12 +42,79 @@ describe('MonthlyTotalsCard', () => {
 
   // Made-up colors, which the chart can only have read from the variables of the app.
   const root = document.documentElement.style;
-  beforeEach(() => {
-    FakeChart.made.length = 0;
-    root.setProperty('--app-income-color', '#111111');
-    root.setProperty('--app-expense-color', '#222222');
+  const paint = (income: string, expense: string, text: string, line: string): void => {
+    root.setProperty('--app-income-color', income);
+    root.setProperty('--app-expense-color', expense);
+    root.setProperty('--tinta-2', text);
+    root.setProperty('--linha', line);
+  };
+  // Where each color went: the two bars, the legend and the axes, and the lines of both axes.
+  const colors = () => {
+    const { data, options } = chart()!;
+    const { x, y } = options.scales as Record<
+      string,
+      Record<'ticks' | 'grid' | 'border', { color: string }>
+    >;
+    return {
+      bars: data.datasets.map((dataset) => dataset.backgroundColor),
+      text: [options.plugins!.legend!.labels!.color, x['ticks'].color, y['ticks'].color],
+      lines: [x['grid'].color, x['border'].color, y['grid'].color, y['border'].color],
+    };
+  };
+  const painted = (income: string, expense: string, text: string, line: string) => ({
+    bars: [income, expense],
+    text: Array(3).fill(text),
+    lines: Array(4).fill(line),
   });
-  afterEach(() => (root.cssText = ''));
+  let screen: ReturnType<typeof fakeScreen>;
+
+  beforeEach(() => {
+    screen = fakeScreen();
+    TestBed.configureTestingModule({ providers: [screen.provider] });
+    FakeChart.made.length = 0;
+    paint('#111111', '#222222', '#333333', '#444444');
+  });
+  afterEach(() => {
+    root.cssText = '';
+    document.documentElement.removeAttribute('data-tema');
+  });
+
+  it('takes the colors of its bars, texts and lines from the theme', async () => {
+    await create(totals);
+
+    expect(colors()).toEqual(painted('#111111', '#222222', '#333333', '#444444'));
+  });
+
+  it('draws again, in the new colors, when the system changes its theme', async () => {
+    await create(totals);
+    const drawn = chart()!;
+
+    paint('#555555', '#666666', '#777777', '#888888');
+    screen.darken();
+    await fixture.whenStable();
+
+    // The same chart, told to draw again.
+    expect(chart()).toBe(drawn);
+    expect(drawn.updates).toBe(1);
+    expect(colors()).toEqual(painted('#555555', '#666666', '#777777', '#888888'));
+
+    paint('#111111', '#222222', '#333333', '#444444');
+    screen.darken(false);
+    await fixture.whenStable();
+
+    expect(colors()).toEqual(painted('#111111', '#222222', '#333333', '#444444'));
+  });
+
+  it('draws again when a theme is forced on the page', async () => {
+    await create(totals);
+
+    paint('#555555', '#666666', '#777777', '#888888');
+    document.documentElement.setAttribute('data-tema', 'escuro');
+
+    await vi.waitFor(() =>
+      expect(colors()).toEqual(painted('#555555', '#666666', '#777777', '#888888')),
+    );
+  });
 
   it('draws income beside expenses, in their colors, month by month, with a legend', async () => {
     await create(totals);
