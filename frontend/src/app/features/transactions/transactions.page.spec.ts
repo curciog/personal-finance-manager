@@ -179,7 +179,7 @@ describe('TransactionsPage', () => {
       'Lunch',
       'Food',
       'Old bank',
-      '-R$\u00a010,50',
+      'R$\u00a010,50',
     ]);
   });
 
@@ -579,7 +579,7 @@ describe('TransactionsPage', () => {
       expect(table()).toBeNull();
       expect(items().map((item) => item.parentElement!.tagName)).toEqual(['UL', 'UL']);
       expect(parts(items()[0], '.main > *')).toEqual(['December pay', '+R$ 1.234,50']);
-      expect(parts(items()[1], '.main > *')).toEqual(['Lunch', '-R$ 10,50']);
+      expect(parts(items()[1], '.main > *')).toEqual(['Lunch', 'R$ 10,50']);
       // Said to a screen reader, now that there are no column headers.
       expect(parts(items()[1], '.details > *')).toEqual([
         '01/01/2026',

@@ -22,9 +22,10 @@
           <li>
             <span class="date">{{ transaction.transactionDate | date }}</span>
             <span class="description">{{ transaction.description }}</span>
-            <!-- The sign says the same as the color, for who cannot tell the colors apart. -->
+            <!-- Only what comes in stands out, as spending is the usual. Its sign says the same as
+                 its color, for who cannot tell the colors apart. -->
             <span class="amount" [class]="transaction.type === 'INCOME' ? 'income' : 'expense'">
-              {{ transaction.type === 'INCOME' ? '+' : '-'
+              {{ transaction.type === 'INCOME' ? '+' : ''
               }}{{ transaction.amount | currency: 'BRL' }}
             </span>
           </li>

@@ -173,9 +173,10 @@
 
 <!-- The same in the table and in the list. -->
 <ng-template #amount let-row>
-  <!-- The sign says the same as the color, for who cannot tell the colors apart. -->
+  <!-- Only what comes in stands out, as spending is the usual. Its sign says the same as its color,
+       for who cannot tell the colors apart. -->
   <span [class]="row.type === 'INCOME' ? 'income' : 'expense'">
-    {{ row.type === 'INCOME' ? '+' : '-' }}{{ row.amount | currency: 'BRL' }}
+    {{ row.type === 'INCOME' ? '+' : '' }}{{ row.amount | currency: 'BRL' }}
   </span>
 </ng-template>
 
