@@ -30,8 +30,9 @@ html {
   height: 100%;
   @include mat.theme(
     (
-      // Violet, which is not taken for the green of income nor the red of expenses.
-      color: mat.$violet-palette,
+      // Blue, the color of Lápis. The theme-overrides below take over its main colors; what they
+      // leave, such as the notice at the bottom of the screen, comes from this palette.
+      color: mat.$blue-palette,
       // The fonts of lapis.css, one for the text and one for the titles.
       typography: (
         plain-family: string.unquote('var(--fonte)'),
