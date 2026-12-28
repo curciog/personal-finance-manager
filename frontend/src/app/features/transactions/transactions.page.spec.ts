@@ -602,30 +602,15 @@ describe('TransactionsPage', () => {
       ]);
     });
 
-    it('has the Edit and Delete of each transaction, and they work', async () => {
+    it('opens the edit form from anywhere on the row, which has no buttons', async () => {
       await receiveFirstPage([pay, lunch]);
 
-      const actions = items()[1].querySelectorAll('.item-actions > *');
-      expect([...actions].map((action) => action.getAttribute('aria-label'))).toEqual([
-        'Editar Lunch',
-        'Excluir Lunch',
-      ]);
-      expect(actions[0].getAttribute('href')).toBe('/transactions/t2/edit');
-      (actions[1] as HTMLButtonElement).click();
-      await fixture.whenStable();
-      const confirm = [...document.querySelectorAll('mat-dialog-container button')].find(
-        (item) => item.textContent!.trim() === 'Excluir',
-      ) as HTMLButtonElement;
-      confirm.click();
-      const request = await vi.waitFor(() =>
-        api.expectOne({ method: 'DELETE', url: '/api/v1/transactions/t2' }),
-      );
-      request.flush(null, { status: 204, statusText: 'No Content' });
-      await fixture.whenStable();
-      expectPage(0).flush(pageOf([pay]));
-      await fixture.whenStable();
-
-      expect(items().map((item) => parts(item, '.name')[0])).toEqual(['December pay']);
+      const row = items()[1].firstElementChild as HTMLElement;
+      expect(row.tagName).toBe('A');
+      expect(row.getAttribute('href')).toBe('/transactions/t2/edit');
+      // Everything the row shows is inside the link.
+      expect(items()[1].children.length).toBe(1);
+      expect(items()[1].querySelectorAll('button').length).toBe(0);
     });
 
     it('keeps the paginator', async () => {

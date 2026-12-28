@@ -10,17 +10,21 @@ import {
   Validators,
 } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
+import { MatDialog } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatSelectModule } from '@angular/material/select';
+import { MatSnackBar } from '@angular/material/snack-bar';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { forkJoin, of, Subscription, tap } from 'rxjs';
 import { toAmountText, toNumber, validPositiveAmount } from '../../shared/amount';
+import { injectSmallScreen } from '../../shared/small-screen';
 import { today } from '../../shared/today';
 import type { AccountCreated } from '../accounts/account-form.page';
 import { Account, AccountService } from '../accounts/account.service';
 import { Category, CategoryService, CategoryType } from '../categories/category.service';
+import { DeleteTransactionDialog } from './delete-transaction.dialog';
 import { Transaction, TransactionData, TransactionService } from './transaction.service';
 import { PageHeaderComponent } from '../../shared/page-header.component';
 
@@ -63,6 +67,10 @@ export class TransactionFormPage {
   private readonly categoryService = inject(CategoryService);
   private readonly router = inject(Router);
   private readonly location = inject(Location);
+  private readonly dialog = inject(MatDialog);
+  private readonly snackBar = inject(MatSnackBar);
+  // On a small screen the row of the list has no buttons, so a transaction is deleted here.
+  readonly smallScreen = injectSmallScreen();
   private request?: Subscription;
   // Changes when the page moves to another transaction or is closed, so a late save does not act on
   // it.
@@ -81,6 +89,9 @@ export class TransactionFormPage {
   readonly editing = computed(() => this.id() !== null);
   readonly status = signal<'loading' | 'error' | 'notFound' | 'ready'>('loading');
   readonly saving = signal(false);
+  readonly deleting = signal(false);
+  // Waiting for an answer, with nothing else to be done with the transaction.
+  readonly busy = computed(() => this.saving() || this.deleting());
   readonly errorMessage = signal('');
   // The address of the form carries the filters and the page of the list it was opened from. They
   // are dropped after creating a transaction, which they could hide as if it had not been saved.
@@ -133,6 +144,7 @@ export class TransactionFormPage {
     this.request?.unsubscribe();
     this.view++;
     this.saving.set(false);
+    this.deleting.set(false);
     this.errorMessage.set('');
     this.listFilters.set('preserve');
     this.stored.set(null);
@@ -183,7 +195,7 @@ export class TransactionFormPage {
   }
 
   save(): void {
-    if (this.form.invalid || this.saving()) {
+    if (this.form.invalid || this.busy()) {
       this.form.markAllAsTouched();
       return;
     }
@@ -226,6 +238,59 @@ export class TransactionFormPage {
     });
   }
 
+  // The same confirmation as on the list, showing the transaction as the API has it.
+  confirmDelete(): void {
+    const transaction = this.stored();
+    // The focus takes a moment to reach the dialog, and until then a second Enter clicks
+    // the button again.
+    if (!transaction || this.busy() || this.dialog.openDialogs.length > 0) {
+      return;
+    }
+    const view = this.view;
+    this.dialog
+      .open<DeleteTransactionDialog, Transaction, boolean>(DeleteTransactionDialog, {
+        data: transaction,
+        role: 'alertdialog',
+      })
+      .afterClosed()
+      .subscribe((confirmed) => {
+        if (confirmed) {
+          this.delete(transaction.id, view);
+        }
+      });
+  }
+
+  private delete(id: string, view: number): void {
+    this.deleting.set(true);
+    this.errorMessage.set('');
+    this.transactionService.delete(id).subscribe({
+      next: () => {
+        if (view === this.view) {
+          void this.openList(true);
+        }
+      },
+      // Told in a notice, as on the list, which is seen even after leaving the form.
+      error: ({ status }: HttpErrorResponse) => {
+        const gone = status === 404;
+        this.snackBar.open(
+          gone
+            ? 'Esse lançamento já tinha sido excluído.'
+            : 'O lançamento não foi excluído. Tente de novo.',
+          'Fechar',
+          { duration: 5000 },
+        );
+        if (view !== this.view) {
+          return;
+        }
+        if (gone) {
+          void this.openList(true);
+        } else {
+          this.deleting.set(false);
+        }
+      },
+    });
+  }
+
   // Spares the user a choice already made: the account just created for this transaction, or else,
   // on a new one, the only account it can take.
   private chooseAccount(accounts: Account[], isNew: boolean): void {
@@ -252,13 +317,20 @@ export class TransactionFormPage {
     );
   }
 
-  private async openList(): Promise<void> {
+  private async openList(deleted = false): Promise<void> {
     const view = this.view;
     const queryParamsHandling = this.listFilters();
     const opened = await this.router
-      .navigate(['/transactions'], { queryParamsHandling })
+      // The form of a deleted transaction is not left behind, to be found by the back button.
+      .navigate(['/transactions'], { queryParamsHandling, replaceUrl: deleted || undefined })
       .catch(() => false);
     if (!opened && view === this.view) {
+      if (deleted) {
+        // What the form would say if reloaded, with the way back to the list.
+        this.deleting.set(false);
+        this.status.set('notFound');
+        return;
+      }
       // Reloading must reopen the saved transaction, not an empty form. This has to run after the
       // failed navigation, because the router restores the previous URL when one fails.
       const form = this.router.createUrlTree(['/transactions', this.id(), 'edit'], {

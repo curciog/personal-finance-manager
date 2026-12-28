@@ -1,11 +1,18 @@
+import { BreakpointObserver } from '@angular/cdk/layout';
 import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
 import { provideHttpClient } from '@angular/common/http';
-import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import {
+  HttpTestingController,
+  provideHttpClientTesting,
+  TestRequest,
+} from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MatSelectHarness } from '@angular/material/select/testing';
+import { MatSnackBar } from '@angular/material/snack-bar';
 import { ActivatedRoute, convertToParamMap, provideRouter, Router } from '@angular/router';
 import { of } from 'rxjs';
 import type { MockInstance } from 'vitest';
+import { fakeScreen } from '../../shared/screen.fake';
 import { Account } from '../accounts/account.service';
 import { Category } from '../categories/category.service';
 import { TransactionFormPage } from './transaction-form.page';
@@ -16,6 +23,7 @@ describe('TransactionFormPage', () => {
   let page: TransactionFormPage;
   let api: HttpTestingController;
   let navigate: MockInstance<Router['navigate']>;
+  let screen: ReturnType<typeof fakeScreen>;
 
   const wallet: Account = {
     id: 'a1',
@@ -512,5 +520,148 @@ describe('TransactionFormPage', () => {
 
     expect(fixture.nativeElement.textContent).not.toContain('Você não tem nenhuma conta em uso.');
     expect(accountLink()).toBeNull();
+  });
+
+  describe('delete', () => {
+    const dialog = (): HTMLElement | null => document.querySelector('mat-dialog-container');
+    const button = (label: string): HTMLButtonElement | undefined =>
+      [...fixture.nativeElement.querySelectorAll('button')].find(
+        (item: HTMLButtonElement) => item.textContent!.trim() === label,
+      ) as HTMLButtonElement | undefined;
+    const askToDelete = async (): Promise<void> => {
+      button('Excluir')!.click();
+      await fixture.whenStable();
+    };
+    const answer = async (label: 'Excluir' | 'Cancelar'): Promise<void> => {
+      [...dialog()!.querySelectorAll('button')]
+        .find((item) => item.textContent!.trim() === label)!
+        .click();
+      await vi.waitFor(() => expect(dialog()).toBeNull());
+      await fixture.whenStable();
+    };
+    const confirmDelete = async (): Promise<TestRequest> => {
+      await askToDelete();
+      await answer('Excluir');
+      return api.expectOne({ method: 'DELETE', url: '/api/v1/transactions/t1' });
+    };
+    const respond = async (request: TestRequest, status: number): Promise<void> => {
+      request.flush(null, { status, statusText: 'Status' });
+      await fixture.whenStable();
+    };
+    const disabled = (): boolean[] =>
+      ['Salvar', 'Cancelar', 'Excluindo...'].map((label) => button(label)!.disabled);
+    const back = (): HTMLButtonElement =>
+      fixture.nativeElement.querySelector('button[aria-label="Voltar"]');
+    const leftForTheList = { queryParamsHandling: 'preserve', replaceUrl: true };
+
+    beforeEach(() => {
+      screen = fakeScreen(390);
+      TestBed.overrideProvider(BreakpointObserver, { useValue: screen.provider.useValue });
+    });
+
+    it('is offered on a phone, when editing', async () => {
+      await openOld();
+      expect(button('Excluir')).toBeDefined();
+
+      // A wider screen has it on the row of the list.
+      screen.resize(1280);
+      await fixture.whenStable();
+      expect(button('Excluir')).toBeUndefined();
+    });
+
+    it('is not offered for a new transaction', async () => {
+      await openNew();
+
+      expect(button('Excluir')).toBeUndefined();
+    });
+
+    it('asks first, showing the transaction as it is stored', async () => {
+      await openOld();
+      write('Descrição', 'Not saved');
+
+      await askToDelete();
+
+      expect(dialog()!.textContent).toContain('Excluir lançamento?');
+      expect(dialog()!.textContent).toContain('Lunch');
+      await answer('Cancelar');
+      api.expectNone('/api/v1/transactions/t1');
+      expect(navigate).not.toHaveBeenCalled();
+    });
+
+    it('asks once when the button is clicked twice', async () => {
+      await openOld();
+
+      button('Excluir')!.click();
+      button('Excluir')!.click();
+      await fixture.whenStable();
+
+      expect(document.querySelectorAll('mat-dialog-container').length).toBe(1);
+      await answer('Cancelar');
+    });
+
+    it('waits for the answer, and returns to the list as it was', async () => {
+      await openOld();
+
+      const request = await confirmDelete();
+
+      expect(disabled()).toEqual([true, true, true]);
+      expect(back().disabled).toBe(true);
+      page.save();
+      api.expectNone('/api/v1/transactions/t1');
+
+      await respond(request, 204);
+      expect(navigate).toHaveBeenCalledWith(['/transactions'], leftForTheList);
+    });
+
+    it('says it had already been deleted on a 404, and returns to the list', async () => {
+      await openOld();
+      const notice = vi.spyOn(TestBed.inject(MatSnackBar), 'open');
+
+      await respond(await confirmDelete(), 404);
+
+      expect(notice).toHaveBeenCalledWith('Esse lançamento já tinha sido excluído.', 'Fechar', {
+        duration: 5000,
+      });
+      expect(navigate).toHaveBeenCalledWith(['/transactions'], leftForTheList);
+    });
+
+    it('stays on the form when it fails, to try again', async () => {
+      await openOld();
+      const notice = vi.spyOn(TestBed.inject(MatSnackBar), 'open');
+
+      await respond(await confirmDelete(), 500);
+
+      expect(notice).toHaveBeenCalledWith(
+        'O lançamento não foi excluído. Tente de novo.',
+        'Fechar',
+        { duration: 5000 },
+      );
+      expect(navigate).not.toHaveBeenCalled();
+      expect(button('Excluir')!.disabled).toBe(false);
+      expect(button('Salvar')!.disabled).toBe(false);
+      expect(back().disabled).toBe(false);
+    });
+
+    it('offers the way back when the list does not open afterwards', async () => {
+      await openOld();
+      navigate.mockRejectedValue(new Error('offline'));
+
+      await respond(await confirmDelete(), 204);
+
+      await vi.waitFor(() =>
+        expect(fixture.nativeElement.textContent).toContain('Lançamento não encontrado.'),
+      );
+      expect(back().disabled).toBe(false);
+    });
+
+    it('does not leave the page the user moved to, when the answer arrives late', async () => {
+      await openOld();
+      const request = await confirmDelete();
+
+      fixture.destroy();
+      request.flush(null, { status: 204, statusText: 'No Content' });
+
+      expect(navigate).not.toHaveBeenCalled();
+    });
   });
 });

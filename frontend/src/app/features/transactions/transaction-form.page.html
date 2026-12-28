@@ -3,7 +3,7 @@
   [heading]="editing() ? 'Editar lançamento' : 'Novo lançamento'"
   back="/transactions"
   [backParams]="listFilters()"
-  [backDisabled]="saving()"
+  [backDisabled]="busy()"
 />
 
 @if (status() === 'loading') {
@@ -115,7 +115,7 @@
       <p class="error" role="alert">{{ errorMessage() }}</p>
     }
 
-    <button mat-flat-button type="submit" [disabled]="saving()">
+    <button mat-flat-button type="submit" [disabled]="busy()">
       {{ saving() ? 'Salvando...' : 'Salvar' }}
     </button>
     <button
@@ -123,9 +123,14 @@
       type="button"
       routerLink="/transactions"
       [queryParamsHandling]="listFilters()"
-      [disabled]="saving()"
+      [disabled]="busy()"
     >
       Cancelar
     </button>
+    @if (smallScreen() && editing()) {
+      <button mat-button type="button" class="delete" [disabled]="busy()" (click)="confirmDelete()">
+        {{ deleting() ? 'Excluindo...' : 'Excluir' }}
+      </button>
+    }
   </form>
 }

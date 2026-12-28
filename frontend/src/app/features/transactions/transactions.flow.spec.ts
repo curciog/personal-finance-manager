@@ -138,6 +138,14 @@ describe('going from the transaction list to the form and back', () => {
     element.click();
     return Promise.resolve();
   };
+  // A computer has a button for it, and a phone takes a touch on the row.
+  const edit = async (table: boolean): Promise<void> => {
+    if (table) {
+      await inPage('Editar');
+    } else {
+      fixture.nativeElement.querySelector('.content li a').click();
+    }
+  };
   const menu = (): Promise<void> => click('Lançamentos', 'app-sidebar');
   const fillNew = (): void => {
     const page: TransactionFormPage = fixture.debugElement.query(
@@ -159,7 +167,7 @@ describe('going from the transaction list to the form and back', () => {
     // Only a computer has the menu with the balances.
     await openList(filtered, table ? 2 : 1);
     expect(fixture.nativeElement.querySelector('.content table') !== null).toBe(table);
-    await inPage('Editar');
+    await edit(table);
     await receiveForm(true);
 
     await inPage('Salvar');
@@ -167,6 +175,24 @@ describe('going from the transaction list to the form and back', () => {
     if (table) {
       receiveBalances();
     }
+    await receiveNames();
+
+    expect(await receiveList()).toEqual(askedForFiltered);
+    expect(location.path()).toBe(filtered);
+  });
+
+  it('deletes from the form of a phone and returns to the filtered page', async () => {
+    screen.resize(390);
+    await openList(filtered, 1);
+    await edit(false);
+    await receiveForm(true);
+
+    await inPage('Excluir');
+    await fixture.whenStable();
+    await click('Excluir', 'mat-dialog-container');
+    const deletion = await request('/api/v1/transactions/t1');
+    expect(deletion.request.method).toBe('DELETE');
+    deletion.flush(null);
     await receiveNames();
 
     expect(await receiveList()).toEqual(askedForFiltered);

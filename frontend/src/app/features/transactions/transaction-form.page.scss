@@ -26,3 +26,9 @@ form {
   gap: 8px;
   max-width: 400px;
 }
+
+// Apart from Save and Cancel, not to be touched by mistake.
+.delete {
+  margin-top: 16px;
+  --mat-button-text-label-text-color: var(--mat-sys-error);
+}
