@@ -1,17 +1,3 @@
-<!-- A phone has no sidebar, which has the name of the app and the way out on a wider screen. -->
-@if (isMobile()) {
-  <mat-toolbar class="header">
-    <span>Lápis</span>
-    <span class="spacer"></span>
-    <a class="user" routerLink="/settings" [attr.aria-label]="auth.user()?.name + ', ajustes'">{{
-      auth.user()?.name
-    }}</a>
-    <button mat-icon-button type="button" aria-label="Sair" (click)="logout()">
-      <app-icon name="signOut" [size]="20" />
-    </button>
-  </mat-toolbar>
-}
-
 <mat-sidenav-container class="container">
   <!-- Removed on a phone, so that one left open as a drawer does not stay on the screen. -->
   @if (!isMobile()) {
@@ -29,7 +15,7 @@
   }
 
   <mat-sidenav-content class="content">
-    <!-- Opens the sidebar between a phone, which has its bar, and a wide screen, which shows it. -->
+    <!-- Opens the sidebar between a phone, which has the tabs, and a wide screen, which shows it. -->
     @if (isDrawer() && !isMobile()) {
       <button
         mat-icon-button

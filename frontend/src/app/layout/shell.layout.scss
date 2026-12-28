@@ -7,40 +7,6 @@
   box-sizing: border-box;
 }
 
-.header {
-  gap: 8px;
-  border-bottom: 1px solid var(--mat-sys-outline-variant);
-}
-
-.spacer {
-  flex: 1;
-}
-
-// The way to the settings. A long name is cut short instead of pushing the sign out button off the
-// screen.
-.user {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  padding: 8px;
-  border-radius: 8px;
-  color: inherit;
-  font-size: 14px;
-  text-decoration: none;
-
-  &:hover {
-    text-decoration: underline;
-  }
-}
-
-// Room for the title, the name and both buttons on a phone.
-@media (max-width: 768px) {
-  .header {
-    gap: 4px;
-    padding: 0 8px;
-  }
-}
-
 .container {
   flex: 1;
 }
@@ -72,9 +38,12 @@ mat-sidenav {
   padding: 32px;
 }
 
-// Less at the sides on a phone, where the width is short. Stays after the rule it overrides.
+// Less at the sides on a phone, where the width is short, and nothing above the top of the page,
+// which stays there while it scrolls. Stays after the rule it overrides.
 @media (max-width: 768px) {
   .content {
-    padding: 24px 16px;
+    padding: 0 16px 24px;
+    // What gets the focus is scrolled to below the top, and not behind it.
+    scroll-padding-top: 76px;
   }
 }

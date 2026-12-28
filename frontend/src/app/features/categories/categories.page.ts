@@ -9,7 +9,7 @@ import { RouterLink } from '@angular/router';
 import { finalize } from 'rxjs';
 import { injectSmallScreen } from '../../shared/small-screen';
 import { Category, CategoryService, CategoryType } from './category.service';
-import { SettingsTabsComponent } from '../../shared/settings-tabs.component';
+import { PageHeaderComponent } from '../../shared/page-header.component';
 
 const SECTIONS: { type: CategoryType; title: string }[] = [
   { type: 'EXPENSE', title: 'Gastos' },
@@ -19,7 +19,7 @@ const SECTIONS: { type: CategoryType; title: string }[] = [
 @Component({
   selector: 'app-categories-page',
   imports: [
-    SettingsTabsComponent,
+    PageHeaderComponent,
     NgTemplateOutlet,
     RouterLink,
     MatButtonModule,

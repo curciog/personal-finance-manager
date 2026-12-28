@@ -94,14 +94,19 @@
     padding-top: 0;
   }
 
+  // Narrower, to fit beside the title of the page on most phones.
+  .month {
+    min-width: 8.5em;
+  }
+
   // The pink opens the screen, from one side to the other: the margins undo the padding that the
   // shell gives the page of a phone.
   .pink {
     align-self: stretch;
     width: auto;
     max-width: none;
-    margin: -24px -16px 0;
-    padding: 28px 20px 14px;
+    margin: 0 -16px;
+    padding: calc(28px + env(safe-area-inset-top)) 20px 14px;
     border-radius: 0;
   }
 }

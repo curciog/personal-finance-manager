@@ -1,4 +1,8 @@
-<h1>{{ editing() ? 'Editar categoria' : 'Nova categoria' }}</h1>
+<app-page-header
+  [heading]="editing() ? 'Editar categoria' : 'Nova categoria'"
+  back="/categories"
+  [backDisabled]="saving()"
+/>
 
 @if (status() === 'loading') {
   <div class="message">

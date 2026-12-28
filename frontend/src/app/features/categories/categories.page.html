@@ -1,9 +1,6 @@
-<app-settings-tabs />
-
-<div class="page-header">
-  <h1>Categorias</h1>
+<app-page-header heading="Categorias" [settingsTabs]="true">
   <a mat-flat-button routerLink="/categories/new">Nova categoria</a>
-</div>
+</app-page-header>
 
 @if (status() === 'loading') {
   <div class="message">

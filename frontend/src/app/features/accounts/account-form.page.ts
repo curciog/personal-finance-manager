@@ -11,6 +11,7 @@ import { ActivatedRoute, Router, RouterLink, UrlTree } from '@angular/router';
 import { Subscription } from 'rxjs';
 import { toAmountText, toNumber, validAmount } from '../../shared/amount';
 import { ACCOUNT_TYPE_LABELS, AccountData, AccountService, AccountType } from './account.service';
+import { PageHeaderComponent } from '../../shared/page-header.component';
 
 // Goes with the navigation back to the page that asked for a new account.
 export interface AccountCreated {
@@ -20,6 +21,7 @@ export interface AccountCreated {
 @Component({
   selector: 'app-account-form-page',
   imports: [
+    PageHeaderComponent,
     ReactiveFormsModule,
     RouterLink,
     MatButtonModule,

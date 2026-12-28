@@ -33,6 +33,7 @@ import {
 } from './transaction-list.query';
 import { TransactionsPaginatorIntl } from './transactions-paginator-intl';
 import { Transaction, TransactionService } from './transaction.service';
+import { PageHeaderComponent } from '../../shared/page-header.component';
 
 type Row = Transaction & { accountName: string; categoryName: string };
 
@@ -72,6 +73,7 @@ function datesInOrder(group: AbstractControl): ValidationErrors | null {
 @Component({
   selector: 'app-transactions-page',
   imports: [
+    PageHeaderComponent,
     CurrencyPipe,
     DatePipe,
     NgTemplateOutlet,

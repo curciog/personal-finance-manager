@@ -1,4 +1,10 @@
-<h1>{{ editing() ? 'Editar lançamento' : 'Novo lançamento' }}</h1>
+<!-- The arrow goes where "Cancelar" goes, with the filters and the page of the list. -->
+<app-page-header
+  [heading]="editing() ? 'Editar lançamento' : 'Novo lançamento'"
+  back="/transactions"
+  [backParams]="listFilters()"
+  [backDisabled]="saving()"
+/>
 
 @if (status() === 'loading') {
   <div class="message">

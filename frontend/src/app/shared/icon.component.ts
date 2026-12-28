@@ -1,9 +1,11 @@
 import { Component, input } from '@angular/core';
 
-export type IconName = 'summary' | 'transactions' | 'accounts' | 'settings' | 'signOut' | 'drawer';
+export type IconName =
+  'summary' | 'transactions' | 'accounts' | 'settings' | 'signOut' | 'drawer' | 'back';
 
-// The drawings of the menu, from docs/design/lapis-kit/referencia/icones.html, on a grid of 16. They
-// take the color of the text around them, and say nothing: what they stand for is written or named.
+// The drawings of the menu, from docs/design/lapis-kit/referencia/icones.html, on a grid of 16, and
+// the arrow back of a form, which the kit does not have. They take the color of the text around
+// them, and say nothing: what they stand for is written or named.
 @Component({
   selector: 'app-icon',
   template: `
@@ -40,6 +42,9 @@ export type IconName = 'summary' | 'transactions' | 'accounts' | 'settings' | 's
         @case ('drawer') {
           <svg:rect x="2" y="3" width="12" height="10" rx="1.5" />
           <svg:path d="M6.5 3v10" />
+        }
+        @case ('back') {
+          <svg:path d="M13.5 8h-11M7 3.5 2.5 8 7 12.5" />
         }
       }
     </svg>

@@ -1,9 +1,6 @@
-<app-settings-tabs />
-
-<div class="page-header">
-  <h1>Contas</h1>
+<app-page-header heading="Contas" [settingsTabs]="true">
   <a mat-flat-button routerLink="/accounts/new">Adicionar conta</a>
-</div>
+</app-page-header>
 
 @if (status() === 'loading') {
   <div class="message">

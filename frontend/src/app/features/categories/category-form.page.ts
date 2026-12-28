@@ -11,6 +11,7 @@ import { MatSelectModule } from '@angular/material/select';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { Subscription } from 'rxjs';
 import { CategoryService, CategoryType } from './category.service';
+import { PageHeaderComponent } from '../../shared/page-header.component';
 
 const ICONS: { value: string; label: string }[] = [
   { value: 'restaurant', label: 'Alimentação' },
@@ -47,6 +48,7 @@ const API_MESSAGES: Record<string, string> = {
 @Component({
   selector: 'app-category-form-page',
   imports: [
+    PageHeaderComponent,
     ReactiveFormsModule,
     RouterLink,
     MatButtonModule,

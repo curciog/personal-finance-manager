@@ -8,12 +8,12 @@ import { RouterLink } from '@angular/router';
 import { finalize } from 'rxjs';
 import { injectSmallScreen } from '../../shared/small-screen';
 import { Account, ACCOUNT_TYPE_LABELS, AccountService, AccountType } from './account.service';
-import { SettingsTabsComponent } from '../../shared/settings-tabs.component';
+import { PageHeaderComponent } from '../../shared/page-header.component';
 
 @Component({
   selector: 'app-accounts-page',
   imports: [
-    SettingsTabsComponent,
+    PageHeaderComponent,
     CurrencyPipe,
     NgTemplateOutlet,
     RouterLink,

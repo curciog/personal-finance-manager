@@ -9,8 +9,7 @@
     <a mat-flat-button routerLink="/accounts/new">Adicionar conta</a>
   </div>
 } @else {
-  <div class="page-header">
-    <h1>Resumo</h1>
+  <app-page-header heading="Resumo">
     <!-- Always on screen. Until the API names the current month there is none to move from. -->
     <div class="months">
       <button
@@ -34,7 +33,7 @@
         <mat-icon>chevron_right</mat-icon>
       </button>
     </div>
-  </div>
+  </app-page-header>
 
   <!-- Before the cards: on a phone they would push it out of the screen, leaving only zeros. -->
   @if (missing() === 'transaction') {

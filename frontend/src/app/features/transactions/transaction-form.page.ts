@@ -22,6 +22,7 @@ import type { AccountCreated } from '../accounts/account-form.page';
 import { Account, AccountService } from '../accounts/account.service';
 import { Category, CategoryService, CategoryType } from '../categories/category.service';
 import { Transaction, TransactionData, TransactionService } from './transaction.service';
+import { PageHeaderComponent } from '../../shared/page-header.component';
 
 // A date input gives yyyy-MM-dd, so text order is date order. Typing only "26" as the year gives
 // 0026: the transaction would be outside every month of the dashboard and still change the balance.
@@ -44,6 +45,7 @@ const API_MESSAGES: Record<string, string> = {
 @Component({
   selector: 'app-transaction-form-page',
   imports: [
+    PageHeaderComponent,
     ReactiveFormsModule,
     RouterLink,
     MatButtonModule,

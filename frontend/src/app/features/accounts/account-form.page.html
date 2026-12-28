@@ -1,4 +1,9 @@
-<h1>{{ editing() ? 'Editar conta' : 'Nova conta' }}</h1>
+<!-- The arrow goes where "Cancelar" goes. -->
+<app-page-header
+  [heading]="editing() ? 'Editar conta' : 'Nova conta'"
+  [back]="returnTo ?? '/accounts'"
+  [backDisabled]="saving()"
+/>
 
 @if (status() === 'loading') {
   <div class="message">

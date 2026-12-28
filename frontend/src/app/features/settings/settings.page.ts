@@ -16,9 +16,9 @@ import { MatSnackBar } from '@angular/material/snack-bar';
 import { AuthService } from '../../core/auth/auth.service';
 import { injectSignOut } from '../../core/auth/sign-out';
 import { tooManyAttemptsMessage } from '../../core/auth/too-many-attempts';
-import { SettingsTabsComponent } from '../../shared/settings-tabs.component';
 import { injectSmallScreen } from '../../shared/small-screen';
 import { IconComponent } from '../../shared/icon.component';
+import { PageHeaderComponent } from '../../shared/page-header.component';
 
 type ApiField = 'currentPassword' | 'newPassword';
 
@@ -43,7 +43,7 @@ function sameAsNewPassword(control: AbstractControl): ValidationErrors | null {
 @Component({
   selector: 'app-settings-page',
   imports: [
-    SettingsTabsComponent,
+    PageHeaderComponent,
     IconComponent,
     ReactiveFormsModule,
     MatButtonModule,

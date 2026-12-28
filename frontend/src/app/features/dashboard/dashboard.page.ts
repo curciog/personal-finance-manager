@@ -11,6 +11,7 @@ import { ExpensesByCategoryCard } from './expenses-by-category.card';
 import { FirstAccountDrawing } from './first-account.drawing';
 import { MonthlyTotalsCard } from './monthly-totals.card';
 import { RecentTransactionsCard } from './recent-transactions.card';
+import { PageHeaderComponent } from '../../shared/page-header.component';
 
 // Months are text like 2026-12, as the API writes them. Counted as numbers, so that no Date and
 // its time zone get involved.
@@ -27,6 +28,7 @@ type Missing = 'account' | 'transaction' | 'nothing';
 @Component({
   selector: 'app-dashboard-page',
   imports: [
+    PageHeaderComponent,
     CurrencyPipe,
     DatePipe,
     TitleCasePipe,

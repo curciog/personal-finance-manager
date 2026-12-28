@@ -107,8 +107,7 @@ describe('ShellLayout', () => {
       expect(drawer().opened).toBe(false);
       expect(drawer().mode).toBe('over');
       expect(find('mat-sidenav-content > :first-child')).toBe(menuButton());
-      // The bar of the phone is not there, and the menu is the sidebar, with its balances.
-      expect(find('mat-toolbar')).toBeNull();
+      // The menu is the sidebar, with its balances.
       expect(find('mat-nav-list')).toBeNull();
       expect(total()).toBe('R$\u00a01.234,56');
 
@@ -274,11 +273,6 @@ describe('ShellLayout', () => {
       ['Contas', ['accounts', '20px', '1.3']],
       ['Anotar', null],
     ]);
-    expect(drawing(find('mat-toolbar button[aria-label="Sair"]')!)).toEqual([
-      'signOut',
-      '20px',
-      '1.3',
-    ]);
     expect(all('mat-icon')).toEqual([]);
   });
 
@@ -318,7 +312,6 @@ describe('ShellLayout', () => {
       expect(brand.getAttribute('aria-label')).toBe('Lápis');
       expect(brand.getAttribute('fill')).toBe('currentColor');
       expect(brand.querySelectorAll('path').length).toBe(9);
-      expect(find('mat-toolbar')).toBeNull();
       expect(find('mat-nav-list')).toBeNull();
     });
 
@@ -629,11 +622,12 @@ describe('ShellLayout', () => {
       },
     );
 
-    it('keeps at the top the way to the settings and the way out', async () => {
+    it('has no bar at the top, as each page has its own', async () => {
       await open('/', 375);
 
-      expect(find('mat-toolbar a.user')!.getAttribute('href')).toBe('/settings');
-      expect(find('mat-toolbar button[aria-label="Sair"]')).not.toBeNull();
+      expect(find('mat-toolbar')).toBeNull();
+      // The way out is on the page of the profile.
+      expect(find('button')).toBeNull();
     });
 
     it.each([
@@ -680,7 +674,6 @@ describe('ShellLayout', () => {
       await resize(1280);
 
       expect(find('app-tabs')).toBeNull();
-      expect(find('mat-toolbar')).toBeNull();
       await receive([wallet]);
       expect(drawer().opened).toBe(true);
       expect(total()).toBe('R$\u00a01.234,56');
