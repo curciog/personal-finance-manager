@@ -18,11 +18,14 @@
 } @else if (smallScreen()) {
   <!-- role: Safari stops calling it a list once the bullets are gone. -->
   <ul class="items" role="list">
-    @for (account of accounts(); track account.id) {
-      <li>
+    @for (account of rows(); track account.id) {
+      <li [class.archived]="!account.active">
         <div class="main">
           <span class="name">
             {{ account.name }}
+            @if (!account.active) {
+              <span class="mark">Arquivada</span>
+            }
             @if (account.description) {
               <div class="description">{{ account.description }}</div>
             }
@@ -35,7 +38,6 @@
         <div class="details">
           <span>{{ typeLabel(account.type) }}</span>
           <span>Saldo inicial: {{ account.initialBalance | currency: 'BRL' }}</span>
-          <span>{{ account.active ? 'Em uso' : 'Arquivada' }}</span>
         </div>
         <div class="item-actions">
           <ng-container
@@ -48,11 +50,16 @@
   </ul>
 } @else {
   <div class="table">
-    <table mat-table [dataSource]="accounts()">
+    <table mat-table [dataSource]="rows()">
       <ng-container matColumnDef="name">
         <th mat-header-cell *matHeaderCellDef>Nome</th>
         <td mat-cell *matCellDef="let account" class="grow">
-          <span class="one-line" [title]="account.name">{{ account.name }}</span>
+          <span class="name-and-mark">
+            <span class="one-line" [title]="account.name">{{ account.name }}</span>
+            @if (!account.active) {
+              <span class="mark">Arquivada</span>
+            }
+          </span>
           @if (account.description) {
             <span class="description one-line" [title]="account.description">
               {{ account.description }}
@@ -80,11 +87,6 @@
         </td>
       </ng-container>
 
-      <ng-container matColumnDef="active">
-        <th mat-header-cell *matHeaderCellDef>Situação</th>
-        <td mat-cell *matCellDef="let account">{{ account.active ? 'Em uso' : 'Arquivada' }}</td>
-      </ng-container>
-
       <ng-container matColumnDef="actions">
         <th mat-header-cell *matHeaderCellDef>Ações</th>
         <td mat-cell *matCellDef="let account" class="actions">
@@ -96,7 +98,7 @@
       </ng-container>
 
       <tr mat-header-row *matHeaderRowDef="columns"></tr>
-      <tr mat-row *matRowDef="let row; columns: columns"></tr>
+      <tr mat-row *matRowDef="let row; columns: columns" [class.archived]="!row.active"></tr>
     </table>
   </div>
 }

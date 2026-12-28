@@ -6,6 +6,7 @@ import { MatSnackBar } from '@angular/material/snack-bar';
 import { MatTableModule } from '@angular/material/table';
 import { RouterLink } from '@angular/router';
 import { finalize } from 'rxjs';
+import { archivedLast } from '../../shared/archived-last';
 import { injectSmallScreen } from '../../shared/small-screen';
 import { Category, CategoryService, CategoryType } from './category.service';
 import { PageHeaderComponent } from '../../shared/page-header.component';
@@ -40,12 +41,14 @@ export class CategoriesPage {
   readonly sections = computed(() =>
     SECTIONS.map((section) => ({
       ...section,
-      categories: this.categories().filter((category) => category.type === section.type),
+      categories: archivedLast(
+        this.categories().filter((category) => category.type === section.type),
+      ),
     })),
   );
 
   readonly smallScreen = injectSmallScreen();
-  readonly columns = ['name', 'active', 'actions'];
+  readonly columns = ['name', 'actions'];
 
   constructor() {
     this.load();

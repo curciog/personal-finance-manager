@@ -210,6 +210,25 @@ html {
   }
 }
 
+// An account or a category that was archived: its row is quieter, and says so beside the name.
+.archived,
+.archived .mat-mdc-cell {
+  color: var(--tinta-2);
+}
+
+// A name in a table and what is said about it, which stays whole when the name is cut short.
+.name-and-mark {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.mark {
+  flex: none;
+  font: var(--mat-sys-body-small);
+  white-space: nowrap;
+}
+
 // Text on one line, cut short where it does not fit, so that a row keeps its height. Who uses it
 // says the whole text in a title.
 .one-line {

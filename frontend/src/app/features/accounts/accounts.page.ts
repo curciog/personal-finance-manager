@@ -1,11 +1,12 @@
 import { CurrencyPipe, NgTemplateOutlet } from '@angular/common';
-import { Component, inject, signal } from '@angular/core';
+import { Component, computed, inject, signal } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { MatTableModule } from '@angular/material/table';
 import { RouterLink } from '@angular/router';
 import { finalize } from 'rxjs';
+import { archivedLast } from '../../shared/archived-last';
 import { injectSmallScreen } from '../../shared/small-screen';
 import { Account, ACCOUNT_TYPE_LABELS, AccountService, AccountType } from './account.service';
 import { PageHeaderComponent } from '../../shared/page-header.component';
@@ -30,11 +31,13 @@ export class AccountsPage {
 
   readonly status = signal<'loading' | 'error' | 'ready'>('loading');
   readonly accounts = signal<Account[]>([]);
+  // As they are shown.
+  readonly rows = computed(() => archivedLast(this.accounts()));
   // Ids of the accounts waiting for the server, so only their buttons are disabled.
   readonly updating = signal<ReadonlySet<string>>(new Set());
 
   readonly smallScreen = injectSmallScreen();
-  readonly columns = ['name', 'type', 'initialBalance', 'currentBalance', 'active', 'actions'];
+  readonly columns = ['name', 'type', 'initialBalance', 'currentBalance', 'actions'];
 
   constructor() {
     this.load();

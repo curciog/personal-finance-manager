@@ -32,8 +32,8 @@ describe('CategoriesPage', () => {
   const sections = () =>
     [...fixture.nativeElement.querySelectorAll('section')].map((section: HTMLElement) => ({
       title: section.querySelector('h2')!.textContent!.trim(),
-      names: [...section.querySelectorAll('tbody .mat-column-name')].map((cell) =>
-        cell.textContent!.replace('Padrão', '').trim(),
+      names: [...section.querySelectorAll('tbody .mat-column-name .one-line')].map((name) =>
+        name.textContent!.trim(),
       ),
     }));
   const rows = (): string[] =>
@@ -85,13 +85,13 @@ describe('CategoriesPage', () => {
       expect(table()).toBeNull();
       const lists = [...fixture.nativeElement.querySelectorAll('section ul')];
       expect(lists.map((list: HTMLElement) => parts(list, '.name'))).toEqual([
-        ['Food Padrão', 'Pets'],
-        ['Salary Padrão'],
+        ['Food', 'Pets Arquivada'],
+        ['Salary'],
       ]);
-      expect(items().map((item) => parts(item, '.details')[0])).toEqual([
-        'Em uso',
-        'Arquivada',
-        'Em uso',
+      expect(items().map((item) => item.classList.contains('archived'))).toEqual([
+        false,
+        true,
+        false,
       ]);
     });
 
@@ -104,7 +104,7 @@ describe('CategoriesPage', () => {
       api.expectOne('/api/v1/categories/1/deactivate').flush({ ...food, active: false });
       await fixture.whenStable();
 
-      expect(parts(items()[0], '.details')).toEqual(['Arquivada']);
+      expect(parts(items()[0], '.mark')).toEqual(['Arquivada']);
     });
 
     it.each([
@@ -138,6 +138,46 @@ describe('CategoriesPage', () => {
     expect(text()).toContain('Food');
     expect(text()).not.toContain('restaurant');
     expect(fixture.nativeElement.querySelector('mat-icon, [style*="background"]')).toBeNull();
+  });
+
+  it.each([
+    ['a table', 1280, 'tbody tr', '.one-line'],
+    ['a list', 390, 'li', '.name'],
+  ])(
+    'puts the archived categories at the end of their section in %s',
+    async (_, width, row, name) => {
+      screen.resize(width);
+      const old: Category = { ...salary, id: '5', name: 'Bonus', active: false };
+      // By name, as the API sends them.
+      await receiveCategories([bills, old, pets, food, salary]);
+
+      const names = [...fixture.nativeElement.querySelectorAll('section')].map(
+        (section: HTMLElement) =>
+          [...section.querySelectorAll(row)].map((item) =>
+            item
+              .querySelector(name)!
+              .textContent!.replace(/\s+/g, ' ')
+              .replace('Arquivada', '')
+              .trim(),
+          ),
+      );
+      expect(names).toEqual([
+        ['Bills', 'Food', 'Pets'],
+        ['Salary', 'Bonus'],
+      ]);
+    },
+  );
+
+  it('says only of an archived category how it is', async () => {
+    await receiveCategories([food, pets]);
+
+    expect(rows()[0]).not.toContain('Arquivada');
+    expect(rows()[1]).toContain('Arquivada');
+    expect(text()).not.toContain('Em uso');
+    expect(text()).not.toContain('Padrão');
+    expect(text()).not.toContain('Situação');
+    const marked = [...fixture.nativeElement.querySelectorAll('tbody tr')] as HTMLElement[];
+    expect(marked.map((item) => item.classList.contains('archived'))).toEqual([false, true]);
   });
 
   it('shows a message when there are no categories', async () => {
@@ -189,24 +229,26 @@ describe('CategoriesPage', () => {
     api.expectOne('/api/v1/categories/1/deactivate');
   });
 
-  it('updates only the row of the deactivated category', async () => {
+  it('updates only the row of the deactivated category, which moves down', async () => {
     await receiveCategories([food, pets, bills]);
-    const otherRows = rows().slice(1);
+    const [, billsRow, petsRow] = rows();
     buttons()[0].click();
     api.expectOne('/api/v1/categories/1/deactivate').flush({ ...food, active: false });
     await fixture.whenStable();
 
-    expect(rows()[0]).toContain('Arquivada');
-    expect(rows()[0]).toContain('Voltar a usar');
-    expect(rows().slice(1)).toEqual(otherRows);
+    expect(rows()[1]).toContain('Food');
+    expect(rows()[1]).toContain('Arquivada');
+    expect(rows()[1]).toContain('Voltar a usar');
+    expect([rows()[0], rows()[2]]).toEqual([billsRow, petsRow]);
     expect(buttons().map((button) => button.disabled)).toEqual([false, false, false]);
   });
 
   it('warns and releases the button when the update fails', async () => {
     await receiveCategories([food, pets, bills]);
     const openSnackBar = vi.spyOn(TestBed.inject(MatSnackBar), 'open');
-    const petsRow = rows()[1];
-    buttons()[1].click();
+    // Archived, so after the two in use.
+    const petsRow = rows()[2];
+    buttons()[2].click();
     api
       .expectOne('/api/v1/categories/2/activate')
       .flush(null, { status: 500, statusText: 'Server Error' });
@@ -217,7 +259,7 @@ describe('CategoriesPage', () => {
       'Fechar',
       { duration: 5000 },
     );
-    expect(rows()[1]).toBe(petsRow);
+    expect(rows()[2]).toBe(petsRow);
     expect(buttons().map((button) => button.disabled)).toEqual([false, false, false]);
   });
 });

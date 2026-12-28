@@ -17,28 +17,8 @@ section + section {
   margin-top: 32px;
 }
 
-// The badge stays whole when a long name is cut short.
-.name-and-badge {
-  display: flex;
-  align-items: center;
-}
-
 // Same widths in both tables, so their columns line up.
-.status {
-  width: 120px;
-}
-
 .actions {
   width: 220px;
-  white-space: nowrap;
-}
-
-.badge {
-  margin-left: 8px;
-  padding: 2px 8px;
-  border-radius: 8px;
-  background: var(--mat-sys-secondary-container);
-  color: var(--mat-sys-on-secondary-container);
-  font: var(--mat-sys-label-small);
   white-space: nowrap;
 }
