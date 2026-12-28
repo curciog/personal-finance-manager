@@ -274,5 +274,7 @@ describe('the top of the pages', () => {
     await vi.waitFor(() => expect(find('main header h1')?.textContent).toBe(heading));
     expect(find('main .capa')).toBeNull();
     expect(find('main [aria-label="Voltar"]')).toBeNull();
+    // With the space below it that a title has, also before the first field of a form.
+    expect(find('main header')!.classList).toContain('page-header');
   });
 });

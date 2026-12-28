@@ -80,6 +80,9 @@ html {
   --app-tabs-height: calc(57px + env(safe-area-inset-bottom));
   // Between the title of a page, its filters and its list.
   --app-section-gap: 32px;
+  // How far a list of Ajustes and a form go across a wide screen. A phone is narrower than both.
+  --app-list-width: 860px;
+  --app-form-width: 420px;
 }
 
 // The buttons and fields of Material. That the fields have an outline is set in shell.layout.ts, as

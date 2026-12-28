@@ -1,5 +1,11 @@
 @use '../../shared/item-list';
 
+// The tabs, the title and what is below them end on the same line.
+:host {
+  display: block;
+  max-width: var(--app-list-width);
+}
+
 .message {
   display: flex;
   flex-direction: column;

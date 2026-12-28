@@ -1,3 +1,9 @@
+// The tabs, the title and what is below them end on the same line.
+:host {
+  display: block;
+  max-width: var(--app-list-width);
+}
+
 dl {
   margin: 0 0 var(--app-section-gap);
 }
@@ -26,7 +32,7 @@ form {
   display: flex;
   flex-direction: column;
   gap: 16px;
-  max-width: 400px;
+  max-width: var(--app-form-width);
 }
 
 .error {

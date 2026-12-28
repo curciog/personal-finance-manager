@@ -15,9 +15,8 @@ import { injectSmallScreen } from './small-screen';
     @if (settingsTabs() && !smallScreen()) {
       <app-settings-tabs />
     }
-    <!-- On a wider screen the title of a form, which has where to go back to, keeps its margins. -->
     <header
-      [class.page-header]="!smallScreen() && !back()"
+      [class.page-header]="!smallScreen()"
       [class.top]="smallScreen()"
       [class.capa]="smallScreen()"
     >
