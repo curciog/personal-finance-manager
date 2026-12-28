@@ -35,7 +35,7 @@ describe('DashboardPage', () => {
   const titles = ['Saldo hoje', 'Entrou', 'Gastou', 'Sobrou'];
 
   const text = (): string => fixture.nativeElement.textContent;
-  const cards = (): HTMLElement[] => [...fixture.nativeElement.querySelectorAll('.cards mat-card')];
+  const totals = (): HTMLElement[] => [...fixture.nativeElement.querySelectorAll('.totals > div')];
   const recent = (): string =>
     fixture.nativeElement.querySelector('app-recent-transactions-card').textContent;
   const isTransactionList = (request: { url: string }) => request.url === '/api/v1/transactions';
@@ -47,9 +47,9 @@ describe('DashboardPage', () => {
       await fixture.whenStable();
     }
   };
-  const card = (title: string): HTMLElement =>
-    cards().find((item) => item.querySelector('h2')!.textContent!.trim() === title)!;
-  const amount = (title: string): HTMLElement => card(title).querySelector('.amount')!;
+  const total = (title: string): HTMLElement =>
+    totals().find((item) => item.querySelector('dt')!.textContent!.trim() === title)!;
+  const amount = (title: string): HTMLElement => total(title).querySelector('.amount')!;
   const amounts = (): string[] => titles.map((title) => amount(title).textContent!.trim());
 
   const expectDashboard = (month?: string) =>
@@ -95,15 +95,29 @@ describe('DashboardPage', () => {
     api.verify();
   });
 
-  it('shows the four totals in BRL, each on its card', async () => {
+  it('shows the four totals in BRL, on a line and without boxes', async () => {
     await receive();
 
-    expect(cards().length).toBe(4);
+    expect(totals().length).toBe(4);
     expect(amounts()).toEqual([
       'R$\u00a01.234,56',
       'R$\u00a0500,00',
       'R$\u00a0320,50',
       'R$\u00a0179,50',
+    ]);
+    // The charts and the recent transactions have cards of their own.
+    expect(fixture.nativeElement.querySelector('.totals mat-card')).toBeNull();
+  });
+
+  // Green is the color of what comes in, and red is kept for a month that did not add up.
+  it('paints green only what came in, whatever the values', async () => {
+    await receive({ totalBalance: -50, result: -20 });
+
+    expect(titles.filter((title) => amount(title).classList.contains('income'))).toEqual([
+      'Entrou',
+    ]);
+    expect(titles.filter((title) => amount(title).classList.contains('negative'))).toEqual([
+      'Sobrou',
     ]);
   });
 
@@ -111,7 +125,7 @@ describe('DashboardPage', () => {
     await receive();
 
     expect(
-      titles.filter((title) => card(title).textContent!.includes('Somando as contas')),
+      titles.filter((title) => total(title).textContent!.includes('Somando as contas')),
     ).toEqual(['Saldo hoje']);
   });
 
@@ -138,17 +152,17 @@ describe('DashboardPage', () => {
     fixture.detectChanges();
 
     expect(fixture.nativeElement.querySelector('mat-spinner')).not.toBeNull();
-    expect(cards()).toEqual([]);
+    expect(totals()).toEqual([]);
 
     await receive();
 
     expect(fixture.nativeElement.querySelector('mat-spinner')).toBeNull();
   });
 
-  it('shows an error, without cards, and loads again on Try again', async () => {
+  it('shows an error, without totals, and loads again on Try again', async () => {
     await failFirst();
     expect(text()).toContain('O resumo não carregou.');
-    expect(cards()).toEqual([]);
+    expect(totals()).toEqual([]);
 
     fixture.nativeElement.querySelector('[role=alert] button').click();
     await receive();
@@ -190,7 +204,7 @@ describe('DashboardPage', () => {
     await fixture.whenStable();
 
     expect(recent()).toContain('Os últimos lançamentos não carregaram.');
-    expect(cards().length).toBe(4);
+    expect(totals().length).toBe(4);
 
     fixture.nativeElement.querySelector('app-recent-transactions-card [role=alert] button').click();
 
@@ -233,7 +247,7 @@ describe('DashboardPage', () => {
   it('puts the two charts together, between the totals and the recent transactions', async () => {
     await receive();
 
-    const sections = ['.cards', '.charts', 'app-recent-transactions-card'];
+    const sections = ['.totals', '.charts', 'app-recent-transactions-card'];
     const shown = [...fixture.nativeElement.querySelectorAll(sections.join())].map((element) =>
       sections.find((selector) => element.matches(selector)),
     );

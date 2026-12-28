@@ -31,7 +31,7 @@ describe('DashboardPage for someone who is starting', () => {
   const find = (selector: string): HTMLElement | null =>
     fixture.nativeElement.querySelector(selector);
   const text = (): string => fixture.nativeElement.textContent;
-  const cards = (): number => fixture.nativeElement.querySelectorAll('.cards mat-card').length;
+  const totals = (): number => fixture.nativeElement.querySelectorAll('.totals > div').length;
   // Where a link leads, found by what is written on it.
   const linkTo = (label: string): string | null | undefined =>
     [...fixture.nativeElement.querySelectorAll('a')]
@@ -100,13 +100,13 @@ describe('DashboardPage for someone who is starting', () => {
     dashboard();
   });
 
-  it('shows the cards and an invitation, with an account and no transactions', async () => {
+  it('shows the totals and an invitation, with an account and no transactions', async () => {
     await open(noTransaction);
 
-    expect(cards()).toBe(4);
+    expect(totals()).toBe(4);
     expect(linkTo('Anotar o primeiro lançamento')).toBe('/transactions/new');
-    // Before the cards, so that a phone does not leave it out of the screen.
-    expect(find('.invite')!.nextElementSibling).toBe(find('.cards'));
+    // Before the totals, so that a phone does not leave it out of the screen.
+    expect(find('.invite')!.nextElementSibling).toBe(find('.totals'));
     expect(find('.charts')).toBeNull();
     expect(find('app-recent-transactions-card')).toBeNull();
     expect(text()).not.toContain(welcome);
@@ -129,7 +129,7 @@ describe('DashboardPage for someone who is starting', () => {
     await open(started);
     recent().flush({ items: [] });
 
-    expect(cards()).toBe(4);
+    expect(totals()).toBe(4);
     expect(find('.charts')).not.toBeNull();
     expect(linkTo('Anotar o primeiro lançamento')).toBeUndefined();
     expect(text()).not.toContain(welcome);

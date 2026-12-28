@@ -62,11 +62,41 @@
   }
 }
 
-// As many side by side as fit.
-.cards {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-  gap: 16px;
+// The totals on one line, without boxes, closed by a thin rule.
+.totals {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px 48px;
+  margin: 0;
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--linha);
+
+  dd {
+    margin: 0;
+  }
+}
+
+dt,
+.hint {
+  color: var(--tinta-2);
+}
+
+.hint {
+  font: var(--mat-sys-body-small);
+}
+
+// As the total on the sidebar is written.
+.amount {
+  font-family: var(--fonte-titulo);
+  font-size: 22px;
+  font-weight: 700;
+  line-height: 28px;
+  // A very large amount wraps instead of running into the next one.
+  overflow-wrap: anywhere;
+}
+
+.negative {
+  color: var(--erro);
 }
 
 // Side by side where each one can have 340px, as on a computer, and stacked on a phone.
@@ -85,7 +115,17 @@
 // One below the other on a small screen: the same width at which the shell hides the menu. Stays
 // after the rules it overrides.
 @media (max-width: 768px) {
-  .cards,
+  .totals {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+  }
+
+  // Smaller where the screen is narrow, so that an amount does not break in half a column.
+  .amount {
+    font-size: clamp(16px, 5.5vw, 22px);
+  }
+
   .charts {
     grid-template-columns: 1fr;
   }
@@ -111,31 +151,6 @@
   }
 }
 
-h2,
 p {
   margin: 0;
-}
-
-h2,
-.hint {
-  color: var(--mat-sys-on-surface-variant);
-}
-
-h2 {
-  font: var(--mat-sys-title-medium);
-}
-
-.hint {
-  font: var(--mat-sys-body-small);
-}
-
-.amount {
-  padding: 8px 0 4px;
-  font: var(--mat-sys-headline-medium);
-  // A very large amount wraps instead of leaving the card.
-  overflow-wrap: anywhere;
-}
-
-.negative {
-  color: var(--app-expense-color);
 }
