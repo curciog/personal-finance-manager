@@ -367,7 +367,7 @@ describe('RegisterPage', () => {
       element.querySelector<HTMLButtonElement>('.reveal')!.click();
       await fixture.whenStable();
 
-      api.expectNone('/api/v1/auth/register');
+      expect(api.match('/api/v1/auth/register')).toHaveLength(0);
     });
 
     it('says "Criando…" while sending, and does not send again', async () => {
