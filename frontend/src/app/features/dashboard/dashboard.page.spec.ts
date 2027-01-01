@@ -38,10 +38,13 @@ describe('DashboardPage', () => {
     fixture.nativeElement.querySelector('app-recent-transactions-card').textContent;
   const isTransactionList = (request: { url: string }) => request.url === '/api/v1/transactions';
   // A second request for them is left unanswered, and afterEach fails.
-  // The stone asks for the accounts when it comes on screen.
-  const receiveAccounts = async (): Promise<void> => {
-    for (const request of api.match('/api/v1/accounts')) {
-      request.flush([]);
+  // The stone asks for the accounts when it comes on screen, and the card of the expenses for the
+  // categories.
+  const receiveLists = async (): Promise<void> => {
+    for (const url of ['/api/v1/accounts', '/api/v1/categories']) {
+      for (const request of api.match(url)) {
+        request.flush([]);
+      }
     }
     await fixture.whenStable();
   };
@@ -62,7 +65,7 @@ describe('DashboardPage', () => {
     expectDashboard().flush({ ...december, ...changes });
     await fixture.whenStable();
     await receiveRecent();
-    await receiveAccounts();
+    await receiveLists();
   };
   const failFirst = async (): Promise<void> => {
     expectDashboard().flush(null, { status: 500, statusText: 'Server Error' });
@@ -72,6 +75,7 @@ describe('DashboardPage', () => {
   const receiveMonth = async (month: string, income = 0): Promise<void> => {
     expectDashboard(month).flush({ ...december, month, income });
     await fixture.whenStable();
+    await receiveLists();
   };
 
   const monthName = (): string | undefined =>
@@ -238,7 +242,7 @@ describe('DashboardPage', () => {
     await fixture.whenStable();
     api.expectOne(isTransactionList).flush(null, { status: 500, statusText: 'Server Error' });
     await fixture.whenStable();
-    await receiveAccounts();
+    await receiveLists();
 
     expect(recent()).toContain('Os últimos lançamentos não carregaram.');
     expect(bars()).not.toBeNull();

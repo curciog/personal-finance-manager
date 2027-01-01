@@ -43,10 +43,12 @@ describe('DashboardPage for someone who is starting', () => {
   const open = async (answer: Dashboard): Promise<void> => {
     dashboard().flush(answer);
     await fixture.whenStable();
-    // Asked for by the stone, which only comes with an account.
+    // Asked for by the stone, which only comes with an account, and by the card of the expenses.
     if (answer.hasAccounts) {
-      for (const request of api.match('/api/v1/accounts')) {
-        request.flush([]);
+      for (const url of ['/api/v1/accounts', '/api/v1/categories']) {
+        for (const request of api.match(url)) {
+          request.flush([]);
+        }
       }
       await fixture.whenStable();
     }

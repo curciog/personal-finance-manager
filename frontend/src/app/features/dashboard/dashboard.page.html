@@ -84,7 +84,11 @@
         [class.stale]="status() === 'loading'"
         [attr.aria-busy]="status() === 'loading'"
       >
-        <app-expenses-by-category-card [expenses]="data.expensesByCategory" />
+        <app-expenses-by-category-card
+          [expenses]="data.expensesByCategory"
+          [month]="data.month"
+          [current]="data.month === currentMonth()"
+        />
         <app-monthly-totals-card [totals]="data.monthlyTotals" />
       </div>
     }

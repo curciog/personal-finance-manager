@@ -50,6 +50,13 @@ const OLD_COLORS = new Map([
   ['#24262D', '--neutro'],
 ]);
 
+// The color a category is painted with, from the one saved for it.
+export function categoryColor(saved: string): string {
+  // The API takes the letters in either case.
+  const variable = OLD_COLORS.get(saved.toUpperCase());
+  return variable ? `var(${variable})` : saved;
+}
+
 // The drawing of a category on a tile of its color. It says nothing by itself: who uses it writes
 // the name.
 @Component({
@@ -95,10 +102,5 @@ export class CategoryIconComponent {
     return type === 'INCOME' ? INCOME : (DRAWINGS.get(icon) ?? OTHERS);
   });
 
-  readonly color = computed(() => {
-    const { color } = this.category();
-    // The API takes the letters in either case.
-    const variable = OLD_COLORS.get(color.toUpperCase());
-    return variable ? `var(${variable})` : color;
-  });
+  readonly color = computed(() => categoryColor(this.category().color));
 }
