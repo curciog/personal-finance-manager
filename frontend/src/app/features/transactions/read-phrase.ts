@@ -1,6 +1,7 @@
 import { AMOUNT_PATTERN, toNumber } from '../../shared/amount';
 import { monthDays, shiftMonth } from '../../shared/month';
 import { plain } from '../../shared/plain';
+import { yesterday } from '../../shared/today';
 import { Account } from '../accounts/account.service';
 import { CategoryType } from '../categories/category.service';
 
@@ -73,7 +74,7 @@ export function readPhrase(text: string, accounts: Account[], now: string): Read
     let from = at;
     let to = at + 1;
     if (keys[at] === 'ontem') {
-      date = new Date(Date.parse(now) - 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+      date = yesterday(now);
     } else if (written) {
       date = dayOfMonth(written[1], written[2], written[3], now);
       from -= keys[at - 1] === 'dia' ? 1 : 0;

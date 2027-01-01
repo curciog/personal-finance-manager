@@ -55,7 +55,14 @@ export class TransactionService {
   readonly written = signal<string | null>(null);
   // A phrase left to add the account it needs, for the window of the way back. Whose it is goes
   // with it: signing out does not reload the app.
-  readonly draft = signal<{ userId: string | undefined; text: string } | null>(null);
+  readonly draft = signal<{
+    userId: string | undefined;
+    // Of the window of a computer.
+    text?: string;
+    // Of the sheet of a phone.
+    cents?: number;
+    income?: boolean;
+  } | null>(null);
 
   // Newest first. The API accepts a size from 1 to 100.
   list(

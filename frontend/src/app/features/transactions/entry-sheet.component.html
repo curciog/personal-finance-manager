@@ -1,0 +1,138 @@
+<div class="top">
+  <h2 id="entry-title">Anotar</h2>
+  <button mat-icon-button mat-dialog-close type="button" aria-label="Fechar" [disabled]="saving()">
+    <app-icon name="close" [size]="20" />
+  </button>
+</div>
+
+<div class="middle">
+  <p class="sentence">
+    <button
+      type="button"
+      [attr.aria-label]="income() ? 'Recebi. Trocar para Gastei' : 'Gastei. Trocar para Recebi'"
+      (click)="swapType()"
+    >
+      {{ income() ? 'Recebi' : 'Gastei' }}
+    </button>
+    <span class="amount" aria-live="polite">{{ cents() / 100 | currency: 'BRL' }}</span>
+    <br />
+    {{ income() ? 'de' : 'com' }}
+    <button
+      type="button"
+      [attr.aria-expanded]="part() === 'category'"
+      (click)="part.set('category')"
+    >
+      {{ category()?.name?.toLowerCase() ?? 'qual categoria?' }}
+    </button>
+    <br />
+    <button type="button" [attr.aria-expanded]="part() === 'date'" (click)="part.set('date')">
+      {{ day() }}
+    </button>
+    {{ account() ? at() : '' }}
+    <button type="button" [attr.aria-expanded]="part() === 'account'" (click)="part.set('account')">
+      {{ account()?.name ?? 'em qual conta?' }}
+    </button>
+  </p>
+</div>
+
+@if (failure()) {
+  <p class="notice failure" role="alert">{{ failure() }}</p>
+}
+@if (failed()) {
+  <p class="notice" role="alert">
+    Não deu para carregar suas contas e categorias.
+    <button mat-button type="button" (click)="load()">Tentar de novo</button>
+  </p>
+}
+@if (lists() && accounts().length === 0) {
+  <p class="notice">
+    Você não tem nenhuma conta em uso.
+    <!-- Comes back to the address that opens this sheet. -->
+    <a
+      mat-button
+      (click)="addAccount()"
+      routerLink="/accounts/new"
+      [queryParams]="{ returnTo: '/transactions/new' }"
+    >
+      Adicionar conta
+    </a>
+  </p>
+}
+
+<div
+  class="options"
+  role="group"
+  [attr.aria-label]="{ category: 'Categoria', date: 'Quando', account: 'Conta' }[part()]"
+>
+  @switch (part()) {
+    @case ('category') {
+      @for (option of categories(); track option.id) {
+        <button
+          type="button"
+          class="option"
+          [attr.aria-pressed]="option.id === category()?.id"
+          (click)="pick('category', option.id)"
+        >
+          {{ option.name }}
+        </button>
+      }
+    }
+    @case ('account') {
+      @for (option of accounts(); track option.id) {
+        <button
+          type="button"
+          class="option"
+          [attr.aria-pressed]="option.id === account()?.id"
+          (click)="pick('account', option.id)"
+        >
+          {{ option.name }}
+        </button>
+      }
+    }
+    @case ('date') {
+      <button
+        type="button"
+        class="option"
+        [attr.aria-pressed]="date() === today"
+        (click)="pickDate(today)"
+      >
+        Hoje
+      </button>
+      <button
+        type="button"
+        class="option"
+        [attr.aria-pressed]="date() === yesterday"
+        (click)="pickDate(yesterday)"
+      >
+        Ontem
+      </button>
+      <!-- The field lies unseen over the words, so that a tap opens the calendar of the phone. -->
+      <label class="option other" [class.on]="date() !== today && date() !== yesterday">
+        Outra data
+        <input
+          #field
+          type="date"
+          min="1900-01-01"
+          max="9999-12-31"
+          [value]="date()"
+          (click)="openCalendar(field)"
+          (change)="pickDate(field.value)"
+        />
+      </label>
+    }
+  }
+</div>
+
+<div class="keys">
+  @for (key of keys; track key) {
+    <button type="button" [attr.aria-label]="key === '⌫' ? 'Apagar' : key" (click)="press(key)">
+      {{ key }}
+    </button>
+  }
+</div>
+
+<div class="bottom">
+  <button mat-flat-button type="button" class="anota" [disabled]="!ready()" (click)="save()">
+    {{ saving() ? 'Anotando...' : 'Anotar' }}
+  </button>
+</div>

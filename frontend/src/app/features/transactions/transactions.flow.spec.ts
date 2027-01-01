@@ -7,13 +7,11 @@ import {
 } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MatSnackBar } from '@angular/material/snack-bar';
-import { By } from '@angular/platform-browser';
 import { provideRouter, Router } from '@angular/router';
 import { App } from '../../app';
 import { routes } from '../../app.routes';
 import { authInterceptor } from '../../core/http/auth.interceptor';
 import { fakeScreen } from '../../shared/screen.fake';
-import { TransactionFormPage } from './transaction-form.page';
 
 // The whole app, going from the list to the form and back.
 describe('going from the transaction list to the form and back', () => {
@@ -145,18 +143,6 @@ describe('going from the transaction list to the form and back', () => {
     }
   };
   const menu = (): Promise<void> => click('Lançamentos', 'app-sidebar');
-  const fillNew = (): void => {
-    const page: TransactionFormPage = fixture.debugElement.query(
-      By.directive(TransactionFormPage),
-    ).componentInstance;
-    page.form.patchValue({
-      accountId: 'a1',
-      categoryId: 'c1',
-      description: 'Dinner',
-      amount: '20',
-    });
-  };
-
   it.each([
     ['a computer', 1280, true],
     ['a phone', 390, false],
@@ -274,74 +260,19 @@ describe('going from the transaction list to the form and back', () => {
     },
   );
 
-  it.each([
-    ['2026-11-10', '/transactions?month=2026-11', '2026-11-01', '2026-11-30'],
-    ['2026-12-24', '/transactions', '2026-12-01', '2026-12-31'],
-  ])(
-    'opens the month of a new transaction of %s, without the search',
-    async (transactionDate, url, from, to) => {
-      screen.resize(390);
-      await open('/transactions/new?month=2026-11&type=EXPENSE&q=lun');
-      await receiveForm(false);
-      fillNew();
-
-      await inPage('Salvar');
-      (await request('/api/v1/transactions')).flush({ ...lunch, id: 't2', transactionDate });
-      await receiveNames();
-
-      expect(await receiveList()).toEqual(days(from, to));
-      expect(location.path()).toBe(url);
-    },
-  );
-
-  // A phone has no button on the list: it writes from the tabs, and edits from the row.
-  it.each([
-    ['writing from the tabs', false],
-    ['editing from a row', true],
-  ])('opens the month of what was saved on a phone, %s', async (_, edited) => {
+  // A phone has no button on the list: it edits from the row.
+  it('opens the month of what was edited on a phone', async () => {
     screen.resize(390);
     await openList();
-    if (edited) {
-      await edit(false);
-    } else {
-      await click('Anotar', 'app-tabs');
-    }
-    await receiveForm(edited);
-    if (!edited) {
-      fillNew();
-    }
+    await edit(false);
+    await receiveForm(true);
 
     await inPage('Salvar');
-    const url = edited ? '/api/v1/transactions/t1' : '/api/v1/transactions';
-    (await request(url)).flush({ ...lunch, transactionDate: '2026-10-05' });
+    (await request('/api/v1/transactions/t1')).flush({ ...lunch, transactionDate: '2026-10-05' });
     await receiveNames();
 
     expect(await receiveList()).toEqual(days('2026-10-01', '2026-10-31'));
-    // Only an edit keeps the search: it could hide what was just written.
-    expect(location.path()).toBe(
-      edited ? '/transactions?month=2026-10&type=EXPENSE&q=lun' : '/transactions?month=2026-10',
-    );
-  });
-
-  it('comes back from "Anotar" of an empty month to what was saved, on a phone', async () => {
-    screen.resize(390);
-    await open('/transactions?month=2026-11');
-    await receiveNames();
-    await receiveList([]);
-
-    await inPage('Anotar');
-    await receiveForm(false);
-    fillNew();
-    await inPage('Salvar');
-    (await request('/api/v1/transactions')).flush({
-      ...lunch,
-      id: 't2',
-      transactionDate: '2026-11-10',
-    });
-    await receiveNames();
-
-    expect(await receiveList()).toEqual(askedForNovember);
-    expect(location.path()).toBe('/transactions?month=2026-11');
+    expect(location.path()).toBe('/transactions?month=2026-10&type=EXPENSE&q=lun');
   });
 
   it('still knows the list after the edit form is reloaded', async () => {
@@ -392,23 +323,6 @@ describe('going from the transaction list to the form and back', () => {
   };
   const form = '/transactions/t1/edit?month=2026-11&type=EXPENSE&q=lun';
 
-  it('saves what "Anotar" opens on a phone', async () => {
-    screen.resize(390);
-    await openList('/transactions');
-
-    await click('Anotar', 'app-tabs');
-    await receiveForm(false);
-    expect(location.path()).toBe('/transactions/new');
-    fillNew();
-    await inPage('Salvar');
-    (await request('/api/v1/transactions')).flush({ ...lunch, id: 't2' });
-    // Only the list asks for the accounts: afterEach fails if a menu did too.
-    await receiveNames();
-    await receiveList();
-
-    expect(location.path()).toBe('/transactions');
-  });
-
   // Open with the focus on its field, and then closed by Esc, which leaves it on the button of the menu.
   const closePhraseWindow = async (): Promise<void> => {
     await vi.waitFor(() =>
@@ -437,6 +351,27 @@ describe('going from the transaction list to the form and back', () => {
       });
   // What the window asks for when it opens.
   const windowAsks = ['/api/v1/accounts', '/api/v1/categories', '/api/v1/transactions'];
+
+  it('writes from the pencil over the list, which stays and shows the new row', async () => {
+    screen.resize(390);
+    await openList();
+
+    await click('Anotar', 'app-tabs');
+    await vi.waitFor(() => expect(document.querySelector('app-entry-sheet')).not.toBeNull());
+    expect(answerAll()).toEqual(windowAsks);
+    await fixture.whenStable();
+    await click('1', 'app-entry-sheet .keys');
+    await fixture.whenStable();
+    await click('Anotar', 'app-entry-sheet .bottom');
+    const post = await request('/api/v1/transactions');
+    expect(post.request.body).toMatchObject({ description: 'Food', amount: 0.01 });
+    post.flush({ ...lunch, id: 't2' });
+
+    await receiveList([lunch, { ...lunch, id: 't2' }]);
+    await vi.waitFor(() => expect(document.querySelector('app-entry-sheet')).toBeNull());
+    expect(location.path()).toBe(november);
+    expect(fixture.nativeElement.querySelectorAll('.content li.fresh').length).toBe(1);
+  });
 
   // Old links, and the way back from the account form.
   it.each(['/transactions/new', '/transactions/new?month=2026-11&type=EXPENSE'])(

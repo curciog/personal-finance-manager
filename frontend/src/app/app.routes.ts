@@ -78,11 +78,9 @@ export const routes: Routes = [
       {
         path: 'transactions/new',
         title: 'Novo lançamento',
+        // Always gives way to the list.
         canActivate: [phraseGuard],
-        loadComponent: () =>
-          import('./features/transactions/transaction-form.page').then(
-            (m) => m.TransactionFormPage,
-          ),
+        children: [],
       },
       {
         path: 'transactions/:id/edit',

@@ -25,6 +25,14 @@ const HINTS: [icon: string, words: string][] = [
 
 const wordsOf = (text: string): string[] => plain(text).match(/[\p{L}\p{N}]+/gu) ?? [];
 
+// The most used first, then the latest used, then as they came. `used` has one id for each use,
+// the latest first.
+export function byUse<T extends { id: string }>(items: T[], used: string[]): T[] {
+  const uses = (id: string) => used.filter((other) => other === id).length;
+  const latest = (id: string) => (used.includes(id) ? used.indexOf(id) : used.length);
+  return [...items].sort((a, b) => uses(b.id) - uses(a.id) || latest(a.id) - latest(b.id));
+}
+
 // `recent` is the first page of the list, newest first: TransactionService.list(0, 100).
 export function suggest(
   read: Pick<ReadPhrase, 'description' | 'type' | 'accountId'>,
@@ -56,10 +64,11 @@ export function suggest(
     .map(([icon]) => usable.find((category) => category.icon === icon))
     .find(Boolean);
 
-  // The accounts of the recent ones, the most used first. A tie goes to the latest used.
   const used = latest.map(({ accountId }) => accountId).filter((id) => inUse.has(id));
-  const uses = (id: string) => used.filter((other) => other === id).length;
-  const mostUsed = [...new Set(used)].sort((a, b) => uses(b) - uses(a))[0];
+  const mostUsed = byUse(
+    [...inUse].map((id) => ({ id })),
+    used,
+  ).find(({ id }) => used.includes(id))?.id;
   const repeatedAccount = same && inUse.has(same.accountId) ? same.accountId : undefined;
 
   return {

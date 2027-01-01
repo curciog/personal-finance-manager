@@ -245,7 +245,7 @@
     <!-- role: Safari stops calling it a list once the bullets are gone. -->
     <ul class="items" role="list">
       @for (row of day.rows; track row.id) {
-        <li>
+        <li [class.fresh]="row.id === fresh()">
           <a
             class="row"
             [routerLink]="['/transactions', row.id, 'edit']"

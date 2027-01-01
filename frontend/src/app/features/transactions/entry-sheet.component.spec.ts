@@ -1,0 +1,222 @@
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { ApplicationRef, Injector } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { MatSnackBar } from '@angular/material/snack-bar';
+import { provideRouter } from '@angular/router';
+import { openEntrySheet } from './entry-sheet.component';
+
+describe('EntrySheetComponent', () => {
+  let api: HttpTestingController;
+
+  const account = (id: string, name: string) => ({ id, name, active: true });
+  const bank = account('a1', 'Nubank');
+  const wallet = account('a2', 'Carteira');
+  const category = (id: string, name: string, type = 'EXPENSE') => ({
+    id,
+    name,
+    type,
+    active: true,
+  });
+  const categories = [
+    category('c1', 'Alimentação'),
+    category('c2', 'Lazer'),
+    category('c3', 'Transporte'),
+    category('c4', 'Freelance', 'INCOME'),
+    category('c5', 'Salário', 'INCOME'),
+  ];
+  const past = (categoryId: string, accountId: string) => ({
+    id: categoryId + accountId,
+    categoryId,
+    accountId,
+  });
+  // Transporte twice, on the Nubank; Alimentação once.
+  const recent = [past('c1', 'a1'), past('c3', 'a1'), past('c3', 'a2'), past('c5', 'a1')];
+
+  const stable = (): Promise<void> => TestBed.inject(ApplicationRef).whenStable();
+  const sheet = (): HTMLElement => document.querySelector('app-entry-sheet')!;
+  const sentence = (): string =>
+    sheet().querySelector('.sentence')!.textContent!.replace(/\s+/g, ' ').trim();
+  const options = (): string[] =>
+    [...sheet().querySelectorAll('.option')].map((option) => option.textContent!.trim());
+  const tap = async (label: string, within = ''): Promise<void> => {
+    [...sheet().querySelectorAll<HTMLElement>(`${within} button`)]
+      .find(
+        (button) => (button.getAttribute('aria-label') ?? button.textContent!.trim()) === label,
+      )!
+      .click();
+    await stable();
+  };
+  const part = async (index: number): Promise<void> => {
+    sheet().querySelectorAll<HTMLElement>('.sentence button')[index].click();
+    await stable();
+  };
+  const digits = async (keys: string[]): Promise<void> => {
+    for (const key of keys) {
+      await tap(key, '.keys');
+    }
+  };
+  const save = (): HTMLButtonElement => sheet().querySelector('.bottom button')!;
+  const expectSave = () => api.expectOne({ method: 'POST', url: '/api/v1/transactions' });
+
+  const open = async (accounts = [wallet, bank], past: object[] = recent): Promise<void> => {
+    openEntrySheet(TestBed.inject(Injector));
+    api.expectOne('/api/v1/accounts').flush(accounts);
+    api.expectOne('/api/v1/categories').flush(categories);
+    api
+      .expectOne('/api/v1/transactions?page=0&size=100')
+      .flush({ items: past, page: 0, size: 100, totalElements: past.length, totalPages: 1 });
+    await stable();
+  };
+
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(2026, 11, 15));
+    TestBed.configureTestingModule({
+      providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()],
+    });
+    api = TestBed.inject(HttpTestingController);
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    TestBed.inject(MatSnackBar).dismiss();
+    try {
+      api.verify();
+    } finally {
+      TestBed.resetTestingModule();
+    }
+  });
+
+  it('starts with the most used category and account, and the value typed in cents', async () => {
+    await open();
+
+    expect(sentence()).toBe('Gastei R$ 0,00 com transporte hoje no Nubank');
+    expect(options()).toEqual(['Transporte', 'Alimentação', 'Lazer']);
+    expect(save().disabled).toBe(true);
+
+    await digits(['8', '7', '4', '00', 'Apagar']);
+    expect(sentence()).toContain('R$ 87,40');
+    expect(save().disabled).toBe(false);
+  });
+
+  it('stops at the largest value it takes', async () => {
+    await open();
+
+    await digits(Array(12).fill('9'));
+
+    expect(sentence()).toContain('R$ 99.999.999,99');
+  });
+
+  it('swaps "Gastei" and "Recebi", and the categories with it', async () => {
+    await open();
+
+    await part(0);
+
+    expect(sentence()).toBe('Recebi R$ 0,00 de salário hoje no Nubank');
+    expect(options()).toEqual(['Salário', 'Freelance']);
+    await part(0);
+    expect(sentence()).toContain('Gastei');
+    expect(sentence()).toContain('com transporte');
+  });
+
+  it.each([
+    ['Conta corrente', 'na'],
+    ['Carteira', 'na'],
+    ['Poupança', 'na'],
+    ['reserva', 'na'],
+    ['Caixa Econômica', 'na'],
+    ['Nubank', 'no'],
+    ['Caixinha', 'no'],
+    ['Itaú conta', 'no'],
+  ])('says before "%s": "%s"', async (name, at) => {
+    await open([account('a1', name)]);
+
+    expect(sentence()).toContain(`hoje ${at} ${name}`);
+  });
+
+  it('offers today, yesterday and another date', async () => {
+    await open();
+    await part(2);
+    expect(options()).toEqual(['Hoje', 'Ontem', 'Outra data']);
+
+    await tap('Ontem');
+    expect(sentence()).toContain('ontem');
+
+    const field = sheet().querySelector<HTMLInputElement>('input[type=date]')!;
+    field.value = '2026-11-03';
+    field.dispatchEvent(new Event('change'));
+    await stable();
+    expect(sentence()).toContain('em 3 de novembro no Nubank');
+
+    // Emptied, or with the year half typed, it keeps the date.
+    field.value = '';
+    field.dispatchEvent(new Event('change'));
+    await stable();
+    expect(sentence()).toContain('em 3 de novembro');
+  });
+
+  it('asks what nothing tells', async () => {
+    await open([wallet, bank], []);
+
+    expect(sentence()).toBe('Gastei R$ 0,00 com qual categoria? hoje em qual conta?');
+    await digits(['5']);
+    expect(save().disabled).toBe(true);
+
+    await tap('Lazer', '.options');
+    await part(3);
+    await tap('Carteira', '.options');
+    expect(sentence()).toBe('Gastei R$ 0,05 com lazer hoje na Carteira');
+    expect(save().disabled).toBe(false);
+  });
+
+  it('saves the sentence once, under the name of the category, and closes', async () => {
+    const notice = vi.spyOn(TestBed.inject(MatSnackBar), 'open');
+    await open();
+    await digits(['8', '7', '4', '0']);
+    await part(3);
+    await tap('Carteira', '.options');
+
+    save().click();
+    save().click();
+
+    const request = expectSave();
+    expect(request.request.body).toEqual({
+      accountId: 'a2',
+      categoryId: 'c3',
+      description: 'Transporte',
+      amount: 87.4,
+      transactionDate: '2026-12-15',
+      notes: null,
+    });
+    request.flush({ id: 't9' });
+    await vi.waitFor(() => expect(sheet()).toBeNull());
+    expect(notice.mock.lastCall![0]).toBe('Anotado: Transporte, R$\u00a087,40.');
+  });
+
+  it('stays open, with what was typed and the reason, when it is not saved', async () => {
+    await open();
+    await digits(['5']);
+
+    save().click();
+    await stable();
+    expect(sheet().querySelector<HTMLButtonElement>('[aria-label=Fechar]')!.disabled).toBe(true);
+    expectSave().flush(null, { status: 500, statusText: 'Error' });
+    await stable();
+
+    expect(sheet().querySelector('[role=alert]')!.textContent).toContain(
+      'Não foi possível falar com o serviço.',
+    );
+    expect(sentence()).toContain('R$ 0,05');
+    expect(save().disabled).toBe(false);
+  });
+
+  it('offers to add an account when there is none in use', async () => {
+    await open([]);
+
+    expect(sheet().querySelector('a')!.getAttribute('href')).toBe(
+      '/accounts/new?returnTo=%2Ftransactions%2Fnew',
+    );
+    expect(save().disabled).toBe(true);
+  });
+});

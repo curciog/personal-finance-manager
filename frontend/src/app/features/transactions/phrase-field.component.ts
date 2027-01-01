@@ -1,4 +1,4 @@
-import { CurrencyPipe, formatCurrency, formatDate, NgTemplateOutlet } from '@angular/common';
+import { CurrencyPipe, formatDate, NgTemplateOutlet } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import {
   Component,
@@ -15,26 +15,15 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatDialogRef } from '@angular/material/dialog';
 import { MatSelectModule } from '@angular/material/select';
 import { MatSnackBar } from '@angular/material/snack-bar';
-import { Router, RouterLink } from '@angular/router';
-import { forkJoin } from 'rxjs';
+import { RouterLink } from '@angular/router';
 import { AuthService } from '../../core/auth/auth.service';
-import { HiddenValues } from '../../core/hidden-values';
 import { IconComponent } from '../../shared/icon.component';
-import { readMonth } from '../../shared/month';
 import { shortDay, today } from '../../shared/today';
-import { Account, AccountService } from '../accounts/account.service';
-import { Category, CategoryService, CategoryType } from '../categories/category.service';
+import { EntryService, Lists } from './entry.service';
 import { readPhrase } from './read-phrase';
 import { saveFailure } from './save-failure';
 import { suggest } from './suggest';
-import { Transaction, TransactionData, TransactionService } from './transaction.service';
-
-// What the phrase is read against.
-interface Lists {
-  accounts: Account[];
-  categories: Category[];
-  recent: Transaction[];
-}
+import { TransactionData, TransactionService } from './transaction.service';
 
 const NO_LISTS: Lists = { accounts: [], categories: [], recent: [] };
 
@@ -55,15 +44,12 @@ const NO_LISTS: Lists = { accounts: [], categories: [], recent: [] };
 })
 export class PhraseFieldComponent {
   private readonly transactionService = inject(TransactionService);
-  private readonly accountService = inject(AccountService);
-  private readonly categoryService = inject(CategoryService);
+  private readonly entries = inject(EntryService);
   // None on the page, where the field stays for the next one.
   readonly dialogRef = inject(MatDialogRef, { optional: true });
   private readonly snackBar = inject(MatSnackBar);
   private readonly destroyRef = inject(DestroyRef);
   private readonly locale = inject(LOCALE_ID);
-  private readonly router = inject(Router);
-  private readonly values = inject(HiddenValues);
   private readonly user = inject(AuthService).user;
   private readonly box = viewChild.required<ElementRef<HTMLInputElement>>('box');
   private loading = false;
@@ -152,7 +138,7 @@ export class PhraseFieldComponent {
     if (this.dialogRef) {
       const draft = this.transactionService.draft();
       if (draft && draft.userId === this.user()?.id) {
-        this.text.set(draft.text);
+        this.text.set(draft.text ?? '');
       }
       this.transactionService.draft.set(null);
       this.load();
@@ -165,15 +151,11 @@ export class PhraseFieldComponent {
     }
     this.loading = true;
     this.failed.set(false);
-    forkJoin({
-      accounts: this.accountService.list(),
-      categories: this.categoryService.list(),
-      recent: this.transactionService.list(0, 100),
-    })
+    this.entries
+      .lists()
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
-        next: ({ accounts, categories, recent }) =>
-          this.lists.set({ accounts, categories, recent: recent.items }),
+        next: (lists) => this.lists.set(lists),
         error: () => {
           this.loading = false;
           this.failed.set(true);
@@ -215,7 +197,13 @@ export class PhraseFieldComponent {
     this.transactionService.create(data).subscribe({
       next: (saved) => {
         this.transactionService.written.set(saved.id);
-        this.announce(saved.id, data, type);
+        // Not to be repeated by the next guess, once undone.
+        this.entries.announce(saved.id, data, type, () =>
+          this.lists.update(
+            (lists) =>
+              lists && { ...lists, recent: lists.recent.filter(({ id }) => id !== saved.id) },
+          ),
+        );
         if (this.dialogRef) {
           this.dialogRef.close();
           return;
@@ -245,42 +233,5 @@ export class PhraseFieldComponent {
     if (this.dialogRef) {
       this.dialogRef.disableClose = saving;
     }
-  }
-
-  private announce(id: string, data: TransactionData, type: CategoryType): void {
-    const { description, amount, transactionDate } = data;
-    // The month on the screen: that of the list, or else the current one.
-    const shown = readMonth(this.router.parseUrl(this.router.url).queryParamMap.get('month'));
-    const said = [description];
-    if (!this.values.hidden()) {
-      const money = formatCurrency(amount, this.locale, 'R$', 'BRL');
-      said.push(type === 'INCOME' ? `+ ${money}` : money);
-    }
-    if (!transactionDate.startsWith(shown)) {
-      const sameYear = transactionDate.slice(0, 4) === shown.slice(0, 4);
-      const format = sameYear ? 'MMMM' : "MMMM 'de' y";
-      said.push(`em ${formatDate(transactionDate, format, this.locale)}`);
-    }
-    this.snackBar
-      .open(`Anotado: ${said.join(', ')}.`, 'Desfazer', { duration: 10000 })
-      .onAction()
-      .subscribe(() => this.undo(id, description));
-  }
-
-  private undo(id: string, description: string): void {
-    this.transactionService.delete(id).subscribe({
-      next: () => {
-        // Not to be repeated by the next guess.
-        this.lists.update(
-          (lists) => lists && { ...lists, recent: lists.recent.filter((item) => item.id !== id) },
-        );
-        this.notify(`Desfeito: ${description}.`);
-      },
-      error: () => this.notify(`Não deu para desfazer “${description}”. Confira em Lançamentos.`),
-    });
-  }
-
-  private notify(message: string): void {
-    this.snackBar.open(message, 'Fechar', { duration: 5000 });
   }
 }

@@ -60,6 +60,9 @@ nav {
   height: 60px;
   // Above the bar by --app-tabs-overhang: also undoes the border and the padding over it.
   margin-top: calc(-5px - var(--app-tabs-overhang));
+  padding: 0;
+  border: 0;
+  cursor: pointer;
   border-radius: 21px;
   background: var(--acao, var(--botao));
   box-shadow: 0 12px 24px -8px color-mix(in srgb, var(--acao, var(--botao)) 60%, transparent);

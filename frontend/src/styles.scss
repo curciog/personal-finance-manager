@@ -130,6 +130,16 @@ html {
   backdrop-filter: blur(7px);
 }
 
+// The sheet of a phone takes the whole screen.
+.entry-sheet {
+  @include mat.dialog-overrides(
+    (
+      container-color: var(--folha),
+      container-shape: 0,
+    )
+  );
+}
+
 // The notice at the bottom of the screen.
 html {
   @include mat.snack-bar-overrides(

@@ -16,8 +16,8 @@ import { authInterceptor } from '../../core/http/auth.interceptor';
 import { fakeScreen } from '../../shared/screen.fake';
 import { AccountFormPage } from '../accounts/account-form.page';
 
-// The whole app, going to the account form for the account a transaction needs, and back. On a phone,
-// which has the form to write in, unless said otherwise.
+// The whole app, going to the account form for the account a transaction needs, and back: from the
+// window of a computer, from the sheet of a phone, and from the form that edits.
 describe('creating an account from the transaction form', () => {
   let fixture: ComponentFixture<App>;
   let api: HttpTestingController;
@@ -107,23 +107,8 @@ describe('creating an account from the transaction form', () => {
   const chosenAccount = (): string =>
     fixture.nativeElement.querySelector('[formControlName=accountId]').textContent.trim();
 
-  it.each([
-    ['', '/transactions/new'],
-    [', with the address of the list', '/transactions/new?month=2026-11&type=EXPENSE'],
-  ])('comes back with the new account chosen%s', async (_, url) => {
-    await open(url);
-    await receiveNames([]);
-    await click('Adicionar conta');
-    await saveAccount();
-    // Another one showed up meanwhile, so it is not chosen just for being the only one.
-    await receiveNames([savings, wallet]);
-
-    expect(location.path()).toBe(url);
-    expect(chosenAccount()).toBe('Wallet');
-  });
-
-  // Answers what the window and the list under it ask for, once the list is there.
-  const answerWindow = async (accounts: object[]): Promise<void> => {
+  // Answers what is open over the list, and the list, once it is there.
+  const answerOpened = async (accounts: object[]): Promise<void> => {
     await vi.waitFor(() => expect(document.querySelector('app-transactions-page')).not.toBeNull());
     for (const asked of api.match(() => true)) {
       const { url } = asked.request;
@@ -132,43 +117,89 @@ describe('creating an account from the transaction form', () => {
     }
     await fixture.whenStable();
   };
-  const phrase = (): HTMLInputElement => document.querySelector('app-phrase-dialog input')!;
+  const dialog = (): HTMLElement | null => document.querySelector('mat-dialog-container');
   const addAccountLink = (): HTMLAnchorElement | null =>
-    document.querySelector('app-phrase-dialog a[href^="/accounts/new"]');
+    document.querySelector('mat-dialog-container a[href^="/accounts/new"]');
+  // Left open, it would give the focus back after the module is gone.
+  const closeDialogs = async (): Promise<void> => {
+    TestBed.inject(MatDialog).closeAll();
+    await vi.waitFor(() => expect(dialog()).toBeNull());
+  };
+  // Goes to the account form and back, by "Salvar" or "Cancelar".
+  const addAccount = async (button: string): Promise<void> => {
+    addAccountLink()!.click();
+    await vi.waitFor(() => expect(dialog()).toBeNull());
+    if (button === 'Salvar') {
+      await saveAccount();
+    } else {
+      await component(AccountFormPage);
+      await fixture.whenStable();
+      await click(button);
+    }
+    await answerOpened(button === 'Salvar' ? [wallet] : []);
+    expect(location.path()).toBe('/transactions');
+    expect(addAccountLink() === null).toBe(button === 'Salvar');
+  };
 
   it.each(['Salvar', 'Cancelar'])(
     'comes back to the window, with the phrase, after "%s" on the account form, on a computer',
     async (button) => {
       screen.resize(1280);
       await open('/transactions/new');
-      await answerWindow([]);
+      await answerOpened([]);
+      const phrase = (): HTMLInputElement => document.querySelector('app-phrase-dialog input')!;
       phrase().value = 'mercado 10';
       phrase().dispatchEvent(new Event('input'));
       await fixture.whenStable();
 
-      addAccountLink()!.click();
-      await vi.waitFor(() => expect(phrase()).toBeNull());
-      if (button === 'Salvar') {
-        await saveAccount();
-      } else {
-        await component(AccountFormPage);
-        await fixture.whenStable();
-        await click(button);
-      }
-      await answerWindow(button === 'Salvar' ? [wallet] : []);
+      await addAccount(button);
 
-      expect(location.path()).toBe('/transactions');
       expect(phrase().value).toBe('mercado 10');
-      // The one just created is chosen, and there is no more to add.
+      // The one just created is chosen.
       const account = document.querySelector('app-phrase-dialog mat-select[aria-label=Conta]')!;
       expect(account.textContent!.trim()).toBe(button === 'Salvar' ? 'Wallet' : 'Falta a conta');
-      expect(addAccountLink() === null).toBe(button === 'Salvar');
-
-      // Left open, it would give the focus back after the module is gone.
-      TestBed.inject(MatDialog).closeAll();
-      await vi.waitFor(() => expect(phrase()).toBeNull());
+      await closeDialogs();
     },
   );
+
+  it.each(['Salvar', 'Cancelar'])(
+    'comes back to the sheet, with the value, after "%s" on the account form, on a phone',
+    async (button) => {
+      await open('/transactions/new');
+      await answerOpened([]);
+      const sentence = (): string =>
+        document.querySelector('app-entry-sheet .sentence')!.textContent!.replace(/\s+/g, ' ');
+      document.querySelector<HTMLButtonElement>('app-entry-sheet button[aria-label="7"]')!.click();
+      await fixture.whenStable();
+
+      await addAccount(button);
+
+      expect(sentence()).toContain('R$\u00a00,07'.replace('\u00a0', ' '));
+      expect(sentence()).toContain(button === 'Salvar' ? 'no Wallet' : 'em qual conta?');
+      await closeDialogs();
+    },
+  );
+
+  it('does not offer the empty account form again on "back"', async () => {
+    await open('/transactions/new');
+    await answerOpened([]);
+    await addAccount('Salvar');
+
+    location.back();
+
+    expect(location.path()).not.toContain('/accounts');
+    await closeDialogs();
+  });
+
+  it('still comes back after the account form is reloaded', async () => {
+    await open('/accounts/new?returnTo=%2Ftransactions%2Fnew');
+    await saveAccount();
+    await answerOpened([wallet]);
+
+    expect(location.path()).toBe('/transactions');
+    expect(dialog()!.textContent).toContain('Wallet');
+    await closeDialogs();
+  });
 
   it('puts the new account in the transaction being edited', async () => {
     await open('/transactions/t1/edit');
@@ -183,40 +214,6 @@ describe('creating an account from the transaction form', () => {
     await fixture.whenStable();
 
     expect(location.path()).toBe('/transactions/t1/edit');
-    expect(chosenAccount()).toBe('Wallet');
-  });
-
-  it('does not offer the empty account form again on "back"', async () => {
-    await open('/transactions/new');
-    await receiveNames([]);
-    await click('Adicionar conta');
-    await saveAccount();
-    await receiveNames([wallet]);
-
-    location.back();
-
-    expect(location.path()).toBe('/transactions/new');
-  });
-
-  it('comes back on Cancel', async () => {
-    await open('/transactions/new?month=2026-11');
-    await receiveNames([]);
-    await click('Adicionar conta');
-    await component(AccountFormPage);
-    await fixture.whenStable();
-
-    await click('Cancelar');
-    await receiveNames([]);
-
-    expect(location.path()).toBe('/transactions/new?month=2026-11');
-  });
-
-  it('still comes back after the account form is reloaded', async () => {
-    await open('/accounts/new?returnTo=%2Ftransactions%2Fnew');
-    await saveAccount();
-    await receiveNames([savings, wallet]);
-
-    expect(location.path()).toBe('/transactions/new');
     expect(chosenAccount()).toBe('Wallet');
   });
 

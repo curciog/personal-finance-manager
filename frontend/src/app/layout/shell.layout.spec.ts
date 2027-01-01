@@ -219,7 +219,7 @@ describe('ShellLayout', () => {
   it('draws on a phone larger icons, and only the pencil on "Anotar"', async () => {
     await open('/', 375);
 
-    expect(drawings('app-tabs a')).toEqual([
+    expect(drawings('app-tabs a, app-tabs button')).toEqual([
       ['Resumo', ['summary', '20px', '1.7']],
       ['', ['pencil', '27px', '1.7']],
       ['Extrato', ['transactions', '20px', '1.7']],
@@ -380,9 +380,11 @@ describe('ShellLayout', () => {
       async (width) => {
         await open('/', width);
 
-        expect(all('app-tabs a').map((tab) => [label(tab), tab.getAttribute('href')])).toEqual([
+        expect(
+          all('app-tabs a, app-tabs button').map((tab) => [label(tab), tab.getAttribute('href')]),
+        ).toEqual([
           ['Resumo', '/'],
-          ['Anotar', '/transactions/new'],
+          ['Anotar', null],
           ['Extrato', '/transactions'],
         ]);
         expect(fixture.nativeElement.lastElementChild.tagName).toBe('APP-TABS');
@@ -396,8 +398,8 @@ describe('ShellLayout', () => {
       await open('/', 375);
 
       expect(find('mat-toolbar')).toBeNull();
-      // The way out is on the page of the profile.
-      expect(find('button')).toBeNull();
+      // The way out is on the page of the profile: the only button is that of the tabs.
+      expect(all('button').map((button) => button.getAttribute('aria-label'))).toEqual(['Anotar']);
     });
 
     it.each([
@@ -405,7 +407,6 @@ describe('ShellLayout', () => {
       ['/transactions', 'Extrato'],
       ['/transactions?month=2026-11&q=food', 'Extrato'],
       ['/transactions/t1/edit', 'Extrato'],
-      ['/transactions/new', 'Anotar'],
     ])('marks on %s only the tab "%s"', async (url, tab) => {
       await open(url, 375);
 
@@ -423,13 +424,23 @@ describe('ShellLayout', () => {
       },
     );
 
-    it('opens a new transaction with "Anotar", and moves the mark', async () => {
-      await open('/transactions', 375);
+    it('opens the sheet with the pencil over the page, and gives the focus back', async () => {
+      await open('/accounts', 375);
+      const pencil = find('app-tabs .add')!;
+      const sheet = (): Element | null => document.querySelector('app-entry-sheet');
 
-      find('app-tabs a[href="/transactions/new"]')!.click();
+      pencil.click();
+      await vi.waitFor(() => expect(document.activeElement?.closest('.entry-sheet')).toBeTruthy());
+      expect(TestBed.inject(Router).url).toBe('/accounts');
 
-      await vi.waitFor(() => expect(currentTabs()).toEqual(['Anotar']));
-      expect(TestBed.inject(Router).url).toBe('/transactions/new');
+      document.activeElement!.dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'Escape', keyCode: 27, bubbles: true }),
+      );
+
+      await vi.waitFor(() => expect(sheet()).toBeNull());
+      await vi.waitFor(() => expect(document.activeElement).toBe(pencil));
+      // What the sheet asked for, cancelled with it.
+      api.match(() => true);
     });
 
     it('takes an open drawer away with the window narrowed to a phone', async () => {

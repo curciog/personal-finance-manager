@@ -1,0 +1,156 @@
+// The sheet of the Lazuri kit: .sobe, .oracao, .opc and .tecla.
+:host {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  overflow-y: auto;
+}
+
+button,
+input {
+  font: inherit;
+  color: inherit;
+  -webkit-tap-highlight-color: transparent;
+}
+
+:is(.sentence button, .option, .keys button) {
+  border: 0;
+  background: none;
+  cursor: pointer;
+
+  &:focus-visible {
+    outline: 2px solid var(--azul);
+    outline-offset: 2px;
+  }
+}
+
+.top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 12px 0 20px;
+
+  h2 {
+    margin: 0;
+    font-size: 16px;
+    font-weight: 600;
+  }
+}
+
+.middle {
+  display: flex;
+  flex: 1 0 auto;
+  align-items: center;
+  padding: 0 20px;
+}
+
+.sentence {
+  margin: 0;
+  color: var(--tinta-2);
+  font: 600 31px/56px var(--titulo);
+  letter-spacing: -0.02em;
+  overflow-wrap: anywhere;
+
+  button {
+    padding: 1px 10px;
+    border-radius: 12px;
+    background: var(--azul-claro);
+    color: var(--azul);
+    font-weight: 700;
+    line-height: inherit;
+  }
+
+  .amount {
+    padding: 0 2px;
+    color: var(--tinta);
+    font-size: 44px;
+    font-weight: 700;
+    white-space: nowrap;
+  }
+}
+
+.notice {
+  margin: 0;
+  padding: 0 20px 8px;
+}
+
+.failure {
+  color: var(--mat-sys-error);
+}
+
+// One line that scrolls sideways, just above the keys.
+.options {
+  display: flex;
+  flex: none;
+  gap: 8px;
+  min-height: 44px;
+  overflow-x: auto;
+  padding: 4px 20px 14px;
+  scrollbar-width: none;
+}
+
+.option {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  height: 44px;
+  padding: 0 14px;
+  border-radius: 14px;
+  box-shadow: inset 0 0 0 1px var(--linha-2);
+  font-size: 15px;
+  font-weight: 500;
+
+  &[aria-pressed='true'],
+  &.on {
+    background: var(--azul-claro);
+    box-shadow: inset 0 0 0 2px var(--azul);
+    font-weight: 600;
+  }
+}
+
+.other {
+  position: relative;
+
+  &:focus-within {
+    outline: 2px solid var(--azul);
+    outline-offset: 2px;
+  }
+
+  input {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    opacity: 0;
+  }
+}
+
+.keys {
+  display: grid;
+  flex: none;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
+  padding: 0 16px;
+
+  button {
+    height: 54px;
+    border-radius: 16px;
+    font: 500 25px var(--titulo);
+    touch-action: manipulation;
+
+    &:active {
+      background: var(--azul-claro);
+    }
+  }
+}
+
+.bottom {
+  flex: none;
+  padding: 10px 20px calc(26px + env(safe-area-inset-bottom));
+
+  button {
+    width: 100%;
+    height: 54px;
+    border-radius: 18px;
+    font-size: 17px;
+  }
+}

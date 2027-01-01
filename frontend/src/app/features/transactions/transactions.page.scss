@@ -316,6 +316,7 @@ mat-card + mat-card {
   transition: background-color 0.6s;
 }
 
+li.fresh,
 .mat-mdc-row.fresh > .mat-mdc-cell {
   background: var(--azul-claro);
 }

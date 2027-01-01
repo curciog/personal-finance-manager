@@ -2,6 +2,7 @@ import { HttpTestingController } from '@angular/common/http/testing';
 import { Type } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { FormGroup } from '@angular/forms';
+import { MatDialog } from '@angular/material/dialog';
 import { By } from '@angular/platform-browser';
 import { Router } from '@angular/router';
 import { App } from './app';
@@ -17,7 +18,12 @@ describe('the top of the pages', () => {
   let api: HttpTestingController;
   let screen: ReturnType<typeof fakeScreen>;
 
-  afterEach(() => TestBed.resetTestingModule());
+  afterEach(async () => {
+    // A sheet left open would give the focus back after the module is gone.
+    TestBed.inject(MatDialog).closeAll();
+    await vi.waitFor(() => expect(document.querySelector('mat-dialog-container')).toBeNull());
+    TestBed.resetTestingModule();
+  });
 
   const open = async (url: string, width = 375): Promise<void> => {
     screen = fakeScreen(width);
@@ -355,16 +361,9 @@ describe('the top of the pages', () => {
     ['/accounts/a1/edit', 'Editar conta', '/accounts'],
     ['/categories/new', 'Nova categoria', '/categories'],
     ['/categories/c1/edit', 'Editar categoria', '/categories'],
-    ['/transactions/new', 'Novo lançamento', '/transactions'],
     ['/transactions/t1/edit', 'Editar lançamento', '/transactions'],
-    // The list comes back with the address it had.
-    [
-      '/transactions/new?month=2026-11&type=EXPENSE',
-      'Novo lançamento',
-      '/transactions?month=2026-11&type=EXPENSE',
-    ],
     // Sent here by the form of a transaction, it goes back there, as "Cancelar" does.
-    ['/accounts/new?returnTo=%2Ftransactions%2Fnew', 'Nova conta', '/transactions/new'],
+    ['/accounts/new?returnTo=%2Ftransactions%2Fnew', 'Nova conta', '/transactions'],
   ])('has on %s an arrow back', async (url, heading, list) => {
     await open(url);
 
@@ -379,7 +378,7 @@ describe('the top of the pages', () => {
   it.each([
     ['/accounts/a1/edit', '/api/v1/accounts/a1', 'A conta não carregou.'],
     ['/categories/c1/edit', '/api/v1/categories/c1', 'A categoria não carregou.'],
-    ['/transactions/new', '/api/v1/accounts', 'O formulário não carregou.'],
+    ['/transactions/t1/edit', '/api/v1/accounts', 'O formulário não carregou.'],
   ])('keeps the arrow back on %s when the form does not load', async (url, asked, said) => {
     await open(url);
     (await request(asked)).flush(null, { status: 500, statusText: 'Error' });
@@ -393,9 +392,15 @@ describe('the top of the pages', () => {
     ['/accounts/new', AccountFormPage, { name: 'Wallet', type: 'CASH' }],
     ['/categories/new', CategoryFormPage, { name: 'Pets', type: 'EXPENSE', icon: 'pets' }],
     [
-      '/transactions/new',
+      '/transactions/t1/edit',
       TransactionFormPage,
-      { accountId: 'a1', categoryId: 'c1', description: 'Food', amount: '10' },
+      {
+        accountId: 'a1',
+        categoryId: 'c1',
+        description: 'Food',
+        amount: '10',
+        transactionDate: '2026-12-24',
+      },
     ],
   ])('does not leave the form at %s while it saves', async (url, page, values) => {
     await open(url);
@@ -403,6 +408,13 @@ describe('the top of the pages', () => {
     if (page === TransactionFormPage) {
       (await request('/api/v1/accounts')).flush([]);
       (await request('/api/v1/categories')).flush([]);
+      (await request('/api/v1/transactions/t1')).flush({
+        id: 't1',
+        type: 'EXPENSE',
+        description: 'Food',
+        amount: 10,
+        transactionDate: '2026-12-24',
+      });
     }
     await vi.waitFor(() => expect(find('main form')).not.toBeNull());
     const form: FormGroup = (
@@ -418,7 +430,7 @@ describe('the top of the pages', () => {
 
     // A save that fails leaves the person free to go.
     api
-      .expectOne((asked) => asked.method === 'POST')
+      .expectOne((asked) => asked.method !== 'GET')
       .flush(null, { status: 500, statusText: 'Error' });
     await fixture.whenStable();
     expect(back().disabled).toBe(false);
