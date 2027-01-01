@@ -14,19 +14,21 @@
         <p>Os últimos lançamentos não carregaram.</p>
         <button mat-stroked-button type="button" (click)="load()">Tentar de novo</button>
       </div>
-    } @else if (transactions().length === 0) {
+    } @else if (rows().length === 0) {
       <p class="message">Nenhum lançamento até hoje.</p>
     } @else {
-      <ul>
-        @for (transaction of transactions(); track transaction.id) {
-          <li>
-            <span class="date">{{ transaction.transactionDate | date }}</span>
-            <span class="description">{{ transaction.description }}</span>
+      <!-- role: Safari stops calling it a list once the bullets are gone. -->
+      <ul role="list">
+        @for (row of rows(); track row.id) {
+          <li [class.with-account]="row.account">
+            <app-category-icon [category]="row.category" />
+            <span class="description">{{ row.description }}</span>
+            <span class="account">{{ row.account }}</span>
+            <span class="date">{{ row.day }}</span>
             <!-- Only what comes in stands out, as spending is the usual. Its sign says the same as
                  its color, for who cannot tell the colors apart. -->
-            <span class="amount" [class]="transaction.type === 'INCOME' ? 'income' : 'expense'">
-              {{ transaction.type === 'INCOME' ? '+' : ''
-              }}{{ transaction.amount | currency: 'BRL' }}
+            <span class="amount" [class]="row.type === 'INCOME' ? 'income' : 'expense'">
+              {{ row.type === 'INCOME' ? '+ ' : '' }}{{ row.amount | number: '1.2-2' }}
             </span>
           </li>
         }

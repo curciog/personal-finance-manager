@@ -12,8 +12,10 @@
 
 h2 {
   margin: 0;
-  color: var(--mat-sys-on-surface-variant);
-  font: var(--mat-sys-title-medium);
+  font-family: var(--titulo);
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 24px;
 }
 
 .message {
@@ -36,28 +38,72 @@ ul {
   list-style: none;
 }
 
+// The account below the description, and the date and the value in columns of their own.
 li {
-  display: flex;
-  align-items: baseline;
-  gap: 12px;
-  padding: 12px 0;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto minmax(92px, auto);
+  grid-template-areas:
+    'icon description date amount'
+    'icon account date amount';
+  align-content: center;
+  align-items: center;
+  column-gap: 12px;
+  min-height: 58px;
+  padding: 8px 0;
 
   & + li {
-    border-top: 1px solid var(--mat-sys-outline-variant);
+    border-top: 1px solid var(--linha);
   }
 }
 
-// The same width in every row, so the descriptions line up.
-.date {
-  flex: 0 0 7.5em;
+app-category-icon {
+  grid-area: icon;
 }
 
 .description {
-  flex: 1;
-  min-width: 0;
+  grid-area: description;
+  overflow-wrap: anywhere;
+  font-weight: 600;
+}
+
+.account,
+.date {
+  color: var(--tinta-2);
+  font: var(--mat-sys-body-small);
+}
+
+.account {
+  grid-area: account;
   overflow-wrap: anywhere;
 }
 
+.date {
+  grid-area: date;
+}
+
 .amount {
+  grid-area: amount;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
   white-space: nowrap;
+}
+
+// On a phone the date goes below the description too, before the account.
+@media (max-width: 768px) {
+  li {
+    grid-template-columns: auto auto minmax(0, 1fr) auto;
+    grid-template-areas:
+      'icon description description amount'
+      'icon date account amount';
+  }
+
+  .with-account .date {
+    // The space that the gap of the columns would give is too wide after a comma.
+    margin-right: -8px;
+
+    &::after {
+      content: ',';
+    }
+  }
 }

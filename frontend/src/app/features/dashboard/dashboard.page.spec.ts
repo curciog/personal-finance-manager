@@ -43,7 +43,10 @@ describe('DashboardPage', () => {
   const receiveLists = async (): Promise<void> => {
     for (const url of ['/api/v1/accounts', '/api/v1/categories']) {
       for (const request of api.match(url)) {
-        request.flush([]);
+        // Cancelled when the recent transactions, asked for with them, fail.
+        if (!request.cancelled) {
+          request.flush([]);
+        }
       }
     }
     await fixture.whenStable();
@@ -71,6 +74,7 @@ describe('DashboardPage', () => {
     expectDashboard().flush(null, { status: 500, statusText: 'Server Error' });
     await fixture.whenStable();
     await receiveRecent();
+    await receiveLists();
   };
   const receiveMonth = async (month: string, income = 0): Promise<void> => {
     expectDashboard(month).flush({ ...december, month, income });
@@ -180,8 +184,11 @@ describe('DashboardPage', () => {
     expectDashboard().flush(december);
     await fixture.whenStable();
     await receiveRecent();
-    api.expectOne('/api/v1/accounts').flush(null, { status: 500, statusText: 'Server Error' });
-    await fixture.whenStable();
+    // Both who ask for the accounts: the stone and the recent transactions.
+    for (const request of api.match('/api/v1/accounts')) {
+      request.flush(null, { status: 500, statusText: 'Server Error' });
+    }
+    await receiveLists();
 
     expect(text()).toContain('As contas não carregaram.');
     expect(balance()).toBe('R$\u00a01.234,56');
@@ -251,6 +258,7 @@ describe('DashboardPage', () => {
 
     // afterEach fails if the totals were asked for again.
     api.expectOne(isTransactionList);
+    await receiveLists();
   });
 
   it('shows the expenses by category of the month on screen', async () => {

@@ -40,17 +40,24 @@ describe('DashboardPage for someone who is starting', () => {
   const dashboard = () => api.expectOne((r) => r.url === '/api/v1/dashboard');
   const recent = () => api.expectOne((r) => r.url === '/api/v1/transactions');
 
-  const open = async (answer: Dashboard): Promise<void> => {
-    dashboard().flush(answer);
-    await fixture.whenStable();
-    // Asked for by the stone, which only comes with an account, and by the card of the expenses.
-    if (answer.hasAccounts) {
-      for (const url of ['/api/v1/accounts', '/api/v1/categories']) {
-        for (const request of api.match(url)) {
+  // The accounts and the categories, asked for by the cards. Those of the recent transactions are
+  // cancelled when they fail.
+  const answerLists = async (): Promise<void> => {
+    for (const url of ['/api/v1/accounts', '/api/v1/categories']) {
+      for (const request of api.match((r) => r.url === url)) {
+        if (!request.cancelled) {
           request.flush([]);
         }
       }
-      await fixture.whenStable();
+    }
+    await fixture.whenStable();
+  };
+  const open = async (answer: Dashboard): Promise<void> => {
+    dashboard().flush(answer);
+    await fixture.whenStable();
+    // Only with an account is there a card that asks for them.
+    if (answer.hasAccounts) {
+      await answerLists();
     }
   };
 
@@ -175,7 +182,7 @@ describe('DashboardPage for someone who is starting', () => {
     dashboard().flush(null, failure);
     await fixture.whenStable();
     recent().flush(null, failure);
-    await fixture.whenStable();
+    await answerLists();
 
     expect(text()).toContain('Não deu para carregar suas contas.');
     expect(text()).not.toContain(welcome);
@@ -187,6 +194,7 @@ describe('DashboardPage for someone who is starting', () => {
     dashboard().flush(null, failure);
     await fixture.whenStable();
     recent().flush({ items: [] });
+    await answerLists();
 
     find('[role=alert] button')!.click();
     await open(noAccount);
