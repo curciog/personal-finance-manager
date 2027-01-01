@@ -5,7 +5,7 @@
   }
 </ng-template>
 
-<!-- Only on the first load: on another month, and on trying again, the page stays, with a spinner. -->
+<!-- Only on the first load: on another month, and on trying again, the page stays. -->
 @if (missing() === 'unknown') {
   <app-dashboard-loading>
     <ng-container *ngTemplateOutlet="settings" />
@@ -16,25 +16,6 @@
   </app-first-account>
 } @else {
   <app-page-header heading="Resumo">
-    <!-- Until the API names the current month there is none to show, nor to move from. -->
-    @if (month()) {
-      <div class="months">
-        <button mat-icon-button type="button" aria-label="Mês anterior" (click)="changeMonth(-1)">
-          <app-icon name="previous" [size]="smallScreen() ? 20 : 16" />
-        </button>
-        <span class="month" aria-live="polite">{{ month() | date: 'MMMM yyyy' | titlecase }}</span>
-        <!-- The months ahead would come with zeros. -->
-        <button
-          mat-icon-button
-          type="button"
-          aria-label="Próximo mês"
-          [disabled]="month() === currentMonth()"
-          (click)="changeMonth(1)"
-        >
-          <app-icon name="next" [size]="smallScreen() ? 20 : 16" />
-        </button>
-      </div>
-    }
     <ng-container *ngTemplateOutlet="settings" />
   </app-page-header>
 
@@ -52,18 +33,45 @@
     </mat-card>
   }
 
-  <!-- Of today, whatever the month, so it stays while another one loads. Not with an answer from
-       before the first account, which says zero. -->
+  <!-- The balance is of today, whatever the month. Not with an answer from before the first
+       account, which says zero. -->
   @if (dashboard()?.hasAccounts) {
     <app-balances [total]="dashboard()!.totalBalance">
-      <!-- Those of the month on screen: none while it loads, nor when it failed. -->
-      @if (status() === 'ready') {
-        <app-month-bars [totals]="dashboard()!" [current]="month() === currentMonth()" />
-      }
+      <div class="month-side">
+        <div class="months">
+          <button mat-icon-button type="button" aria-label="Mês anterior" (click)="changeMonth(-1)">
+            <app-icon name="previous" [size]="smallScreen() ? 20 : 16" />
+          </button>
+          <span class="month" aria-live="polite">{{
+            month() | date: 'MMMM yyyy' | titlecase
+          }}</span>
+          <!-- The months ahead would come with zeros. -->
+          <button
+            mat-icon-button
+            type="button"
+            aria-label="Próximo mês"
+            [disabled]="month() === currentMonth()"
+            (click)="changeMonth(1)"
+          >
+            <app-icon name="next" [size]="smallScreen() ? 20 : 16" />
+          </button>
+        </div>
+
+        <!-- While another month loads, those of the last one stay, faded, under their own name.
+             When it fails they go, not to pass for those of the month asked for. -->
+        @if (status() !== 'error') {
+          <app-month-bars
+            [class.stale]="status() === 'loading'"
+            [attr.aria-busy]="status() === 'loading'"
+            [totals]="dashboard()!"
+            [current]="dashboard()!.month === currentMonth()"
+          />
+        }
+      </div>
     </app-balances>
   }
 
-  @if (status() === 'loading') {
+  @if (status() === 'loading' && !dashboard()?.hasAccounts) {
     <div class="message">
       <mat-spinner diameter="40" aria-label="Carregando o resumo" />
     </div>
@@ -71,7 +79,11 @@
     <app-load-failure (retry)="load()" />
   } @else if (dashboard(); as data) {
     @if (missing() === 'nothing') {
-      <div class="charts">
+      <div
+        class="charts"
+        [class.stale]="status() === 'loading'"
+        [attr.aria-busy]="status() === 'loading'"
+      >
         <app-expenses-by-category-card [expenses]="data.expensesByCategory" />
         <app-monthly-totals-card [totals]="data.monthlyTotals" />
       </div>

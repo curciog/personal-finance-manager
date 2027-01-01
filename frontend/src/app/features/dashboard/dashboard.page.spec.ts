@@ -147,20 +147,36 @@ describe('DashboardPage', () => {
     expect(find('app-dashboard-loading')).toBeNull();
   });
 
-  it('shows only a spinner, with the page in place, while another month loads', async () => {
+  it('keeps the numbers of the last month, faded, while another one loads', async () => {
     await receive();
 
     click('Mês anterior');
 
-    expect(find('mat-spinner')).not.toBeNull();
+    expect(find('mat-spinner')).toBeNull();
     expect(find('app-dashboard-loading')).toBeNull();
-    // The bars of the month before would be under the name of this one.
-    expect(bars()).toBeNull();
-    // The balance is of today, so it stays, without asking for the accounts again.
+    for (const part of ['app-month-bars', '.charts']) {
+      expect(find(part)!.classList).toContain('stale');
+      expect(find(part)!.getAttribute('aria-busy')).toBe('true');
+    }
+    // Still those of December, and said to be so.
+    expect(bars()!.textContent).toContain('Entrou em dezembro');
+    expect(bars()!.textContent).toContain('Gastou até hoje');
+    // The balance is of today, without asking for the accounts again.
     expect(balance()).toBe('R$\u00a01.234,56');
     api.expectNone('/api/v1/accounts');
-    expect(monthName()).toBe('Novembro 2026');
+
     await receiveMonth('2026-11');
+
+    expect(find('app-month-bars')!.classList).not.toContain('stale');
+    expect(find('.charts')!.getAttribute('aria-busy')).toBe('false');
+    expect(bars()!.textContent).toContain('Gastou em novembro');
+  });
+
+  it('has the month and its arrows on the stone, before the bars', async () => {
+    await receive();
+
+    expect(find('app-stone .months + app-month-bars')).not.toBeNull();
+    expect(find('app-page-header .months')).toBeNull();
   });
 
   it('shows an error, without totals, and loads again on Try again', async () => {
@@ -264,16 +280,17 @@ describe('DashboardPage', () => {
     ]);
   });
 
-  it('takes the charts away while loading and on error, like the totals', async () => {
+  it('takes the charts and the bars away on error, but not the arrows', async () => {
     const charts = (): HTMLElement | null => fixture.nativeElement.querySelector('.charts');
     await receive();
 
     click('Mês anterior');
-    expect(charts()).toBeNull();
 
     expectDashboard('2026-11').flush(null, { status: 500, statusText: 'Server Error' });
     await fixture.whenStable();
     expect(charts()).toBeNull();
+    expect(bars()).toBeNull();
+    expect(monthName()).toBe('Novembro 2026');
 
     fixture.nativeElement.querySelector('[role=alert] button').click();
     await receiveMonth('2026-11');
@@ -324,7 +341,8 @@ describe('DashboardPage', () => {
         monthlyTotals: [{ month: '2026-11', income: 0, expense: 70 }],
       });
 
-      expect(before.destroyed).toBe(true);
+      // The same chart, which was on screen while the month loaded, with the new data.
+      expect(drawn()).toBe(before);
       expect(categories()).toEqual(['Bills']);
       expect(drawn().data.labels).toEqual(['nov. 2026']);
     });
@@ -409,7 +427,10 @@ describe('DashboardPage', () => {
       click('Mês anterior');
 
       expect(november.cancelled).toBe(true);
+      // What is on screen meanwhile is still said to be of December.
+      expect(bars()!.textContent).toContain('Entrou em dezembro');
       await receiveMonth('2026-10', 70);
+      expect(bars()!.textContent).toContain('Entrou em outubro');
       expect(monthName()).toBe('Outubro 2026');
       expect(bars()!.textContent).toContain('R$\u00a070,00');
     });

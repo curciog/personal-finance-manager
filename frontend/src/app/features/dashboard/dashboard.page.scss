@@ -1,6 +1,36 @@
+@use '@angular/material' as mat;
+
+// The month and what it changes, beside the balance.
+.month-side {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+// What is left of the month before, while the next one loads.
+.stale {
+  opacity: 0.5;
+}
+
+// On the stone, where the colors of the theme would not be seen.
 .months {
   display: flex;
   align-items: center;
+  // The drawing of the first arrow in line with what is below it.
+  margin-left: -12px;
+
+  @include mat.icon-button-overrides(
+    (
+      icon-color: var(--sobre-pedra),
+      state-layer-color: var(--sobre-pedra),
+      ripple-color: color-mix(in srgb, var(--sobre-pedra) 12%, transparent),
+      disabled-icon-color: color-mix(in srgb, var(--sobre-pedra) 40%, transparent),
+    )
+  );
+
+  button:focus-visible {
+    outline: 2px solid var(--sobre-pedra);
+  }
 
   // Centered, as Material places a drawing of its own size only.
   button {
@@ -84,20 +114,6 @@ app-balances {
     &:focus-visible {
       outline-color: var(--sobre-pedra);
     }
-  }
-
-  // Narrower, to fit beside the title of the page on most phones.
-  .month {
-    min-width: 8.5em;
-  }
-}
-
-// On a narrow phone the month is written smaller, so that it and the initial stay beside the title.
-// Stays after the rules it overrides.
-@media (max-width: 389px) {
-  .month {
-    min-width: 7.25em;
-    font-size: 0.875rem;
   }
 }
 

@@ -80,22 +80,23 @@ describe('the top of the pages', () => {
     expect(find('main a[aria-label="Ajustes"]')).toBeNull();
   });
 
-  it('has on Resumo the month and its arrows inside it', async () => {
+  it('has on Resumo the month and its arrows on the stone, and not on the top', async () => {
     await open('/');
     (await request('/api/v1/dashboard')).flush(month);
     await fixture.whenStable();
 
     const top = await phoneTop('Resumo');
-    expect(top.querySelector('.month')!.textContent).toBe('Dezembro 2026');
+    expect(top.querySelector('button')).toBeNull();
+    expect(find('main app-stone .month')!.textContent).toBe('Dezembro 2026');
     expect(
-      [...top.querySelectorAll('button')].map((button) => button.getAttribute('aria-label')),
+      all('main app-stone .months button').map((button) => button.getAttribute('aria-label')),
     ).toEqual(['Mês anterior', 'Próximo mês']);
     // The arrows of the kit, and not the ones of Material.
-    expect([...top.querySelectorAll('button')].map(drawing)).toEqual([
+    expect(all('main .months button').map(drawing)).toEqual([
       ['previous', '20px', '1.7'],
       ['next', '20px', '1.7'],
     ]);
-    expect(top.querySelector('mat-icon')).toBeNull();
+    expect(find('main mat-icon')).toBeNull();
     // There is no bar above it, with the name of the app and the way out.
     expect(find('mat-toolbar')).toBeNull();
     expect(all('[aria-label="Sair"]')).toEqual([]);
@@ -119,19 +120,19 @@ describe('the top of the pages', () => {
     await vi.waitFor(() => expect(address()).toBe('/accounts'));
   });
 
-  it('changes the month with the arrows of the top', async () => {
+  it('changes the month with the arrows of the stone', async () => {
     await open('/');
     (await request('/api/v1/dashboard')).flush(month);
     await fixture.whenStable();
     const top = await phoneTop('Resumo');
 
-    top.querySelector<HTMLButtonElement>('[aria-label="Mês anterior"]')!.click();
+    find('main [aria-label="Mês anterior"]')!.click();
 
     const asked = await request('/api/v1/dashboard');
     expect(asked.request.params.get('month')).toBe('2026-11');
     // Not whenStable, which would wait for the answer.
     fixture.detectChanges();
-    expect(top.querySelector('.month')!.textContent).toBe('Novembro 2026');
+    expect(find('main .month')!.textContent).toBe('Novembro 2026');
     // The same top, which did not go away while the month loads.
     expect(find('main header')).toBe(top);
   });
@@ -305,9 +306,9 @@ describe('the top of the pages', () => {
   it('draws on a wider screen the arrows of the month at the size of its other icons', async () => {
     await open('/', 769);
     (await request('/api/v1/dashboard')).flush(month);
-    await vi.waitFor(() => expect(all('main header button').length).toBe(2));
+    await vi.waitFor(() => expect(all('main .months button').length).toBe(2));
 
-    expect(all('main header button').map(drawing)).toEqual([
+    expect(all('main .months button').map(drawing)).toEqual([
       ['previous', '16px', '1.7'],
       ['next', '16px', '1.7'],
     ]);
