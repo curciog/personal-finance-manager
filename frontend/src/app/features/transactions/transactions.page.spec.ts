@@ -110,6 +110,8 @@ describe('TransactionsPage', () => {
       ],
     });
     fixture = TestBed.createComponent(TransactionsPage);
+    // For the focus to move.
+    document.body.append(fixture.nativeElement);
     api = TestBed.inject(HttpTestingController);
   });
 
@@ -322,6 +324,89 @@ describe('TransactionsPage', () => {
 
       expect(inTop()).toBeNull();
       expect(totals()).toHaveLength(3);
+    });
+  });
+
+  describe('search and type', () => {
+    const shown = (): string[] =>
+      ([...fixture.nativeElement.querySelectorAll('tbody tr')] as HTMLElement[]).map((row) =>
+        row.querySelector('.one-line')!.textContent!.trim(),
+      );
+    const box = (): HTMLInputElement => fixture.nativeElement.querySelector('input[type=search]');
+    const type = async (search: string): Promise<void> => {
+      box().value = search;
+      box().dispatchEvent(new Event('input'));
+      await fixture.whenStable();
+    };
+    const button = (label: string): HTMLButtonElement =>
+      ([...fixture.nativeElement.querySelectorAll('button')] as HTMLButtonElement[]).find(
+        (item) => item.textContent!.trim() === label,
+      )!;
+    const press = async (label: string): Promise<void> => {
+      button(label).click();
+      await fixture.whenStable();
+    };
+    const pharmacy: Transaction = {
+      ...lunch,
+      id: 't3',
+      description: 'Remédio na FARMÁCIA',
+      categoryId: 'c3',
+      transactionDate: '2026-12-02',
+    };
+
+    it.each([
+      ['farmacia', ['Remédio na FARMÁCIA']],
+      [' REMEDIO ', ['Remédio na FARMÁCIA']],
+      ['december páy', ['December pay']],
+      ['old bank', ['Remédio na FARMÁCIA', 'Lunch']],
+      ['salary', ['December pay']],
+      ['', ['December pay', 'Remédio na FARMÁCIA', 'Lunch']],
+    ])('looks for "%s" in the description, account and category', async (search, found) => {
+      await receiveMonth([pay, pharmacy, lunch]);
+
+      await type(search);
+
+      expect(shown()).toEqual(found);
+    });
+
+    it('lists only what goes out, or comes in, and then all again', async () => {
+      await receiveMonth([pay, lunch]);
+
+      await press('Saídas');
+      expect(shown()).toEqual(['Lunch']);
+      expect(button('Saídas').getAttribute('aria-pressed')).toBe('true');
+      expect(button('Tudo').getAttribute('aria-pressed')).toBe('false');
+
+      await press('Entradas');
+      expect(shown()).toEqual(['December pay']);
+
+      await press('Tudo');
+      expect(shown()).toEqual(['December pay', 'Lunch']);
+    });
+
+    it('leaves the totals of the month as they are', async () => {
+      await receiveMonth([pay, lunch]);
+      const totals = () => fixture.nativeElement.querySelector('.totals').textContent;
+      const whole = totals();
+
+      await type('nothing like it');
+      await press('Entradas');
+
+      expect(totals()).toBe(whole);
+    });
+
+    it('says when nothing matches, and clears both, going to the search', async () => {
+      await receiveMonth([pay]);
+      await type('lunch');
+      await press('Saídas');
+      expect(text()).toContain('Nenhum lançamento de dezembro combina com essa busca.');
+
+      await press('Limpar busca');
+
+      expect(shown()).toEqual(['December pay']);
+      expect(box().value).toBe('');
+      expect(button('Tudo').getAttribute('aria-pressed')).toBe('true');
+      expect(document.activeElement).toBe(box());
     });
   });
 

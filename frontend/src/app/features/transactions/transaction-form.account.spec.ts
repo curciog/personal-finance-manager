@@ -103,7 +103,7 @@ describe('creating an account from the transaction form', () => {
 
   it.each([
     ['', '/transactions/new'],
-    [', with the filters of the list', '/transactions/new?type=EXPENSE&page=2'],
+    [', with the address of the list', '/transactions/new?month=2026-11&type=EXPENSE'],
   ])('comes back with the new account chosen%s', async (_, url) => {
     await open(url);
     await receiveNames([]);
@@ -145,7 +145,7 @@ describe('creating an account from the transaction form', () => {
   });
 
   it('comes back on Cancel', async () => {
-    await open('/transactions/new?page=2');
+    await open('/transactions/new?month=2026-11');
     await receiveNames([]);
     await click('Adicionar conta');
     await component(AccountFormPage);
@@ -154,7 +154,7 @@ describe('creating an account from the transaction form', () => {
     await click('Cancelar');
     await receiveNames([]);
 
-    expect(location.path()).toBe('/transactions/new?page=2');
+    expect(location.path()).toBe('/transactions/new?month=2026-11');
   });
 
   it('still comes back after the account form is reloaded', async () => {

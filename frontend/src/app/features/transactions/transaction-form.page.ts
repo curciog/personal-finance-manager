@@ -93,7 +93,7 @@ export class TransactionFormPage {
   // Waiting for an answer, with nothing else to be done with the transaction.
   readonly busy = computed(() => this.saving() || this.deleting());
   readonly errorMessage = signal('');
-  // The address of the form carries the filters and the page of the list it was opened from. They
+  // The address of the form carries the month and the search of the list it was opened from. They
   // are dropped after creating a transaction, which they could hide as if it had not been saved.
   readonly listFilters = signal<'preserve' | ''>('preserve');
   // Where the account form comes back to.

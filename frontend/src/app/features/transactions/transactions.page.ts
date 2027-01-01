@@ -4,6 +4,8 @@ import { Component, computed, DestroyRef, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialog } from '@angular/material/dialog';
+import { MatFormFieldModule } from '@angular/material/form-field';
+import { MatInputModule } from '@angular/material/input';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { MatTableModule } from '@angular/material/table';
@@ -16,11 +18,26 @@ import { PageHeaderComponent } from '../../shared/page-header.component';
 import { injectSmallScreen } from '../../shared/small-screen';
 import { today } from '../../shared/today';
 import { Account, AccountService } from '../accounts/account.service';
-import { Category, CategoryService } from '../categories/category.service';
+import { Category, CategoryService, CategoryType } from '../categories/category.service';
 import { DeleteTransactionDialog } from './delete-transaction.dialog';
 import { Transaction, TransactionService } from './transaction.service';
 
 type Row = Transaction & { accountName: string; categoryName: string };
+
+// The buttons above the list. '' lists both types.
+const TYPES: { type: CategoryType | ''; label: string }[] = [
+  { type: '', label: 'Tudo' },
+  { type: 'EXPENSE', label: 'Saídas' },
+  { type: 'INCOME', label: 'Entradas' },
+];
+
+// Without accents nor capitals, for "cafe" to find "Café".
+function plain(text: string): string {
+  return text
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase();
+}
 
 // For the names in the table.
 interface Lists {
@@ -44,6 +61,8 @@ function nameById(items: { id: string; name: string }[]): Map<string, string> {
     IconComponent,
     MoneyComponent,
     MatButtonModule,
+    MatFormFieldModule,
+    MatInputModule,
     MatProgressSpinnerModule,
     MatTableModule,
   ],
@@ -69,6 +88,21 @@ export class TransactionsPage {
   // The one of the address, like 2026-12.
   readonly month = signal('');
   readonly rows = signal<Row[]>([]);
+  // The button and the search of the address.
+  readonly type = signal<CategoryType | ''>('');
+  readonly search = signal('');
+  // The rows of the month that those two ask for.
+  readonly listed = computed(() => {
+    const type = this.type();
+    const wanted = plain(this.search().trim());
+    return this.rows().filter(
+      (row) =>
+        (!type || row.type === type) &&
+        [row.description, row.accountName, row.categoryName].some((text) =>
+          plain(text).includes(wanted),
+        ),
+    );
+  });
   // What came in, was spent and is left up to today, as Resumo counts it: of the whole month,
   // whatever is listed. Summed in whole cents, which add up exactly.
   readonly totals = computed(() => {
@@ -93,7 +127,7 @@ export class TransactionsPage {
   // ones of a day come together.
   readonly days = computed(() => {
     const days: { date: string; rows: Row[] }[] = [];
-    for (const row of this.rows()) {
+    for (const row of this.listed()) {
       const last = days.at(-1);
       if (last?.date === row.transactionDate) {
         last.rows.push(row);
@@ -106,14 +140,22 @@ export class TransactionsPage {
   // Ids of the transactions being deleted, so only their buttons are disabled.
   readonly deleting = signal<ReadonlySet<string>>(new Set());
 
+  readonly types = TYPES;
   readonly columns = ['date', 'description', 'category', 'account', 'amount', 'actions'];
 
   constructor() {
     inject(DestroyRef).onDestroy(() => this.request?.unsubscribe());
-    // The list shows the month of the address, also after a reload or the back button.
+    // The list shows what the address says, also after a reload or the back button.
     this.route.queryParamMap.pipe(takeUntilDestroyed()).subscribe((params) => {
-      this.month.set(readMonth(params.get('month')));
-      this.load();
+      const type = params.get('type');
+      this.type.set(type === 'INCOME' || type === 'EXPENSE' ? type : '');
+      this.search.set(params.get('q') ?? '');
+      // Only another month asks the API: the rest is looked for in what is already here.
+      const month = readMonth(params.get('month'));
+      if (month !== this.month()) {
+        this.month.set(month);
+        this.load();
+      }
     });
     // Whatever was saved or deleted, here or by a form left before the answer came.
     this.accountService.balancesChanged.pipe(takeUntilDestroyed()).subscribe(() => this.load());
@@ -154,13 +196,37 @@ export class TransactionsPage {
     });
   }
 
-  // The current month is /transactions with nothing after it.
   changeMonth(by: -1 | 1): void {
-    const month = shiftMonth(this.month(), by);
+    this.writeAddress(shiftMonth(this.month(), by));
+  }
+
+  // These two replace the address, or the back button would go through them letter by letter.
+  setType(type: CategoryType | ''): void {
+    this.type.set(type);
+    this.writeAddress(this.month(), true);
+  }
+
+  setSearch(search: string): void {
+    this.search.set(search);
+    this.writeAddress(this.month(), true);
+  }
+
+  clearSearch(): void {
+    this.type.set('');
+    this.setSearch('');
+  }
+
+  // Only what differs from the defaults: the current month, with everything, is /transactions.
+  private writeAddress(month: string, replaceUrl = false): void {
     // The page is already open, so only a bug would make this fail. The global handler reports it.
     void this.router.navigate([], {
       relativeTo: this.route,
-      queryParams: { month: month === currentMonth() ? null : month },
+      replaceUrl,
+      queryParams: {
+        month: month === currentMonth() ? null : month,
+        type: this.type() || null,
+        q: this.search() || null,
+      },
     });
   }
 

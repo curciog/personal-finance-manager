@@ -84,6 +84,20 @@ describe('TransactionsPage address', () => {
     await harness.fixture.whenStable();
   };
 
+  const box = (): HTMLInputElement => element().querySelector('input[type=search]')!;
+  const type = async (search: string): Promise<void> => {
+    box().value = search;
+    box().dispatchEvent(new Event('input'));
+    await harness.fixture.whenStable();
+  };
+  const pressed = (): string => element().querySelector('[aria-pressed=true]')!.textContent!.trim();
+  const choose = async (label: 'Tudo' | 'Saídas' | 'Entradas'): Promise<void> => {
+    [...element().querySelectorAll('button')]
+      .find((button) => button.textContent!.trim() === label)!
+      .click();
+    await harness.fixture.whenStable();
+  };
+
   beforeEach(() => {
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(new Date(2026, 11, 15));
@@ -169,5 +183,57 @@ describe('TransactionsPage address', () => {
     expect(asked(request)).toBe('2026-12-01 a 2026-12-31');
     await flush(request);
     expect(location.path()).toBe('/transactions');
+  });
+
+  it('fills the search and the button from the address', async () => {
+    await openLoaded('/transactions?type=EXPENSE&q=lun');
+
+    expect([box().value, pressed()]).toEqual(['lun', 'Saídas']);
+    expect(text()).toContain('Lunch');
+  });
+
+  it('lists everything for a type that does not exist', async () => {
+    await openLoaded('/transactions?type=soon');
+
+    expect(pressed()).toBe('Tudo');
+  });
+
+  it('writes the search and the button in the address, without asking the API again', async () => {
+    await openLoaded();
+
+    await type('lun');
+    await choose('Saídas');
+    expect(location.path()).toBe('/transactions?type=EXPENSE&q=lun');
+
+    await type('');
+    await choose('Tudo');
+    expect(location.path()).toBe('/transactions');
+    // afterEach fails on a request left unanswered.
+    api.expectNone(isList);
+  });
+
+  it('keeps them from month to month', async () => {
+    await openLoaded('/transactions?type=EXPENSE&q=lun');
+
+    await press('Mês anterior');
+
+    expect(location.path()).toBe('/transactions?month=2026-11&type=EXPENSE&q=lun');
+    await flush(expectList());
+  });
+
+  it('adds no step to the history for each letter', async () => {
+    await openLoaded();
+    await press('Mês anterior');
+    await flush(expectList());
+    await type('l');
+    await type('lu');
+    await choose('Saídas');
+
+    location.back();
+    const request = await vi.waitFor(() => expectList());
+
+    expect(location.path()).toBe('/transactions');
+    await flush(request);
+    expect([box().value, pressed()]).toEqual(['', 'Tudo']);
   });
 });

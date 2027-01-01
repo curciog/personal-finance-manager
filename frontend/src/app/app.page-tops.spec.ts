@@ -359,11 +359,11 @@ describe('the top of the pages', () => {
     ['/categories/c1/edit', 'Editar categoria', '/categories'],
     ['/transactions/new', 'Novo lançamento', '/transactions'],
     ['/transactions/t1/edit', 'Editar lançamento', '/transactions'],
-    // The list comes back with the filters and the page it had.
+    // The list comes back with the address it had.
     [
-      '/transactions/new?type=EXPENSE&page=2',
+      '/transactions/new?month=2026-11&type=EXPENSE',
       'Novo lançamento',
-      '/transactions?type=EXPENSE&page=2',
+      '/transactions?month=2026-11&type=EXPENSE',
     ],
     // Sent here by the form of a transaction, it goes back there, as "Cancelar" does.
     ['/accounts/new?returnTo=%2Ftransactions%2Fnew', 'Nova conta', '/transactions/new'],

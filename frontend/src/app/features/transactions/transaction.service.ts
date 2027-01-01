@@ -31,14 +31,10 @@ export interface PageResponse<T> {
   totalPages: number;
 }
 
-// An empty filter is one left out, null or ''.
+// Days like 2026-12-24, both included. One left out does not limit that side.
 export interface TransactionFilters {
-  // Days like 2026-12-24, both included.
-  from?: string | null;
-  to?: string | null;
-  accountId?: string | null;
-  categoryId?: string | null;
-  type?: CategoryType | '' | null;
+  from?: string;
+  to?: string;
 }
 
 // The most the API gives at once.
@@ -62,9 +58,8 @@ export class TransactionService {
     size: number,
     filters: TransactionFilters = {},
   ): Observable<PageResponse<Transaction>> {
-    const filled = Object.entries(filters).filter(([, value]) => value);
     return this.http.get<PageResponse<Transaction>>('/api/v1/transactions', {
-      params: { ...Object.fromEntries(filled), page, size },
+      params: { ...filters, page, size },
     });
   }
 

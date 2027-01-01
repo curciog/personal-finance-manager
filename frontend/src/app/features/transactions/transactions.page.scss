@@ -20,6 +20,62 @@
   text-align: center;
 }
 
+// The chips and the search of the Lazuri kit, one at each end.
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: var(--app-section-gap);
+}
+
+.chips {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 15px;
+  background: color-mix(in srgb, var(--tinta) 6%, transparent);
+}
+
+.chip {
+  height: 38px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--tinta-2);
+  font: inherit;
+  font-weight: 500;
+  cursor: pointer;
+
+  &:hover {
+    color: var(--tinta);
+  }
+
+  // As the screen being shown, in the menu.
+  &[aria-pressed='true'] {
+    background: var(--item-aberto);
+    box-shadow: var(--item-aberto-sombra);
+    color: var(--item-aberto-texto);
+    font-weight: 600;
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--azul);
+    outline-offset: 1px;
+  }
+}
+
+.search {
+  flex: 0 1 280px;
+
+  app-icon {
+    margin: 0 8px 0 12px;
+  }
+}
+
 .totals {
   display: flex;
   flex-wrap: wrap;

@@ -316,8 +316,8 @@ describe('ShellLayout', () => {
 
     it.each([
       ['/', 'Resumo'],
-      ['/transactions?type=EXPENSE&page=2', 'Lançamentos'],
-      ['/transactions?accountId=1', 'Lançamentos'],
+      ['/transactions?month=2026-11&type=EXPENSE', 'Lançamentos'],
+      ['/transactions?q=food', 'Lançamentos'],
       ['/transactions/new', 'Lançamentos'],
       // The three pages of Ajustes, and their forms.
       ['/accounts', 'Ajustes'],
@@ -387,7 +387,7 @@ describe('ShellLayout', () => {
     it.each([
       ['/', 'Resumo'],
       ['/transactions', 'Extrato'],
-      ['/transactions?accountId=1&page=2', 'Extrato'],
+      ['/transactions?month=2026-11&q=food', 'Extrato'],
       ['/transactions/t1/edit', 'Extrato'],
       ['/transactions/new', 'Anotar'],
     ])('marks on %s only the tab "%s"', async (url, tab) => {

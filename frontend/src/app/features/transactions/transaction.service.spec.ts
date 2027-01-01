@@ -39,26 +39,12 @@ describe('TransactionService', () => {
     expect(sentParams()).toEqual({ page: '0', size: '20' });
   });
 
-  it('sends every filled filter', () => {
-    const filters = {
-      from: '2026-12-01',
-      to: '2026-12-31',
-      accountId: 'a1',
-      categoryId: 'c1',
-      type: 'EXPENSE' as const,
-    };
+  it('sends the days it is given', () => {
+    const days = { from: '2026-12-01', to: '2026-12-31' };
 
-    service.list(2, 10, filters).subscribe();
+    service.list(2, 10, days).subscribe();
 
-    expect(sentParams()).toEqual({ ...filters, page: '2', size: '10' });
-  });
-
-  it('leaves out the empty filters', () => {
-    service
-      .list(0, 20, { from: '2026-12-01', to: '', accountId: null, categoryId: undefined, type: '' })
-      .subscribe();
-
-    expect(sentParams()).toEqual({ from: '2026-12-01', page: '0', size: '20' });
+    expect(sentParams()).toEqual({ ...days, page: '2', size: '10' });
   });
 
   describe('all of a filter', () => {

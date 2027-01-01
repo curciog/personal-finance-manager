@@ -299,7 +299,7 @@ describe('TransactionFormPage', () => {
     expect(request.request.body).toEqual(sent);
     request.flush({ ...old, ...sent });
 
-    // Without the filters of the list, which could hide what was just created.
+    // Without the search of the list, which could hide what was just created.
     expect(navigate).toHaveBeenCalledWith(['/transactions'], { queryParamsHandling: '' });
   });
 
@@ -440,7 +440,7 @@ describe('TransactionFormPage', () => {
     page.save();
 
     api.expectOne({ method: 'PUT', url: '/api/v1/transactions/t1' }).flush({ ...old, ...sent });
-    // Still a transaction created here, so the list opens without filters.
+    // Still a transaction created here, so the list opens without a search.
     expect(navigate).toHaveBeenLastCalledWith(['/transactions'], { queryParamsHandling: '' });
   });
 

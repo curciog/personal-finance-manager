@@ -50,7 +50,7 @@ describe('going from the transaction list to the form and back', () => {
     transactionDate: '2026-12-24',
     notes: null,
   };
-  const november = '/transactions?month=2026-11';
+  const november = '/transactions?month=2026-11&type=EXPENSE&q=lun';
   const days = (from: string, to: string) => ({ from, to, page: '0', size: '100' });
   const askedForNovember = days('2026-11-01', '2026-11-30');
   const askedForDecember = days('2026-12-01', '2026-12-31');
@@ -160,7 +160,7 @@ describe('going from the transaction list to the form and back', () => {
   it.each([
     ['a computer', 1280, true],
     ['a phone', 390, false],
-  ])('keeps the month after saving an edit on %s', async (_, width, table) => {
+  ])('keeps the month and the search after saving an edit on %s', async (_, width, table) => {
     screen.resize(width);
     await openList();
     expect(fixture.nativeElement.querySelector('.content table') !== null).toBe(table);
@@ -188,7 +188,7 @@ describe('going from the transaction list to the form and back', () => {
     },
   );
 
-  it('deletes from the form of a phone and returns to the filtered page', async () => {
+  it('deletes from the form of a phone and returns to the same list', async () => {
     await openFormOnPhone();
 
     await deleteLunch();
@@ -218,7 +218,7 @@ describe('going from the transaction list to the form and back', () => {
   it.each([
     ['Editar', true],
     ['Novo lançamento', false],
-  ])('keeps the month on Cancel, after %s', async (link, edited) => {
+  ])('keeps the month and the search on Cancel, after %s', async (link, edited) => {
     await openList();
     await inPage(link);
     await receiveForm(edited);
@@ -255,8 +255,8 @@ describe('going from the transaction list to the form and back', () => {
     expect(location.path()).toBe(november);
   });
 
-  it('keeps the month on the way back from a transaction that is gone', async () => {
-    await open('/transactions/t9/edit?month=2026-11');
+  it('keeps the month and the search on the way back from a transaction that is gone', async () => {
+    await open('/transactions/t9/edit?month=2026-11&type=EXPENSE&q=lun');
     await receiveNames();
     (await request('/api/v1/transactions/t9')).flush(null, {
       status: 404,
@@ -290,7 +290,7 @@ describe('going from the transaction list to the form and back', () => {
     await edit(false);
     await receiveForm(true);
   };
-  const form = '/transactions/t1/edit?month=2026-11';
+  const form = '/transactions/t1/edit?month=2026-11&type=EXPENSE&q=lun';
 
   it.each([
     ['a computer', 1280, 'app-sidebar'],

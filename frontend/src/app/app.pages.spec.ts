@@ -191,7 +191,7 @@ describe('identifying the pages', () => {
   });
 
   // Material fills its fields unless told otherwise, and no style can tell it.
-  it.each(['/accounts/new', '/categories/new', '/settings'])(
+  it.each(['/accounts/new', '/categories/new', '/transactions', '/settings'])(
     'gives an outline to every field of %s',
     async (url) => {
       await signedIn(url);

@@ -41,7 +41,7 @@
       <ng-container *ngTemplateOutlet="summary" />
     </div>
   }
-  <!-- The forms keep the month in their address, to come back to it. -->
+  <!-- The forms keep the address of the list, to come back to it. -->
   <a mat-flat-button class="anota" routerLink="/transactions/new" queryParamsHandling="preserve">
     Novo lançamento
   </a>
@@ -50,6 +50,34 @@
 @if (smallScreen()) {
   <ng-container *ngTemplateOutlet="summary" />
 }
+
+<!-- Always shown, so that what is looked for can be changed whatever the list says. -->
+<div class="filters">
+  <div class="chips" role="group" aria-label="Mostrar">
+    @for (option of types; track option.type) {
+      <button
+        type="button"
+        class="chip"
+        [attr.aria-pressed]="type() === option.type"
+        (click)="setType(option.type)"
+      >
+        {{ option.label }}
+      </button>
+    }
+  </div>
+  <mat-form-field class="search" subscriptSizing="dynamic">
+    <mat-label>Buscar</mat-label>
+    <app-icon matIconPrefix name="search" [size]="20" />
+    <input
+      matInput
+      type="search"
+      autocomplete="off"
+      #box
+      [value]="search()"
+      (input)="setSearch(box.value)"
+    />
+  </mat-form-field>
+</div>
 
 @if (status() === 'loading') {
   <div class="message">
@@ -63,6 +91,12 @@
 } @else if (rows().length === 0) {
   <div class="message">
     <p>Nenhum lançamento neste mês. Anote em Novo lançamento.</p>
+  </div>
+} @else if (listed().length === 0) {
+  <div class="message" role="status">
+    <p>Nenhum lançamento de {{ month() | date: 'MMMM' }} combina com essa busca.</p>
+    <!-- The button goes away with the message, so the focus goes to the search. -->
+    <button mat-button type="button" (click)="clearSearch(); box.focus()">Limpar busca</button>
   </div>
 } @else if (smallScreen()) {
   <!-- The day is written once, above what happened in it. -->
@@ -98,7 +132,7 @@
   }
 } @else {
   <div class="table">
-    <table mat-table [dataSource]="rows()">
+    <table mat-table [dataSource]="listed()">
       <ng-container matColumnDef="date">
         <th mat-header-cell *matHeaderCellDef>Data</th>
         <td mat-cell *matCellDef="let row" class="date">{{ row.transactionDate | date }}</td>
