@@ -116,7 +116,7 @@ describe('DashboardPage for someone who is starting', () => {
     await fixture.whenStable();
 
     expect(find('form')).toBeNull();
-    expect(text()).toContain('O resumo não carregou.');
+    expect(text()).toContain('Não deu para carregar suas contas.');
   });
 
   it('shows neither zeros nor a welcome before the answer', () => {
@@ -149,7 +149,7 @@ describe('DashboardPage for someone who is starting', () => {
 
     dashboard().flush(null, failure);
     await fixture.whenStable();
-    expect(text()).toContain('O resumo não carregou.');
+    expect(text()).toContain('Não deu para carregar suas contas.');
     expect(linkTo('Anotar o primeiro lançamento')).toBe('/transactions/new');
   });
 
@@ -169,7 +169,7 @@ describe('DashboardPage for someone who is starting', () => {
     recent().flush(null, failure);
     await fixture.whenStable();
 
-    expect(text()).toContain('O resumo não carregou.');
+    expect(text()).toContain('Não deu para carregar suas contas.');
     expect(text()).not.toContain(welcome);
     expect(find('app-first-account')).toBeNull();
     expect(linkTo('Anotar o primeiro lançamento')).toBeUndefined();

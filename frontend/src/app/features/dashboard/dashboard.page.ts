@@ -21,6 +21,7 @@ import { MonthlyTotalsCard } from './monthly-totals.card';
 import { RecentTransactionsCard } from './recent-transactions.card';
 import { IconComponent } from '../../shared/icon.component';
 import { InitialComponent } from '../../shared/initial.component';
+import { LoadFailureComponent } from '../../shared/load-failure.component';
 import { PageHeaderComponent } from '../../shared/page-header.component';
 import { injectSmallScreen } from '../../shared/small-screen';
 
@@ -50,6 +51,7 @@ type Missing = 'account' | 'transaction' | 'nothing';
     MatCardModule,
     IconComponent,
     InitialComponent,
+    LoadFailureComponent,
     MatProgressSpinnerModule,
     ExpensesByCategoryCard,
     FirstAccountComponent,
@@ -125,7 +127,7 @@ export class DashboardPage {
     );
   }
 
-  // Only the buttons call this, and they are enabled once the month is known.
+  // Only the buttons call this, and they are there once the month is known.
   changeMonth(by: -1 | 1): void {
     this.month.set(shiftMonth(this.month()!, by));
     this.load();

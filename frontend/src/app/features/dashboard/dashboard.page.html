@@ -16,29 +16,25 @@
   </app-first-account>
 } @else {
   <app-page-header heading="Resumo">
-    <!-- Always on screen. Until the API names the current month there is none to move from. -->
-    <div class="months">
-      <button
-        mat-icon-button
-        type="button"
-        aria-label="Mês anterior"
-        [disabled]="!month()"
-        (click)="changeMonth(-1)"
-      >
-        <app-icon name="previous" [size]="smallScreen() ? 20 : 16" />
-      </button>
-      <span class="month" aria-live="polite">{{ month() | date: 'MMMM yyyy' | titlecase }}</span>
-      <!-- The months ahead would come with zeros. -->
-      <button
-        mat-icon-button
-        type="button"
-        aria-label="Próximo mês"
-        [disabled]="month() === currentMonth()"
-        (click)="changeMonth(1)"
-      >
-        <app-icon name="next" [size]="smallScreen() ? 20 : 16" />
-      </button>
-    </div>
+    <!-- Until the API names the current month there is none to show, nor to move from. -->
+    @if (month()) {
+      <div class="months">
+        <button mat-icon-button type="button" aria-label="Mês anterior" (click)="changeMonth(-1)">
+          <app-icon name="previous" [size]="smallScreen() ? 20 : 16" />
+        </button>
+        <span class="month" aria-live="polite">{{ month() | date: 'MMMM yyyy' | titlecase }}</span>
+        <!-- The months ahead would come with zeros. -->
+        <button
+          mat-icon-button
+          type="button"
+          aria-label="Próximo mês"
+          [disabled]="month() === currentMonth()"
+          (click)="changeMonth(1)"
+        >
+          <app-icon name="next" [size]="smallScreen() ? 20 : 16" />
+        </button>
+      </div>
+    }
     <ng-container *ngTemplateOutlet="settings" />
   </app-page-header>
 
@@ -61,10 +57,7 @@
       <mat-spinner diameter="40" aria-label="Carregando o resumo" />
     </div>
   } @else if (status() === 'error') {
-    <div class="message" role="alert">
-      <p>O resumo não carregou.</p>
-      <button mat-flat-button type="button" (click)="load()">Tentar de novo</button>
-    </div>
+    <app-load-failure (retry)="load()" />
   } @else if (dashboard(); as data) {
     <dl class="totals">
       <div>

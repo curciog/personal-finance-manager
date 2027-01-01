@@ -1,14 +1,13 @@
 import { Component, inject, signal } from '@angular/core';
-import { MatButtonModule } from '@angular/material/button';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { ActivatedRoute, Router } from '@angular/router';
 import { appUrl } from '../../core/auth/return-url';
-import { LoadFailureDrawing } from './load-failure.drawing';
+import { LoadFailureComponent } from '../../shared/load-failure.component';
 
 // Shown by the guard when the session cannot be checked because the service is failing.
 @Component({
   selector: 'app-unreachable-page',
-  imports: [MatButtonModule, MatProgressSpinnerModule, LoadFailureDrawing],
+  imports: [MatProgressSpinnerModule, LoadFailureComponent],
   templateUrl: './unreachable.page.html',
   styleUrl: './unreachable.page.scss',
 })

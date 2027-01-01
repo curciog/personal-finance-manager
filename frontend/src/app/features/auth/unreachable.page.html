@@ -2,11 +2,6 @@
   @if (retrying()) {
     <mat-spinner diameter="40" aria-label="Tentando de novo" />
   } @else {
-    <div class="message" role="alert">
-      <app-load-failure-drawing />
-      <h1>Não deu para carregar</h1>
-      <p>Pode ser a internet. O que você já anotou continua guardado.</p>
-      <button mat-flat-button type="button" (click)="retry()">Tentar de novo</button>
-    </div>
+    <app-load-failure [headingLevel]="1" (retry)="retry()" />
   }
 </main>

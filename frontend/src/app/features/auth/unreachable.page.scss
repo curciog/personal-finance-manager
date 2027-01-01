@@ -9,23 +9,7 @@ main {
   text-align: center;
 }
 
-.message {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 12px;
-}
-
-h1 {
-  margin: 12px 0 0;
-  font-family: var(--titulo);
-  font-size: 28px;
-  // The height of the body text, which it would get, piles up the lines of a title that wraps.
-  line-height: 34px;
-  letter-spacing: -0.01em;
-  text-wrap: balance;
-}
-
-p {
-  margin: 0 0 4px;
+app-load-failure {
+  width: 100%;
+  max-width: 640px;
 }

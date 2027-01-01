@@ -181,14 +181,14 @@ describe('DashboardPage', () => {
 
   it('shows an error, without totals, and loads again on Try again', async () => {
     await failFirst();
-    expect(text()).toContain('O resumo não carregou.');
+    expect(text()).toContain('Não deu para carregar suas contas.');
     expect(totals()).toEqual([]);
 
     fixture.nativeElement.querySelector('[role=alert] button').click();
     await receive();
 
     expect(amounts()[0]).toBe('R$\u00a01.234,56');
-    expect(text()).not.toContain('O resumo não carregou.');
+    expect(text()).not.toContain('Não deu para carregar suas contas.');
   });
 
   it('keeps the recent transactions, without asking again, when the month changes', async () => {
@@ -443,23 +443,21 @@ describe('DashboardPage', () => {
       expect(monthButton('Próximo mês').disabled).toBe(false);
     });
 
-    it('keeps the buttons on screen, disabled, after a first load that failed', async () => {
-      const buttons = (): (boolean | undefined)[] => [
-        monthButton('Mês anterior')?.disabled,
-        monthButton('Próximo mês')?.disabled,
-      ];
+    it('has no month or arrows until the API names one, after a first load that failed', async () => {
       await failFirst();
-      expect(buttons()).toEqual([true, true]);
-      expect(monthName()).toBe('');
+      expect(find('.months')).toBeNull();
 
-      fixture.nativeElement.querySelector('[role=alert] button').click();
+      find('[role=alert] button')!.click();
       fixture.detectChanges();
       // Trying again is not a first load: the page stays.
       expect(find('app-dashboard-loading')).toBeNull();
       expect(find('mat-spinner')).not.toBeNull();
 
       await receive();
-      expect(buttons()).toEqual([false, true]);
+      expect([monthButton('Mês anterior').disabled, monthButton('Próximo mês').disabled]).toEqual([
+        false,
+        true,
+      ]);
       expect(monthName()).toBe('Dezembro 2026');
     });
   });
