@@ -1,42 +1,39 @@
-import { Component, inject } from '@angular/core';
+import { Component, viewChild } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
-import { MatIconModule } from '@angular/material/icon';
-import { MatListModule } from '@angular/material/list';
-import { MatSidenavModule } from '@angular/material/sidenav';
-import { MatSnackBar } from '@angular/material/snack-bar';
-import { MatToolbarModule } from '@angular/material/toolbar';
-import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
-import { AuthService } from '../core/auth/auth.service';
-import { SIGNED_OUT } from '../core/auth/return-url';
-import { injectSmallScreen } from '../shared/small-screen';
+import { MAT_FORM_FIELD_DEFAULT_OPTIONS } from '@angular/material/form-field';
+import { MatSidenav, MatSidenavModule } from '@angular/material/sidenav';
+import { RouterOutlet } from '@angular/router';
+import { injectSignOut } from '../core/auth/sign-out';
+import { injectDrawerScreen, injectSmallScreen } from '../shared/small-screen';
+import { SidebarComponent } from './sidebar.component';
+import { TabsComponent } from './tabs.component';
+import { IconComponent } from '../shared/icon.component';
 
 @Component({
   selector: 'app-shell',
   imports: [
-    RouterLink,
-    RouterLinkActive,
     RouterOutlet,
     MatButtonModule,
-    MatIconModule,
-    MatListModule,
+    IconComponent,
     MatSidenavModule,
-    MatToolbarModule,
+    SidebarComponent,
+    TabsComponent,
   ],
+  // Every field of the pages inside with an outline; the rest of its look is in styles.scss. Here,
+  // and not in app.config.ts, which would have the fields loaded before the sign-in screen.
+  providers: [{ provide: MAT_FORM_FIELD_DEFAULT_OPTIONS, useValue: { appearance: 'outline' } }],
   templateUrl: './shell.layout.html',
   styleUrl: './shell.layout.scss',
 })
 export class ShellLayout {
-  readonly auth = inject(AuthService);
-  private readonly router = inject(Router);
-  private readonly snackBar = inject(MatSnackBar);
+  private readonly drawer = viewChild(MatSidenav);
 
+  readonly logout = injectSignOut();
   readonly isMobile = injectSmallScreen();
+  // The menu lies over the page, on a phone too, instead of staying beside it.
+  readonly isDrawer = injectDrawerScreen();
 
-  logout(): void {
-    this.auth.logout().subscribe({
-      next: () => this.router.navigate(['/login'], { info: SIGNED_OUT }),
-      error: () =>
-        this.snackBar.open('Could not sign out. Please try again.', 'Close', { duration: 5000 }),
-    });
+  openDrawer(): void {
+    void this.drawer()?.open();
   }
 }

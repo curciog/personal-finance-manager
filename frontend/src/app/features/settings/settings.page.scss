@@ -1,5 +1,7 @@
-h1 {
-  margin: 0 0 var(--app-section-gap);
+// The tabs, the title and what is below them end on the same line.
+:host {
+  display: block;
+  max-width: var(--app-list-width);
 }
 
 dl {
@@ -17,11 +19,20 @@ dd {
   font: var(--mat-sys-body-large);
 }
 
+.sign-out {
+  margin-top: var(--app-section-gap);
+}
+
+// Material spaces only its own icons from the text of a button.
+.sign-out app-icon {
+  margin-right: 8px;
+}
+
 form {
   display: flex;
   flex-direction: column;
   gap: 16px;
-  max-width: 400px;
+  max-width: var(--app-form-width);
 }
 
 .error {

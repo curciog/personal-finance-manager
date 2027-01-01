@@ -2,57 +2,48 @@
   display: flex;
   flex-direction: column;
   height: 100dvh;
-}
-
-.header {
-  gap: 8px;
-  border-bottom: 1px solid var(--mat-sys-outline-variant);
-}
-
-.spacer {
-  flex: 1;
-}
-
-// The way to the settings. A long name is cut short instead of pushing the sign out button off the
-// screen.
-.user {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  padding: 8px;
-  border-radius: 8px;
-  color: inherit;
-  font-size: 14px;
-  text-decoration: none;
-
-  &:hover {
-    text-decoration: underline;
-  }
-}
-
-// Room for the title, the name and both buttons on a phone.
-@media (max-width: 768px) {
-  .header {
-    gap: 4px;
-    padding: 0 8px;
-  }
+  // Clear of the notch of an iPhone held sideways, which viewport-fit=cover lets the page under.
+  padding: 0 env(safe-area-inset-right) 0 env(safe-area-inset-left);
+  box-sizing: border-box;
 }
 
 .container {
   flex: 1;
 }
 
+// The sidebar goes from the top to the bottom, with square corners.
 mat-sidenav {
-  width: 240px;
+  width: 248px;
+  border-radius: 0;
+
+  // Over the page it is a little wider, with the shadow of the Lápis kit.
+  &.overlaid {
+    width: 264px;
+    box-shadow: 4px 0 12px rgba(27, 26, 31, 0.05);
+  }
 }
 
+// Takes the space above the title, with the icon in line with the text of the page.
+.open-menu {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: -16px 0 8px -10px;
+}
+
+// The padding counts inside the height that Material gives it, or the end of a page would be cut off,
+// below the window or under the tabs.
 .content {
+  box-sizing: border-box;
   padding: 32px;
 }
 
-// Less at the sides on a phone, where the width is short. Stays after the rule it overrides.
+// Less at the sides on a phone, where the width is short, and nothing above the top of the page,
+// which stays there while it scrolls. Stays after the rule it overrides.
 @media (max-width: 768px) {
   .content {
-    padding: 24px 16px;
+    padding: 0 16px 24px;
+    // What gets the focus is scrolled to below the top, and not behind it.
+    scroll-padding-top: 76px;
   }
 }

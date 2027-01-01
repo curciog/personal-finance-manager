@@ -1,27 +1,17 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, inject, signal } from '@angular/core';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { MatButtonModule } from '@angular/material/button';
-import { MatCardModule } from '@angular/material/card';
-import { MatFormFieldModule } from '@angular/material/form-field';
-import { MatInputModule } from '@angular/material/input';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { AuthService } from '../../core/auth/auth.service';
-import { BrandComponent } from '../../shared/brand.component';
 import { appUrl } from '../../core/auth/return-url';
 import { tooManyAttemptsMessage } from '../../core/auth/too-many-attempts';
+import { EmailFieldComponent } from './email-field.component';
+import { injectFieldMistakes } from './field-mistakes';
+import { SignInLayout } from './sign-in.layout';
 
 @Component({
   selector: 'app-login-page',
-  imports: [
-    ReactiveFormsModule,
-    RouterLink,
-    BrandComponent,
-    MatButtonModule,
-    MatCardModule,
-    MatFormFieldModule,
-    MatInputModule,
-  ],
+  imports: [ReactiveFormsModule, RouterLink, SignInLayout, EmailFieldComponent],
   templateUrl: './login.page.html',
   styleUrl: './login.page.scss',
 })
@@ -34,12 +24,17 @@ export class LoginPage {
     email: ['', [Validators.required, Validators.email]],
     password: ['', Validators.required],
   });
+  readonly mistakes = injectFieldMistakes(this.form);
   readonly loading = signal(false);
+  readonly passwordShown = signal(false);
   readonly errorMessage = signal('');
 
   submit(): void {
-    if (this.form.invalid || this.loading()) {
-      this.form.markAllAsTouched();
+    if (this.loading()) {
+      return;
+    }
+    if (this.form.invalid) {
+      this.mistakes.showAll();
       return;
     }
     this.loading.set(true);
@@ -52,10 +47,10 @@ export class LoginPage {
         this.loading.set(false);
         this.errorMessage.set(
           error.status === 401
-            ? 'Invalid email or password.'
+            ? 'E-mail ou senha não conferem. Tente de novo.'
             : error.status === 429
               ? tooManyAttemptsMessage(error)
-              : 'Something went wrong. Please try again.',
+              : 'Algo deu errado. Tente de novo.',
         );
       },
     });
@@ -67,7 +62,7 @@ export class LoginPage {
     const opened = await this.router.navigateByUrl(asked).catch(() => false);
     if (!opened) {
       this.loading.set(false);
-      this.errorMessage.set('Signed in, but the page could not be opened. Please reload.');
+      this.errorMessage.set('Você entrou, mas a página não abriu. Recarregue a página.');
     }
   }
 }

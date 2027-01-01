@@ -4,6 +4,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { provideRouter } from '@angular/router';
 import { fakeScreen } from '../../shared/screen.fake';
+import { smallScreenList } from '../../shared/small-screen-list.fake';
 import { Account } from './account.service';
 import { AccountsPage } from './accounts.page';
 
@@ -31,7 +32,10 @@ describe('AccountsPage', () => {
   ];
 
   const links = (): string[] =>
-    [...fixture.nativeElement.querySelectorAll('a')].map((link) => link.getAttribute('href'));
+    // Those of the page itself, without the tabs to the other pages of Ajustes.
+    [...fixture.nativeElement.querySelectorAll('a')]
+      .filter((link) => !link.closest('app-settings-tabs'))
+      .map((link) => link.getAttribute('href'));
 
   const receiveAccounts = async (accounts: Account[]): Promise<void> => {
     api.expectOne('/api/v1/accounts').flush(accounts);
@@ -55,12 +59,7 @@ describe('AccountsPage', () => {
   afterEach(() => api.verify());
 
   describe('on a small screen', () => {
-    const items = (): HTMLElement[] => [...fixture.nativeElement.querySelectorAll('li')];
-    const parts = (item: HTMLElement, selector: string): string[] =>
-      [...item.querySelectorAll(selector)].map((part) =>
-        part.textContent!.replace(/\s+/g, ' ').trim(),
-      );
-    const table = (): HTMLElement | null => fixture.nativeElement.querySelector('table');
+    const { items, parts, table } = smallScreenList(() => fixture);
 
     beforeEach(() => screen.resize(390));
 
@@ -69,18 +68,14 @@ describe('AccountsPage', () => {
 
       expect(table()).toBeNull();
       expect(items().map((item) => item.parentElement!.tagName)).toEqual(['UL', 'UL']);
-      expect(parts(items()[0], '.main > *')).toEqual(['Wallet', 'Current balance: R$1,234.56']);
-      expect(parts(items()[0], '.details > *')).toEqual([
-        'Cash',
-        'Initial balance: R$10.50',
-        'Active',
+      expect(parts(items()[0], '.main > *')).toEqual(['Wallet', 'Saldo hoje: R$ 1.234,56']);
+      expect(parts(items()[0], '.details > *')).toEqual(['Dinheiro', 'Saldo inicial: R$ 10,50']);
+      expect(parts(items()[1], '.main > *')).toEqual([
+        'Savings Arquivada',
+        'Saldo hoje: -R$ 20,00',
       ]);
-      expect(parts(items()[1], '.main > *')).toEqual(['Savings', 'Current balance: -R$20.00']);
-      expect(parts(items()[1], '.details > *')).toEqual([
-        'Savings',
-        'Initial balance: R$10.50',
-        'Inactive',
-      ]);
+      expect(parts(items()[1], '.details > *')).toEqual(['Poupança', 'Saldo inicial: R$ 10,50']);
+      expect(items().map((item) => item.classList.contains('archived'))).toEqual([false, true]);
     });
 
     it('keeps the description with the name', async () => {
@@ -98,8 +93,9 @@ describe('AccountsPage', () => {
       api.expectOne('/api/v1/accounts/1/deactivate').flush({ ...wallet, active: false });
       await fixture.whenStable();
 
-      expect(parts(items()[0], '.details > *')).toContain('Inactive');
-      expect(parts(items()[0], '.item-actions > *')).toEqual(['Edit', 'Reactivate']);
+      // Archived like the other one, it keeps its place before it.
+      expect(parts(items()[0], '.mark')).toEqual(['Arquivada']);
+      expect(parts(items()[0], '.item-actions > *')).toEqual(['Editar', 'Voltar a usar']);
     });
 
     it.each([
@@ -119,11 +115,64 @@ describe('AccountsPage', () => {
 
     expect(rows().length).toBe(2);
     expect(rows()[0]).toContain('Wallet');
-    expect(rows()[0]).toContain('Cash');
-    expect(rows()[0]).toContain('R$10.50');
-    expect(rows()[0]).toContain('Active');
+    expect(rows()[0]).toContain('Dinheiro');
+    expect(rows()[0]).toContain('R$\u00a010,50');
+    expect(rows()[0]).not.toContain('Arquivada');
     expect(rows()[1]).toContain('Savings');
-    expect(rows()[1]).toContain('Inactive');
+    expect(rows()[1]).toContain('Poupança');
+    expect(rows()[1]).toContain('Arquivada');
+  });
+
+  it.each([
+    ['a table', 1280, 'tbody tr', '.one-line'],
+    ['a list', 390, 'li', '.name'],
+  ])('puts the archived accounts at the end of %s', async (_, width, row, name) => {
+    screen.resize(width);
+    const old: Account = { ...savings, id: '3', name: 'Attic' };
+    const bank: Account = { ...wallet, id: '4', name: 'Bank' };
+    // By name, as the API sends them.
+    await receiveAccounts([old, bank, savings, wallet]);
+
+    const found = [...fixture.nativeElement.querySelectorAll(row)] as HTMLElement[];
+    expect(
+      found.map((item) => [
+        item.querySelector(name)!.textContent!.replace('Arquivada', '').trim(),
+        item.classList.contains('archived'),
+        item.querySelector('.mark')?.textContent!.trim(),
+      ]),
+    ).toEqual([
+      ['Bank', false, undefined],
+      ['Wallet', false, undefined],
+      ['Attic', true, 'Arquivada'],
+      ['Savings', true, 'Arquivada'],
+    ]);
+  });
+
+  it('moves an account to the end once it is archived', async () => {
+    const bank: Account = { ...wallet, id: '4', name: 'Bank' };
+    await receiveAccounts([bank, wallet]);
+
+    buttons()[0].click();
+    api.expectOne('/api/v1/accounts/4/deactivate').flush({ ...bank, active: false });
+    await fixture.whenStable();
+
+    expect(rows()[0]).toContain('Wallet');
+    expect(rows()[1]).toContain('Bank');
+    expect(rows()[1]).toContain('Arquivada');
+  });
+
+  it('has no column for what is in use or archived', async () => {
+    await receiveAccounts([wallet, savings]);
+
+    const titles = [...fixture.nativeElement.querySelectorAll('th')] as HTMLElement[];
+    expect(titles.map((title) => title.textContent!.trim())).toEqual([
+      'Nome',
+      'Tipo',
+      'Saldo inicial',
+      'Saldo hoje',
+      'Ações',
+    ]);
+    expect(text()).not.toContain('Em uso');
   });
 
   it('shows the current balance in the column after the initial balance', async () => {
@@ -131,16 +180,22 @@ describe('AccountsPage', () => {
     const cells = (selector: string): string[] =>
       [...fixture.nativeElement.querySelectorAll(selector)].map((cell) => cell.textContent.trim());
 
-    expect(cells('th').slice(2, 4)).toEqual(['Initial balance', 'Current balance']);
-    expect(cells('tbody tr:nth-child(1) td').slice(2, 4)).toEqual(['R$10.50', 'R$1,234.56']);
-    expect(cells('tbody tr:nth-child(2) td').slice(2, 4)).toEqual(['R$10.50', '-R$20.00']);
+    expect(cells('th').slice(2, 4)).toEqual(['Saldo inicial', 'Saldo hoje']);
+    expect(cells('tbody tr:nth-child(1) td').slice(2, 4)).toEqual([
+      'R$\u00a010,50',
+      'R$\u00a01.234,56',
+    ]);
+    expect(cells('tbody tr:nth-child(2) td').slice(2, 4)).toEqual([
+      'R$\u00a010,50',
+      '-R$\u00a020,00',
+    ]);
   });
 
   it('shows a message when there are no accounts', async () => {
     await receiveAccounts([]);
 
-    expect(text()).toContain('You do not have any accounts yet.');
-    expect(text()).not.toContain('Could not load your accounts.');
+    expect(text()).toContain('Nenhuma conta ainda. Comece pelo banco que você mais usa.');
+    expect(text()).not.toContain('As contas não carregaram.');
   });
 
   it.each([
@@ -162,8 +217,8 @@ describe('AccountsPage', () => {
     api.expectOne('/api/v1/accounts').flush(null, { status: 500, statusText: 'Server Error' });
     await fixture.whenStable();
 
-    expect(text()).toContain('Could not load your accounts.');
-    expect(text()).not.toContain('You do not have any accounts yet.');
+    expect(text()).toContain('As contas não carregaram.');
+    expect(text()).not.toContain('Nenhuma conta ainda. Comece pelo banco que você mais usa.');
   });
 
   it('sends only one request when the button is clicked twice', async () => {
@@ -191,8 +246,8 @@ describe('AccountsPage', () => {
     api.expectOne('/api/v1/accounts/1/deactivate').flush({ ...wallet, active: false });
     await fixture.whenStable();
 
-    expect(rows()[0]).toContain('Inactive');
-    expect(rows()[0]).toContain('Reactivate');
+    expect(rows()[0]).toContain('Arquivada');
+    expect(rows()[0]).toContain('Voltar a usar');
     expect(rows()[1]).toBe(savingsRow);
     expect(buttons().map((button) => button.disabled)).toEqual([false, false]);
   });
@@ -207,8 +262,8 @@ describe('AccountsPage', () => {
     await fixture.whenStable();
 
     expect(openSnackBar).toHaveBeenCalledWith(
-      'Could not reactivate the account. Please try again.',
-      'Close',
+      'A conta não voltou para a lista. Tente de novo.',
+      'Fechar',
       { duration: 5000 },
     );
     expect(fixture.componentInstance.accounts()).toEqual([wallet, savings]);

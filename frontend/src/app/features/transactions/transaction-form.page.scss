@@ -24,5 +24,11 @@ form {
   display: flex;
   flex-direction: column;
   gap: 8px;
-  max-width: 400px;
+  max-width: var(--app-form-width);
+}
+
+// Apart from Save and Cancel, not to be touched by mistake.
+.delete {
+  margin-top: 16px;
+  --mat-button-text-label-text-color: var(--mat-sys-error);
 }

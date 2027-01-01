@@ -1,8 +1,9 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { TestBed } from '@angular/core/testing';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { RegisterPage } from './register.page';
+import { itDoesWhatBothScreensDo, signInScreen } from './sign-in-screen.fake';
 
 describe('RegisterPage', () => {
   let page: RegisterPage;
@@ -18,7 +19,14 @@ describe('RegisterPage', () => {
     api = TestBed.inject(HttpTestingController);
   });
 
-  afterEach(() => api.verify());
+  afterEach(() => {
+    // A failed check must not leave the test module behind for the next test.
+    try {
+      api.verify();
+    } finally {
+      TestBed.resetTestingModule();
+    }
+  });
 
   it('sends only one request when submitted twice', () => {
     page.form.setValue(data);
@@ -34,7 +42,9 @@ describe('RegisterPage', () => {
 
     api.expectOne('/api/v1/auth/register').flush(null, { status: 500, statusText: 'Server Error' });
 
-    expect(page.errorMessage()).toBe('Could not reach the service. Please try again later.');
+    expect(page.errorMessage()).toBe(
+      'Não foi possível falar com o serviço. Tente de novo daqui a pouco.',
+    );
   });
 
   it('says how long to wait after too many attempts', () => {
@@ -47,7 +57,7 @@ describe('RegisterPage', () => {
       headers: { 'Retry-After': '3600' },
     });
 
-    expect(page.errorMessage()).toBe('Too many attempts. Try again in 60 minutes.');
+    expect(page.errorMessage()).toBe('Muitas tentativas. Tente de novo em 60 minutos.');
   });
 
   it('puts the wait on the screen after too many attempts', async () => {
@@ -65,7 +75,7 @@ describe('RegisterPage', () => {
     await fixture.whenStable();
 
     expect(element.querySelector('[role="alert"]')?.textContent?.trim()).toBe(
-      'Too many attempts. Try again in 60 minutes.',
+      'Muitas tentativas. Tente de novo em 60 minutos.',
     );
   });
 
@@ -84,12 +94,22 @@ describe('RegisterPage', () => {
       );
     await fixture.whenStable();
 
-    expect(element.querySelector('mat-error')?.textContent?.trim()).toBe(
-      'This password is too common. Choose another one.',
-    );
+    // Sent without the field ever being left, as with Enter, and the error still shows.
+    const help = element.querySelector('#password-help')!;
+    expect(help.textContent!.trim()).toBe('Essa senha é muito comum. Escolha outra.');
+    expect(help.closest('.field')!.classList).toContain('wrong');
+    expect(document.activeElement).toBe(element.querySelector('#password'));
     expect(element.querySelector('[role="alert"]')).toBeNull();
 
-    fixture.componentInstance.form.controls.password.setValue('another-password');
+    const password = element.querySelector<HTMLInputElement>('#password')!;
+    const typed = async (value: string): Promise<[string, boolean]> => {
+      password.value = value;
+      password.dispatchEvent(new Event('input'));
+      await fixture.whenStable();
+      return [help.textContent!.trim(), help.closest('.field')!.classList.contains('wrong')];
+    };
+    expect(await typed('abc')).toEqual(['Use pelo menos 8 caracteres. Faltam 5.', true]);
+    expect(await typed('another-password')).toEqual(['Use pelo menos 8 caracteres.', false]);
     expect(fixture.componentInstance.form.valid).toBe(true);
   });
 
@@ -104,9 +124,7 @@ describe('RegisterPage', () => {
         { status: 400, statusText: 'Bad Request' },
       );
 
-    expect(page.errorMessage()).toBe(
-      'Could not create your account. Check the data and try again.',
-    );
+    expect(page.errorMessage()).toBe('A conta não foi criada. Confira os dados e tente de novo.');
   });
 
   it.each([
@@ -127,7 +145,213 @@ describe('RegisterPage', () => {
 
     await vi.waitFor(() => expect(page.loading()).toBe(false));
     expect(page.errorMessage()).toBe(
-      'Account created, but the page could not be opened. Please reload and sign in.',
+      'Conta criada, mas a página não abriu. Recarregue a página e entre.',
     );
+  });
+
+  describe('the screen', () => {
+    let fixture: ComponentFixture<RegisterPage>;
+    let element: HTMLElement;
+
+    beforeEach(async () => {
+      fixture = TestBed.createComponent(RegisterPage);
+      element = fixture.nativeElement;
+      await fixture.whenStable();
+    });
+
+    const { text, input, labels, links, type, leave, focused, send, field } = signInScreen(
+      () => fixture,
+    );
+
+    itDoesWhatBothScreensDo(() => fixture, {
+      url: '/api/v1/auth/register',
+      filled: { name: 'Ana', email: 'ana@example.com', password: 'password123' },
+      autocomplete: 'new-password',
+    });
+
+    it('has the texts and the three fields that were asked for', () => {
+      expect(text('main h1')).toBe('Vamos começar');
+      expect(text('.lead')).toBe('Três campos e você já pode anotar.');
+      expect(labels()).toEqual([
+        ['Seu nome ou apelido', 'name'],
+        ['E-mail', 'email'],
+        ['Senha', 'password'],
+      ]);
+      expect(text('.other')).toBe('Já usa o Lápis? Entrar');
+      expect(links()).toEqual([['Entrar', '/login']]);
+    });
+
+    const rule = 'Use pelo menos 8 caracteres.';
+
+    it.each([
+      ['', rule],
+      ['a', `${rule} Faltam 7.`],
+      ['abcde', `${rule} Faltam 3.`],
+      ['abcdefg', `${rule} Falta 1.`],
+      ['abcdefgh', rule],
+    ])('counts what is missing of "%s", without marking it while typed', async (typed, said) => {
+      input('password').focus();
+      type('password', typed);
+      await fixture.whenStable();
+
+      expect(field('password')).toEqual([false, 'false', said]);
+    });
+
+    it('marks a short password once the field is left, "Mostrar" included', async () => {
+      const reveal = element.querySelector<HTMLButtonElement>('.reveal')!;
+      input('password').focus();
+      type('password', 'abcde');
+
+      reveal.focus();
+      await fixture.whenStable();
+      expect(field('password')[0]).toBe(false);
+
+      reveal.blur();
+      await fixture.whenStable();
+      expect(field('password')).toEqual([true, 'true', `${rule} Faltam 3.`]);
+    });
+
+    it('says nothing of a field that is left empty', async () => {
+      for (const id of ['name', 'email', 'password']) {
+        await leave(id);
+        expect(field(id).slice(0, 2)).toEqual([false, 'false']);
+      }
+    });
+
+    it('marks every wrong field when sent, and puts the cursor in the first one', async () => {
+      await send();
+
+      expect(field('name')).toEqual([true, 'true', 'Escreva o seu nome.']);
+      expect(field('email')[0]).toBe(true);
+      expect(field('password')[0]).toBe(true);
+      expect(focused()).toBe('name');
+      for (const id of ['name', 'email', 'password']) {
+        const help = input(id).closest('.control')!.nextElementSibling;
+        expect(help!.id).toBe(input(id).getAttribute('aria-describedby'));
+      }
+
+      type('name', 'Ana');
+      await send();
+      expect(focused()).toBe('email');
+
+      type('email', 'ana@example.com');
+      await send();
+      expect(focused()).toBe('password');
+    });
+
+    it('marks an e-mail filled in wrong once it is left, and no name that is filled', async () => {
+      type('name', 'Ana');
+      await leave('name');
+      type('email', 'ana');
+      await leave('email');
+
+      expect(field('name')).toEqual([false, 'false', '']);
+      expect(field('email')).toEqual([
+        true,
+        'true',
+        'Confira o e-mail. Escreva como nome@exemplo.com.br.',
+      ]);
+    });
+
+    it('refuses a name of more than 100 characters, and takes one of 100', async () => {
+      type('name', 'a'.repeat(101));
+      type('email', 'ana@example.com');
+      type('password', 'password123');
+      await leave('name');
+
+      expect(field('name')).toEqual([true, 'true', 'Use até 100 caracteres.']);
+      await send();
+      expect(focused()).toBe('name');
+      api.expectNone('/api/v1/auth/register');
+
+      type('name', 'a'.repeat(100));
+      await send();
+      expect(field('name')).toEqual([false, 'false', '']);
+      api.expectOne('/api/v1/auth/register');
+    });
+
+    // A letter with an accent takes two of the 72 bytes that the API accepts. Who typed fewer than 72
+    // characters is not told to use up to 72.
+    const tooManyBytes = 'Essa senha é longa demais. Use uma menor.';
+
+    it.each([
+      ['73 letters', 'x'.repeat(73), 'x'.repeat(72), 'Use até 72 caracteres.'],
+      ['37 letters with accents', 'é'.repeat(37), 'é'.repeat(36), tooManyBytes],
+      ['19 emojis', '🔑'.repeat(19), '🔑'.repeat(18), tooManyBytes],
+    ])('refuses a password of %s, and takes one less', async (_, long, fits, message) => {
+      type('name', 'Ana');
+      type('email', 'ana@example.com');
+      input('password').focus();
+      type('password', long);
+      await fixture.whenStable();
+
+      // Said while typing, as what is missing is, and marked only on leaving.
+      expect(field('password')).toEqual([false, 'false', message]);
+      await leave('password');
+      expect(field('password')).toEqual([true, 'true', message]);
+      await send();
+      expect(focused()).toBe('password');
+      api.expectNone('/api/v1/auth/register');
+
+      type('password', fits);
+      await send();
+      expect(field('password')).toEqual([false, 'false', rule]);
+      api.expectOne('/api/v1/auth/register');
+    });
+
+    it('stays at "Criando…" until the page opens, without sending again', async () => {
+      const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+      const label = (): string => text('button[type=submit]');
+      type('name', 'Ana');
+      type('email', 'ana@example.com');
+      type('password', 'password123');
+      await send();
+
+      // The account is created, then signed in to, and only then is there a page to open.
+      api.expectOne('/api/v1/auth/register').flush(null);
+      await send();
+      expect(label()).toBe('Criando…');
+      api
+        .expectOne('/api/v1/auth/login')
+        .flush({ accessToken: 'fake-token', tokenType: 'Bearer', expiresIn: 900 });
+      await send();
+      api.expectOne('/api/v1/users/me').flush({ id: '1', name: 'Ana', email: 'ana@example.com' });
+      await vi.waitFor(() => expect(navigate).toHaveBeenCalledOnce());
+      // afterEach fails if any of these sent the form again.
+      await send();
+      expect(label()).toBe('Criando…');
+    });
+
+    it.each([
+      [409, 'Esse e-mail já tem cadastro. Entre ou use outro.'],
+      [0, 'Não foi possível falar com o serviço. Tente de novo daqui a pouco.'],
+    ])('shows at the top of the form the notice for the answer %s', async (status, notice) => {
+      type('name', 'Ana');
+      type('email', 'ana@example.com');
+      type('password', 'password123');
+      await send();
+
+      api.expectOne('/api/v1/auth/register').flush(null, { status, statusText: 'Error' });
+      await fixture.whenStable();
+
+      expect(text('[role="alert"]')).toBe(notice);
+      expect(text('button[type=submit]')).toBe('Criar conta');
+    });
+
+    it('says "Criando…" while sending, and does not send again', async () => {
+      const button = element.querySelector<HTMLButtonElement>('button[type=submit]')!;
+      type('name', 'Ana');
+      type('email', 'ana@example.com');
+      type('password', 'password123');
+
+      await send();
+      await send();
+      expect(button.textContent!.trim()).toBe('Criando…');
+      expect(button.getAttribute('aria-disabled')).toBe('true');
+
+      api.expectOne('/api/v1/auth/register').flush(null, { status: 409, statusText: 'Conflict' });
+      await fixture.whenStable();
+      expect(button.textContent!.trim()).toBe('Criar conta');
+    });
   });
 });

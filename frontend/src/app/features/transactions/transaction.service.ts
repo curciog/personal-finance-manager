@@ -1,6 +1,7 @@
 import { HttpClient } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
+import { AccountService } from '../accounts/account.service';
 import { CategoryType } from '../categories/category.service';
 
 export interface Transaction {
@@ -50,6 +51,7 @@ function requestBody(data: TransactionData): TransactionData {
 @Injectable({ providedIn: 'root' })
 export class TransactionService {
   private readonly http = inject(HttpClient);
+  private readonly accounts = inject(AccountService);
 
   // Newest first. The API accepts a size from 1 to 100.
   list(
@@ -68,15 +70,21 @@ export class TransactionService {
   }
 
   create(data: TransactionData): Observable<Transaction> {
-    return this.http.post<Transaction>('/api/v1/transactions', requestBody(data));
+    return this.accounts.announcingBalanceChange(
+      this.http.post<Transaction>('/api/v1/transactions', requestBody(data)),
+    );
   }
 
   update(id: string, data: TransactionData): Observable<Transaction> {
-    return this.http.put<Transaction>(`/api/v1/transactions/${id}`, requestBody(data));
+    return this.accounts.announcingBalanceChange(
+      this.http.put<Transaction>(`/api/v1/transactions/${id}`, requestBody(data)),
+    );
   }
 
   // Removes it for good: unlike accounts and categories, there is nothing to reactivate.
   delete(id: string): Observable<void> {
-    return this.http.delete<void>(`/api/v1/transactions/${id}`);
+    return this.accounts.announcingBalanceChange(
+      this.http.delete<void>(`/api/v1/transactions/${id}`),
+    );
   }
 }

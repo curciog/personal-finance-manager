@@ -1,34 +1,247 @@
-// The look of the app is decided here: the theme of Angular Material, the font, the colors of money
-// and the space between the parts of a page.
+// The look of the app is decided here: the theme of Angular Material, the font, its buttons,
+// fields and tables, the colors of money and the space between the parts of a page.
 @use 'sass:string';
 @use '@angular/material' as mat;
-@use '@fontsource-variable/inter';
+@use '@fontsource-variable/figtree';
+@use '@fontsource-variable/gabarito';
+@use '@fontsource/reenie-beanie';
+// Colors and font names of the Lápis look. It sets color-scheme, following the system.
+@use './styles/lapis';
+
+// The height of every button of Material, the ones with only an icon included.
+@mixin button-height($height) {
+  @include mat.button-overrides(
+    (
+      filled-container-height: $height,
+      outlined-container-height: $height,
+      protected-container-height: $height,
+      text-container-height: $height,
+      tonal-container-height: $height,
+    )
+  );
+  @include mat.icon-button-overrides(
+    (
+      state-layer-size: $height,
+    )
+  );
+}
 
 html {
   height: 100%;
   @include mat.theme(
     (
-      // Violet, which is not taken for the green of income nor the red of expenses.
-      color: mat.$violet-palette,
-      // Unquoted as a whole, so that the fallback stays a second family.
-      typography: string.unquote("'Inter Variable', sans-serif"),
+      // Blue, the color of Lápis. The theme-overrides below take over its main colors; what they
+      // leave, such as the notice at the bottom of the screen, comes from this palette.
+      color: mat.$blue-palette,
+      // The fonts of lapis.css, one for the text and one for the titles.
+      typography: (
+        plain-family: string.unquote('var(--fonte)'),
+        brand-family: string.unquote('var(--fonte-titulo)'),
+      ),
       density: 0,
     )
   );
+  // The colors of the theme that Lápis takes over. Stays after mat.theme, which declares them first.
+  @include mat.theme-overrides(
+    (
+      // The main button.
+      primary: var(--botao),
+      on-primary: var(--botao-texto),
+      // The selected item, as in the menu and in the list of a select.
+      secondary-container: var(--ativo),
+      on-secondary-container: var(--ativo-texto),
+      // The screen.
+      background: var(--papel),
+      surface: var(--papel),
+      // Fields and what lies on the screen. Without surface-variant the fields stay lilac.
+      surface-variant: var(--folha-clara),
+      surface-container-lowest: var(--folha-clara),
+      surface-container-low: var(--folha-clara),
+      surface-container: var(--folha-clara),
+      surface-container-high: var(--folha-clara),
+      surface-container-highest: var(--folha-clara),
+      // Text.
+      on-background: var(--tinta),
+      on-surface: var(--tinta),
+      on-surface-variant: var(--tinta-2),
+      // Borders.
+      outline: var(--linha-2),
+      outline-variant: var(--linha),
+      error: var(--erro),
+    )
+  );
 
-  // Money in and money out, in the lists and in the chart. Plain colors, which a canvas can take.
-  --app-income-color: #146c2e;
-  --app-expense-color: #ba1a1a;
+  // Money in and money out, in the lists and in the chart. In Lápis, spending has the color of the
+  // text, never red.
+  --app-income-color: var(--entra);
+  --app-expense-color: var(--tinta);
+  // The tabs at the bottom of a phone: 48px of tab, 4px around and the border, plus what an iPhone
+  // keeps to itself.
+  --app-tabs-height: calc(57px + env(safe-area-inset-bottom));
   // Between the title of a page, its filters and its list.
   --app-section-gap: 32px;
+  // How far a list of Ajustes and a form go across a wide screen. A phone is narrower than both.
+  --app-list-width: 860px;
+  --app-form-width: 420px;
+}
+
+// The buttons and fields of Material. That the fields have an outline is set in shell.layout.ts, as
+// no style can choose it.
+html {
+  @include button-height(36px);
+  @include mat.button-overrides(
+    (
+      filled-container-shape: 6px,
+      outlined-container-shape: 6px,
+      protected-container-shape: 6px,
+      text-container-shape: 6px,
+      tonal-container-shape: 6px,
+    )
+  );
+  @include mat.icon-button-overrides(
+    (
+      container-shape: 6px,
+    )
+  );
+  @include mat.form-field-overrides(
+    (
+      outlined-container-shape: 8px,
+    )
+  );
+}
+
+// Material leaves an outlined field clear, and has no token for what is behind it.
+.mat-mdc-form-field .mdc-text-field--outlined {
+  border-radius: 8px;
+  background-color: var(--folha-clara);
+}
+
+// On a phone, room for a finger, and letters no smaller than 16px in the fields, or an iPhone zooms
+// in on the one that gets the focus. Larger if the user asked the browser for larger text.
+@media (max-width: 768px) {
+  html {
+    @include button-height(44px);
+    @include mat.form-field-overrides(
+      (
+        container-text-size: max(16px, 1rem),
+        outlined-label-text-size: max(16px, 1rem),
+      )
+    );
+    @include mat.select-overrides(
+      (
+        trigger-text-size: max(16px, 1rem),
+      )
+    );
+    // The page size of a list, which the paginator writes smaller than the other fields.
+    @include mat.paginator-overrides(
+      (
+        select-trigger-text-size: max(16px, 1rem),
+      )
+    );
+  }
+}
+
+// The tables of the wider screens, with the measures of planilha.css of the Lápis kit: more rows
+// fit on the screen.
+html {
+  @include mat.table-overrides(
+    (
+      header-container-height: 32px,
+      header-headline-color: var(--tinta-2),
+      header-headline-size: 12px,
+      header-headline-line-height: 20px,
+      header-headline-weight: 500,
+      row-item-container-height: 36px,
+      row-item-label-text-size: 13px,
+      row-item-label-text-line-height: 20px,
+      row-item-outline-color: var(--linha),
+    )
+  );
+}
+
+.mat-mdc-table {
+  // Digits of the same width, so that the amounts line up one under the other.
+  font-variant-numeric: tabular-nums;
+
+  .mat-mdc-header-cell,
+  .mat-mdc-cell {
+    padding: 0 10px;
+  }
+
+  .mat-mdc-header-cell {
+    border-bottom-color: var(--linha-2);
+    // A title of two words that broke would make the header taller.
+    white-space: nowrap;
+  }
+
+  .mat-mdc-row:hover > .mat-mdc-cell {
+    background: var(--toque);
+  }
+
+  // The buttons of a row are smaller and quieter than its values. Without the room for a finger that
+  // Material puts around each one, which would reach into the rows above and below.
+  .mat-mdc-row {
+    @include mat.button-overrides(
+      (
+        text-container-height: 28px,
+        text-horizontal-padding: 8px,
+        text-label-text-size: 13px,
+        text-label-text-weight: 500,
+        text-label-text-color: var(--tinta-2),
+        text-touch-target-display: none,
+      )
+    );
+  }
+
+  .mat-mdc-row .mat-mdc-button:is(:hover, :focus-visible) {
+    @include mat.button-overrides(
+      (
+        text-label-text-color: var(--acento),
+      )
+    );
+  }
+
+  // The words of the first button in line with the title of the column.
+  .mat-mdc-cell.mat-column-actions {
+    padding-left: 2px;
+  }
+
+  // The column that takes what the others leave, and gives way first.
+  .mat-mdc-cell.grow {
+    width: 100%;
+    max-width: 0;
+  }
+}
+
+// An account or a category that was archived: its row is quieter, and says so beside the name.
+.archived,
+.archived .mat-mdc-cell {
+  color: var(--tinta-2);
+}
+
+// A name in a table and what is said about it, which stays whole when the name is cut short.
+.name-and-mark {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.mark {
+  flex: none;
+  font: var(--mat-sys-body-small);
+  white-space: nowrap;
+}
+
+// Text on one line, cut short where it does not fit, so that a row keeps its height. Who uses it
+// says the whole text in a title.
+.one-line {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 body {
-  // Default the application to a light color theme. This can be changed to
-  // `dark` to enable the dark color theme, or to `light dark` to defer to the
-  // user's system settings.
-  color-scheme: light;
-
   // Set a default background, font and text colors for the application using
   // Angular Material's system-level CSS variables. Learn more about these
   // variables at https://material.angular.dev/guide/system-variables
@@ -39,6 +252,20 @@ body {
   // Reset the user agent margin.
   margin: 0;
   height: 100%;
+}
+
+// The notices of Material are held to the bottom of the window: above the tabs, when there are some.
+body:has(app-tabs) .mat-mdc-snack-bar-container {
+  margin-bottom: calc(var(--app-tabs-height) + 8px);
+}
+
+// A field that the browser filled in. Each browser paints it with a color of its own, which may leave
+// the text of the dark theme unreadable. Their background cannot be replaced, only covered, so this
+// paints over it, and gives the text a color to go with what is painted.
+input:autofill {
+  box-shadow: inset 0 0 0 100vmax var(--acento-claro);
+  -webkit-text-fill-color: var(--tinta);
+  caret-color: var(--tinta);
 }
 
 .income {

@@ -1,0 +1,280 @@
+import { Location } from '@angular/common';
+import {
+  HttpTestingController,
+  provideHttpClientTesting,
+  TestRequest,
+} from '@angular/common/http/testing';
+import { Type } from '@angular/core';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { FormGroup } from '@angular/forms';
+import { By } from '@angular/platform-browser';
+import { Router } from '@angular/router';
+import { App } from './app';
+import { appConfig } from './app.config';
+import { AccountFormPage } from './features/accounts/account-form.page';
+import { CategoryFormPage } from './features/categories/category-form.page';
+import { TransactionFormPage } from './features/transactions/transaction-form.page';
+import { fakeScreen } from './shared/screen.fake';
+
+// The top of each page, which on a phone is the pink one of the Lápis kit.
+describe('the top of the pages', () => {
+  let fixture: ComponentFixture<App>;
+  let api: HttpTestingController;
+  let screen: ReturnType<typeof fakeScreen>;
+
+  afterEach(() => TestBed.resetTestingModule());
+
+  const request = (url: string): Promise<TestRequest> =>
+    vi.waitFor(() => api.expectOne((asked) => asked.url === url));
+  const open = async (url: string, width = 375): Promise<void> => {
+    screen = fakeScreen(width);
+    TestBed.configureTestingModule({
+      providers: [...appConfig.providers, provideHttpClientTesting(), screen.provider],
+    });
+    api = TestBed.inject(HttpTestingController);
+    TestBed.inject(Location).go(url);
+    fixture = TestBed.createComponent(App);
+    TestBed.inject(Router).initialNavigation();
+    (await request('/api/v1/auth/refresh')).flush({ accessToken: 'token' });
+    (await request('/api/v1/users/me')).flush({ id: '1', name: 'Ana', email: 'ana@example.com' });
+  };
+
+  const find = (selector: string): HTMLElement | null =>
+    fixture.nativeElement.querySelector(selector);
+  const all = (selector: string): HTMLElement[] => [
+    ...fixture.nativeElement.querySelectorAll(selector),
+  ];
+  const address = (): string => TestBed.inject(Router).url;
+  const pink = async (heading: string): Promise<HTMLElement> => {
+    await vi.waitFor(() => expect(find('main header.top.capa h1')?.textContent).toBe(heading));
+    expect(all('main h1').length).toBe(1);
+    return find('main header')!;
+  };
+  const back = (): HTMLButtonElement =>
+    find('main header button[aria-label="Voltar"]') as HTMLButtonElement;
+
+  // The drawing of a button: which one, its size and the width of its line.
+  const drawing = (button: Element): (string | null)[] => {
+    const icon = button.querySelector('app-icon')!;
+    const svg = icon.querySelector('svg')!;
+    return [icon.getAttribute('name'), svg.style.width, svg.getAttribute('stroke-width')];
+  };
+
+  const month = {
+    month: '2026-12',
+    totalBalance: 0,
+    income: 0,
+    expense: 0,
+    result: 0,
+    expensesByCategory: [],
+    monthlyTotals: [],
+    hasAccounts: true,
+    hasTransactions: false,
+  };
+
+  it('has on Resumo the month and its arrows inside it', async () => {
+    await open('/');
+    (await request('/api/v1/dashboard')).flush(month);
+    await fixture.whenStable();
+
+    const top = await pink('Resumo');
+    expect(top.querySelector('.month')!.textContent).toBe('Dezembro 2026');
+    expect(
+      [...top.querySelectorAll('button')].map((button) => button.getAttribute('aria-label')),
+    ).toEqual(['Mês anterior', 'Próximo mês']);
+    // The arrows of the kit, and not the ones of Material.
+    expect([...top.querySelectorAll('button')].map(drawing)).toEqual([
+      ['previous', '20px', '1.5'],
+      ['next', '20px', '1.5'],
+    ]);
+    expect(top.querySelector('mat-icon')).toBeNull();
+    // There is no bar above it, with the name of the app and the way out.
+    expect(find('mat-toolbar')).toBeNull();
+    expect(all('[aria-label="Sair"]')).toEqual([]);
+  });
+
+  it('changes the month with the arrows of the top', async () => {
+    await open('/');
+    (await request('/api/v1/dashboard')).flush(month);
+    await fixture.whenStable();
+    const top = await pink('Resumo');
+
+    top.querySelector<HTMLButtonElement>('[aria-label="Mês anterior"]')!.click();
+
+    const asked = await request('/api/v1/dashboard');
+    expect(asked.request.params.get('month')).toBe('2026-11');
+    // Not whenStable, which would wait for the answer.
+    fixture.detectChanges();
+    expect(top.querySelector('.month')!.textContent).toBe('Novembro 2026');
+    // The same top, which did not go away while the month loads.
+    expect(find('main header')).toBe(top);
+  });
+
+  // jsdom scrolls nothing, so what can be checked is the rule that holds the top in place.
+  it.each(['/', '/transactions', '/accounts/new'])(
+    'stays at the top of %s while the page scrolls',
+    async (url) => {
+      await open(url);
+      await vi.waitFor(() => expect(find('main header.top')).not.toBeNull());
+
+      const style = getComputedStyle(find('main header')!);
+      expect([style.position, style.top]).toEqual(['sticky', '0px']);
+    },
+  );
+
+  it('gives way on the first visit to the drawing, which opens the screen', async () => {
+    await open('/');
+    (await request('/api/v1/dashboard')).flush({ ...month, hasAccounts: false });
+
+    await vi.waitFor(() => expect(find('main .first-visit > :first-child.pink')).not.toBeNull());
+    expect(find('main header')).toBeNull();
+  });
+
+  it.each([
+    ['/accounts', 'Contas', 'Adicionar conta', '/accounts/new'],
+    ['/categories', 'Categorias', 'Nova categoria', '/categories/new'],
+    ['/transactions', 'Lançamentos', 'Novo lançamento', '/transactions/new'],
+  ])('has on the list at %s the button to add', async (url, heading, label, href) => {
+    await open(url);
+
+    const top = await pink(heading);
+    // After the title, at whose right the style puts it.
+    const button = top.querySelector('h1 + .actions > a')!;
+    expect(button.textContent!.trim()).toBe(label);
+    expect(button.getAttribute('href')).toBe(href);
+    expect(back()).toBeNull();
+  });
+
+  it.each([
+    ['/accounts', 'Contas'],
+    ['/categories', 'Categorias'],
+    ['/settings', 'Ajustes'],
+  ])('comes on %s before the three pages of Ajustes', async (url, heading) => {
+    await open(url);
+
+    const top = await pink(heading);
+    expect(top.nextElementSibling!.tagName).toBe('APP-SETTINGS-TABS');
+    expect(all('app-settings-tabs').length).toBe(1);
+  });
+
+  it.each([
+    ['/accounts/new', 'Nova conta', '/accounts'],
+    ['/accounts/a1/edit', 'Editar conta', '/accounts'],
+    ['/categories/new', 'Nova categoria', '/categories'],
+    ['/categories/c1/edit', 'Editar categoria', '/categories'],
+    ['/transactions/new', 'Novo lançamento', '/transactions'],
+    ['/transactions/t1/edit', 'Editar lançamento', '/transactions'],
+    // The list comes back with the filters and the page it had.
+    [
+      '/transactions/new?type=EXPENSE&page=2',
+      'Novo lançamento',
+      '/transactions?type=EXPENSE&page=2',
+    ],
+    // Sent here by the form of a transaction, it goes back there, as "Cancelar" does.
+    ['/accounts/new?returnTo=%2Ftransactions%2Fnew', 'Nova conta', '/transactions/new'],
+  ])('has on the form at %s an arrow back', async (url, heading, list) => {
+    await open(url);
+
+    const top = await pink(heading);
+    expect(top.firstElementChild).toBe(back());
+    expect(drawing(back())).toEqual(['previous', '20px', '1.5']);
+    back().click();
+
+    await vi.waitFor(() => expect(address()).toBe(list));
+  });
+
+  it.each([
+    ['/accounts/a1/edit', '/api/v1/accounts/a1', 'A conta não carregou.'],
+    ['/categories/c1/edit', '/api/v1/categories/c1', 'A categoria não carregou.'],
+    ['/transactions/new', '/api/v1/accounts', 'O formulário não carregou.'],
+  ])('keeps the arrow back on %s when the form does not load', async (url, asked, said) => {
+    await open(url);
+    (await request(asked)).flush(null, { status: 500, statusText: 'Error' });
+
+    await vi.waitFor(() => expect(find('main [role="alert"]')?.textContent).toContain(said));
+    expect(find('main form')).toBeNull();
+    expect(back().disabled).toBe(false);
+  });
+
+  it.each<[string, Type<unknown>, object]>([
+    ['/accounts/new', AccountFormPage, { name: 'Wallet', type: 'CASH' }],
+    ['/categories/new', CategoryFormPage, { name: 'Pets', type: 'EXPENSE', icon: 'pets' }],
+    [
+      '/transactions/new',
+      TransactionFormPage,
+      { accountId: 'a1', categoryId: 'c1', description: 'Food', amount: '10' },
+    ],
+  ])('does not leave the form at %s while it saves', async (url, page, values) => {
+    await open(url);
+    await vi.waitFor(() => expect(back()).not.toBeNull());
+    if (page === TransactionFormPage) {
+      (await request('/api/v1/accounts')).flush([]);
+      (await request('/api/v1/categories')).flush([]);
+    }
+    await vi.waitFor(() => expect(find('main form')).not.toBeNull());
+    const form: FormGroup = (
+      fixture.debugElement.query(By.directive(page)).componentInstance as { form: FormGroup }
+    ).form;
+    form.patchValue(values);
+    expect(form.valid).toBe(true);
+
+    find('main form button[type="submit"]')!.click();
+    await fixture.whenStable();
+
+    expect(back().disabled).toBe(true);
+
+    // A save that fails leaves the person free to go.
+    api
+      .expectOne((asked) => asked.method === 'POST')
+      .flush(null, { status: 500, statusText: 'Error' });
+    await fixture.whenStable();
+    expect(back().disabled).toBe(false);
+  });
+
+  it('comes and goes as the window is narrowed and widened, keeping what was typed', async () => {
+    await open('/accounts/new', 769);
+    await vi.waitFor(() => expect(find('main form input')).not.toBeNull());
+    const name = find('main form input') as HTMLInputElement;
+    name.value = 'Wallet';
+    name.dispatchEvent(new Event('input'));
+
+    // The widest a phone is.
+    screen.resize(768);
+    await fixture.whenStable();
+    await pink('Nova conta');
+    expect(back()).not.toBeNull();
+
+    screen.resize(769);
+    await fixture.whenStable();
+    expect(find('main .capa')).toBeNull();
+    expect(back()).toBeNull();
+    expect(find('main form input')).toBe(name);
+    expect(name.value).toBe('Wallet');
+  });
+
+  it('draws on a wider screen the arrows of the month at the size of its other icons', async () => {
+    await open('/', 769);
+    await vi.waitFor(() => expect(all('main header button').length).toBe(2));
+
+    expect(all('main header button').map(drawing)).toEqual([
+      ['previous', '16px', '1.5'],
+      ['next', '16px', '1.5'],
+    ]);
+  });
+
+  it.each([
+    ['/', 'Resumo'],
+    ['/accounts', 'Contas'],
+    ['/accounts/new', 'Nova conta'],
+    ['/transactions', 'Lançamentos'],
+    ['/settings', 'Ajustes'],
+  ])('is a plain title on %s on a wider screen', async (url, heading) => {
+    await open(url, 769);
+
+    await vi.waitFor(() => expect(find('main header h1')?.textContent).toBe(heading));
+    expect(find('main .capa')).toBeNull();
+    expect(find('main [aria-label="Voltar"]')).toBeNull();
+    // With the space below it that a title has, also before the first field of a form.
+    expect(find('main header')!.classList).toContain('page-header');
+  });
+});

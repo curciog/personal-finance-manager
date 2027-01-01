@@ -1,0 +1,22 @@
+@let emailWrong = mistakes().has('email');
+<div class="field" [class.wrong]="emailWrong">
+  <label for="email">E-mail</label>
+  <span class="control" (focusout)="mistakes().leave('email', $event)">
+    <input
+      id="email"
+      type="email"
+      [formControl]="control()"
+      autocomplete="email"
+      placeholder="voce@exemplo.com.br"
+      required
+      aria-describedby="email-help"
+      [attr.aria-invalid]="emailWrong"
+    />
+  </span>
+  <!-- Always there, so that a screen reader announces what shows up in it. -->
+  <p id="email-help" class="help" aria-live="polite">
+    @if (emailWrong) {
+      Confira o e-mail. Escreva como nome@exemplo.com.br.
+    }
+  </p>
+</div>

@@ -1,17 +1,17 @@
-<h1>Settings</h1>
+<app-page-header heading="Ajustes" [settingsTabs]="true" />
 
 <dl>
-  <dt>Name</dt>
+  <dt>Nome</dt>
   <dd>{{ user()?.name }}</dd>
-  <dt>Email</dt>
+  <dt>E-mail</dt>
   <dd>{{ user()?.email }}</dd>
 </dl>
 
-<h2>Change password</h2>
+<h2>Trocar senha</h2>
 
 <form [formGroup]="form" (ngSubmit)="changePassword()">
   <!-- Tells password managers which account the new password belongs to. -->
-  <label for="account-email" hidden>Email</label>
+  <label for="account-email" hidden>E-mail</label>
   <input
     id="account-email"
     type="email"
@@ -23,7 +23,7 @@
 
   <!-- The fields grow with their errors, instead of letting a long one cover what comes next. -->
   <mat-form-field subscriptSizing="dynamic">
-    <mat-label>Current password</mat-label>
+    <mat-label>Senha atual</mat-label>
     <input
       matInput
       type="password"
@@ -34,33 +34,33 @@
       @if (form.controls.currentPassword.getError('api'); as message) {
         {{ message }}
       } @else {
-        Current password is required.
+        Escreva a senha que você usa hoje.
       }
     </mat-error>
   </mat-form-field>
 
   <mat-form-field subscriptSizing="dynamic">
-    <mat-label>New password</mat-label>
+    <mat-label>Nova senha</mat-label>
     <input matInput type="password" formControlName="newPassword" autocomplete="new-password" />
     <mat-error>
       @if (form.controls.newPassword.getError('api'); as message) {
         {{ message }}
       } @else if (form.controls.newPassword.hasError('maxlength')) {
-        Use at most 72 characters.
+        Use até 72 caracteres.
       } @else {
-        Use at least 8 characters.
+        A nova senha precisa de pelo menos 8 caracteres.
       }
     </mat-error>
   </mat-form-field>
 
   <mat-form-field subscriptSizing="dynamic">
-    <mat-label>Confirm new password</mat-label>
+    <mat-label>Repita a nova senha</mat-label>
     <input matInput type="password" formControlName="confirmation" autocomplete="new-password" />
     <mat-error>
       @if (form.controls.confirmation.hasError('required')) {
-        Confirm the new password.
+        Repita a nova senha.
       } @else {
-        The passwords differ.
+        As senhas não são iguais. Escreva a mesma nas duas.
       }
     </mat-error>
   </mat-form-field>
@@ -70,6 +70,14 @@
   }
 
   <button mat-flat-button type="submit" [disabled]="saving()">
-    {{ saving() ? 'Changing...' : 'Change password' }}
+    {{ saving() ? 'Trocando...' : 'Trocar senha' }}
   </button>
 </form>
+
+<!-- On a wider screen it is on the menu. -->
+@if (smallScreen()) {
+  <button mat-stroked-button class="sign-out" type="button" (click)="signOut()">
+    <app-icon matButtonIcon name="signOut" [size]="20" />
+    Sair
+  </button>
+}

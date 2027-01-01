@@ -33,13 +33,45 @@
   text-align: center;
 }
 
-.table {
-  overflow-x: auto;
+// The link takes the whole row, from one side of the screen to the other, to be an easy target.
+.items > li {
+  padding: 0;
 }
 
-// Keeps the columns readable on small screens, where the wrapper scrolls instead.
-table {
-  min-width: max(880px, 100%);
+.row {
+  display: block;
+  margin: 0 -16px;
+  padding: 8px 16px;
+  color: inherit;
+  text-decoration: none;
+
+  &:active {
+    background: var(--toque);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--acento);
+    outline-offset: -2px;
+  }
+}
+
+// Above the rows of a day on a small screen, smaller than what it gathers.
+.day {
+  margin: 0;
+  padding: 16px 0 6px;
+  border-bottom: 1px solid var(--mat-sys-outline-variant);
+  color: var(--tinta-2);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  line-height: 18px;
+}
+
+// The table is as wide as the room for it, so that Edit and Delete are always in sight. Only an amount
+// too large to be likely would make it wider, and then it scrolls.
+.table {
+  overflow-x: auto;
+  // Lets the names below be sized by this room, and not by the window: the menu takes part of it.
+  container-type: inline-size;
 }
 
 .actions {
@@ -53,4 +85,10 @@ table {
 
 .number {
   text-align: right;
+}
+
+// The name of a category or of an account. The description gives way first, and in a narrow table
+// these are cut shorter too, or they would push the actions out.
+.name-cell {
+  max-width: clamp(5em, 50cqi - 260px, 12em);
 }

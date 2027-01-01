@@ -10,18 +10,23 @@ import {
   Validators,
 } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
+import { MatDialog } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatSelectModule } from '@angular/material/select';
+import { MatSnackBar } from '@angular/material/snack-bar';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { forkJoin, of, Subscription, tap } from 'rxjs';
-import { toNumber, validPositiveAmount } from '../../shared/amount';
+import { toAmountText, toNumber, validPositiveAmount } from '../../shared/amount';
+import { injectSmallScreen } from '../../shared/small-screen';
 import { today } from '../../shared/today';
 import type { AccountCreated } from '../accounts/account-form.page';
 import { Account, AccountService } from '../accounts/account.service';
 import { Category, CategoryService, CategoryType } from '../categories/category.service';
+import { DeleteTransactionDialog } from './delete-transaction.dialog';
 import { Transaction, TransactionData, TransactionService } from './transaction.service';
+import { PageHeaderComponent } from '../../shared/page-header.component';
 
 // A date input gives yyyy-MM-dd, so text order is date order. Typing only "26" as the year gives
 // 0026: the transaction would be outside every month of the dashboard and still change the balance.
@@ -29,9 +34,22 @@ function notBefore1900({ value }: AbstractControl<string>): ValidationErrors | n
   return value && value < '1900-01-01' ? { before1900: true } : null;
 }
 
+// What the API can say when it refuses to save, in the words of the app. The API keeps its texts in
+// English, which is how they are told apart here.
+const API_MESSAGES: Record<string, string> = {
+  'Account not found': 'Essa conta não existe mais. Escolha outra.',
+  'Category not found': 'Essa categoria não existe mais. Escolha outra.',
+  'Transaction not found': 'Esse lançamento foi excluído. Volte para os lançamentos.',
+  'Account is inactive': 'Essa conta foi arquivada. Escolha outra.',
+  'Category is inactive': 'Essa categoria foi arquivada. Escolha outra.',
+  'The data was changed by another request':
+    'O lançamento mudou ao mesmo tempo. Recarregue a página e tente de novo.',
+};
+
 @Component({
   selector: 'app-transaction-form-page',
   imports: [
+    PageHeaderComponent,
     ReactiveFormsModule,
     RouterLink,
     MatButtonModule,
@@ -49,6 +67,10 @@ export class TransactionFormPage {
   private readonly categoryService = inject(CategoryService);
   private readonly router = inject(Router);
   private readonly location = inject(Location);
+  private readonly dialog = inject(MatDialog);
+  private readonly snackBar = inject(MatSnackBar);
+  // On a small screen the row of the list has no buttons, so a transaction is deleted here.
+  readonly smallScreen = injectSmallScreen();
   private request?: Subscription;
   // Changes when the page moves to another transaction or is closed, so a late save does not act on
   // it.
@@ -67,6 +89,9 @@ export class TransactionFormPage {
   readonly editing = computed(() => this.id() !== null);
   readonly status = signal<'loading' | 'error' | 'notFound' | 'ready'>('loading');
   readonly saving = signal(false);
+  readonly deleting = signal(false);
+  // Waiting for an answer, with nothing else to be done with the transaction.
+  readonly busy = computed(() => this.saving() || this.deleting());
   readonly errorMessage = signal('');
   // The address of the form carries the filters and the page of the list it was opened from. They
   // are dropped after creating a transaction, which they could hide as if it had not been saved.
@@ -119,6 +144,7 @@ export class TransactionFormPage {
     this.request?.unsubscribe();
     this.view++;
     this.saving.set(false);
+    this.deleting.set(false);
     this.errorMessage.set('');
     this.listFilters.set('preserve');
     this.stored.set(null);
@@ -155,7 +181,7 @@ export class TransactionFormPage {
             accountId,
             categoryId,
             description,
-            amount: transaction.amount.toFixed(2),
+            amount: toAmountText(transaction.amount),
             transactionDate,
             notes: transaction.notes ?? '',
           });
@@ -169,7 +195,7 @@ export class TransactionFormPage {
   }
 
   save(): void {
-    if (this.form.invalid || this.saving()) {
+    if (this.form.invalid || this.busy()) {
       this.form.markAllAsTouched();
       return;
     }
@@ -212,6 +238,59 @@ export class TransactionFormPage {
     });
   }
 
+  // The same confirmation as on the list, showing the transaction as the API has it.
+  confirmDelete(): void {
+    const transaction = this.stored();
+    // The focus takes a moment to reach the dialog, and until then a second Enter clicks
+    // the button again.
+    if (!transaction || this.busy() || this.dialog.openDialogs.length > 0) {
+      return;
+    }
+    const view = this.view;
+    this.dialog
+      .open<DeleteTransactionDialog, Transaction, boolean>(DeleteTransactionDialog, {
+        data: transaction,
+        role: 'alertdialog',
+      })
+      .afterClosed()
+      .subscribe((confirmed) => {
+        if (confirmed) {
+          this.delete(transaction.id, view);
+        }
+      });
+  }
+
+  private delete(id: string, view: number): void {
+    this.deleting.set(true);
+    this.errorMessage.set('');
+    this.transactionService.delete(id).subscribe({
+      next: () => {
+        if (view === this.view) {
+          void this.openList(true);
+        }
+      },
+      // Told in a notice, as on the list, which is seen even after leaving the form.
+      error: ({ status }: HttpErrorResponse) => {
+        const gone = status === 404;
+        this.snackBar.open(
+          gone
+            ? 'Esse lançamento já tinha sido excluído.'
+            : 'O lançamento não foi excluído. Tente de novo.',
+          'Fechar',
+          { duration: 5000 },
+        );
+        if (view !== this.view) {
+          return;
+        }
+        if (gone) {
+          void this.openList(true);
+        } else {
+          this.deleting.set(false);
+        }
+      },
+    });
+  }
+
   // Spares the user a choice already made: the account just created for this transaction, or else,
   // on a new one, the only account it can take.
   private chooseAccount(accounts: Account[], isNew: boolean): void {
@@ -226,25 +305,32 @@ export class TransactionFormPage {
   }
 
   optionLabel({ name, active }: Account | Category): string {
-    return active ? name : `${name} (inactive)`;
+    return active ? name : `${name} (arquivada)`;
   }
 
   private messageFor({ status, error }: HttpErrorResponse): string {
     if (status === 0 || status >= 500) {
-      return 'Could not reach the service. Please try again later.';
+      return 'Não foi possível falar com o serviço. Tente de novo daqui a pouco.';
     }
-    // On a conflict the API says which one happened, such as an account deactivated meanwhile.
-    const conflict: string | undefined = status === 409 ? error?.detail : undefined;
-    return conflict || 'Could not save the transaction. Check the data and try again.';
+    return (
+      API_MESSAGES[error?.detail] ?? 'O lançamento não foi salvo. Confira os dados e tente de novo.'
+    );
   }
 
-  private async openList(): Promise<void> {
+  private async openList(deleted = false): Promise<void> {
     const view = this.view;
     const queryParamsHandling = this.listFilters();
     const opened = await this.router
-      .navigate(['/transactions'], { queryParamsHandling })
+      // The form of a deleted transaction is not left behind, to be found by the back button.
+      .navigate(['/transactions'], { queryParamsHandling, replaceUrl: deleted || undefined })
       .catch(() => false);
     if (!opened && view === this.view) {
+      if (deleted) {
+        // What the form would say if reloaded, with the way back to the list.
+        this.deleting.set(false);
+        this.status.set('notFound');
+        return;
+      }
       // Reloading must reopen the saved transaction, not an empty form. This has to run after the
       // failed navigation, because the router restores the previous URL when one fails.
       const form = this.router.createUrlTree(['/transactions', this.id(), 'edit'], {
@@ -253,7 +339,7 @@ export class TransactionFormPage {
       this.location.replaceState(this.router.serializeUrl(form));
       this.saving.set(false);
       this.errorMessage.set(
-        'Transaction saved, but the list could not be opened. Please reload and open Transactions.',
+        'Lançamento salvo, mas a lista não abriu. Recarregue a página e abra Lançamentos.',
       );
     }
   }

@@ -1,5 +1,11 @@
 @use '../../shared/item-list';
 
+// The tabs, the title and what is below them end on the same line.
+:host {
+  display: block;
+  max-width: var(--app-list-width);
+}
+
 .message {
   display: flex;
   flex-direction: column;
@@ -18,50 +24,7 @@ section + section {
 }
 
 // Same widths in both tables, so their columns line up.
-.icon {
-  width: 40px;
-}
-
-.status {
-  width: 120px;
-}
-
 .actions {
   width: 220px;
-  white-space: nowrap;
-}
-
-.circle {
-  display: grid;
-  place-items: center;
-  width: 40px;
-  height: 40px;
-  border-radius: 50%;
-  color: #fff;
-}
-
-// An item of the list: the icon at the left of the name and the status.
-.category {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-
-  .circle {
-    flex: none;
-  }
-
-  .text {
-    flex: 1;
-    min-width: 0;
-  }
-}
-
-.badge {
-  margin-left: 8px;
-  padding: 2px 8px;
-  border-radius: 8px;
-  background: var(--mat-sys-secondary-container);
-  color: var(--mat-sys-on-secondary-container);
-  font: var(--mat-sys-label-small);
   white-space: nowrap;
 }

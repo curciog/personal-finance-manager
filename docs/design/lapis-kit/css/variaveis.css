@@ -1,0 +1,149 @@
+/* Lápis: variáveis de cor e fonte. Importe no estilo global.
+   O tema segue o do sistema. Para forçar um deles em testes, use data-tema="claro" ou "escuro" no <html>.
+   A classe .capa vai na lateral do computador e no topo do celular: ali as cores trocam de tom para manter o contraste. */
+:root {
+  color-scheme: light;
+  --papel: #FBF8F2;
+  --folha-clara: #FFFDF9;
+  --lateral: #F9DDD8;
+  --tinta: #24262D;
+  --tinta-2: #585A63;
+  --tinta-3: #61636D;
+  --linha: #EDE7DB;
+  --linha-2: #D2CABA;
+  --acento: #2438A8;
+  --acento-claro: #E0E5F9;
+  --botao: #2438A8;
+  --botao-texto: #FBF8F2;
+  --botao-sobre: #1A2A85;
+  --toque: #F4EFE4;
+  --barra-vazia: #EAE4D8;
+  --entra: #146C2E;
+  --alerta: #8A4B00;
+  --erro: #B81C1C;
+  --ativo: #E0E5F9;
+  --ativo-texto: #24262D;
+  --rosa: #F5B5AE;
+  --desenho: #2438A8;
+  --fonte: Figtree, 'Segoe UI', system-ui, sans-serif;
+  --fonte-titulo: Gabarito, Figtree, 'Segoe UI', sans-serif;
+  --fonte-mao: 'Reenie Beanie', 'Segoe Print', cursive;
+  --borracha: #EE9A92;
+  --rolagem: #938C7C;
+}
+.capa {
+  --tinta: #24262D;
+  --tinta-2: #5A4C4E;
+  --tinta-3: #5F5153;
+  --linha: #F0CAC4;
+  --linha-2: #E8BDB6;
+  --acento: #2438A8;
+  --ativo: #2438A8;
+  --ativo-texto: #FBF8F2;
+  --toque: #F6CFC9;
+  --entra: #115F27;
+  --alerta: #743C00;
+  --erro: #A01414;
+  --papel: #F9DDD8;
+  --barra-vazia: #EFC8C2;
+  --aberto: #FFFDF9;
+  --rolagem: #A9746D;
+  background: var(--lateral);
+  color: var(--tinta);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-tema="claro"]) {
+    color-scheme: dark;
+    --papel: #1A1C24;
+    --folha-clara: #20232D;
+    --lateral: #33262B;
+    --tinta: #F4F0E7;
+    --tinta-2: #B9B7B8;
+    --tinta-3: #A4A3A8;
+    --linha: #2A2D38;
+    --linha-2: #474B5A;
+    --acento: #AEBBFF;
+    --acento-claro: #2D3768;
+    --botao: #AEBBFF;
+    --botao-texto: #141A3E;
+    --botao-sobre: #C8D1FF;
+    --toque: #262934;
+    --barra-vazia: #2F323E;
+    --entra: #84D398;
+    --alerta: #F1B45F;
+    --erro: #FF9C93;
+    --ativo: #2D3768;
+    --ativo-texto: #F4F0E7;
+    --rosa: #F5B5AE;
+    --desenho: #AEBBFF;
+    --rolagem: #676B7C;
+    --borracha: #F5B5AE;
+  }
+  :root:not([data-tema="claro"]) .capa {
+    --tinta: #F7EEEB;
+    --tinta-2: #CDB9B8;
+    --tinta-3: #C3AEAD;
+    --linha: #46353A;
+    --linha-2: #5B454A;
+    --acento: #B8C3FF;
+    --ativo: #AEBBFF;
+    --ativo-texto: #141A3E;
+    --toque: #433238;
+    --entra: #8CDBA0;
+    --alerta: #F5BE70;
+    --erro: #FFA79D;
+    --papel: #33262B;
+    --barra-vazia: #4B3A40;
+    --aberto: #503D45;
+    --rolagem: #85706F;
+  }
+}
+:root[data-tema="escuro"] {
+  color-scheme: dark;
+  --papel: #1A1C24;
+  --folha-clara: #20232D;
+  --lateral: #33262B;
+  --tinta: #F4F0E7;
+  --tinta-2: #B9B7B8;
+  --tinta-3: #A4A3A8;
+  --linha: #2A2D38;
+  --linha-2: #474B5A;
+  --acento: #AEBBFF;
+  --acento-claro: #2D3768;
+  --botao: #AEBBFF;
+  --botao-texto: #141A3E;
+  --botao-sobre: #C8D1FF;
+  --toque: #262934;
+  --barra-vazia: #2F323E;
+  --entra: #84D398;
+  --alerta: #F1B45F;
+  --erro: #FF9C93;
+  --ativo: #2D3768;
+  --ativo-texto: #F4F0E7;
+  --rosa: #F5B5AE;
+  --desenho: #AEBBFF;
+  --rolagem: #676B7C;
+  --borracha: #F5B5AE;
+}
+:root[data-tema="escuro"] .capa {
+  --tinta: #F7EEEB;
+  --tinta-2: #CDB9B8;
+  --tinta-3: #C3AEAD;
+  --linha: #46353A;
+  --linha-2: #5B454A;
+  --acento: #B8C3FF;
+  --ativo: #AEBBFF;
+  --ativo-texto: #141A3E;
+  --toque: #433238;
+  --entra: #8CDBA0;
+  --alerta: #F5BE70;
+  --erro: #FFA79D;
+  --papel: #33262B;
+  --barra-vazia: #4B3A40;
+  --aberto: #503D45;
+  --rolagem: #85706F;
+}
+
+body { background: var(--papel); color: var(--tinta); font-family: var(--fonte); font-variant-numeric: tabular-nums; }
+:where(*) { scrollbar-width: thin; scrollbar-color: var(--rolagem) transparent; }

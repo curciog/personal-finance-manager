@@ -1,24 +1,24 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { Chart as FakeChart } from '../../shared/chart-js.fake';
 import { CategoryExpense } from './dashboard.service';
 import { ExpensesByCategoryCard } from './expenses-by-category.card';
-
-vi.mock('chart.js', () => import('../../shared/chart-js.fake'));
 
 describe('ExpensesByCategoryCard', () => {
   let fixture: ComponentFixture<ExpensesByCategoryCard>;
 
   const food: CategoryExpense = { categoryId: 'c1', name: 'Food', color: '#e53935', total: 1200 };
-  // The same color as Food, as two categories can have.
-  const bills: CategoryExpense = { categoryId: 'c2', name: 'Bills', color: '#e53935', total: 600 };
+  const bills: CategoryExpense = { categoryId: 'c2', name: 'Bills', color: '#43a047', total: 600 };
   const fun: CategoryExpense = { categoryId: 'c3', name: 'Fun', color: '#1e88e5', total: 200 };
 
   const text = (): string => fixture.nativeElement.textContent;
+  const all = (selector: string): HTMLElement[] => [
+    ...fixture.nativeElement.querySelectorAll(selector),
+  ];
   const rows = (): string[][] =>
-    [...fixture.nativeElement.querySelectorAll('li')].map((row) =>
-      [...row.querySelectorAll('span:not(.color)')].map((cell) => cell.textContent.trim()),
+    all('li').map((row) =>
+      [...row.querySelectorAll('.name, .value, .share')].map((cell) => cell.textContent!.trim()),
     );
-  const chart = (): FakeChart | undefined => FakeChart.shown[0];
+  // As wide as written on each bar, in percent of the line.
+  const bars = (): number[] => all('li .bar').map((bar) => parseFloat(bar.style.width));
   const show = async (expenses: CategoryExpense[]): Promise<void> => {
     fixture.componentRef.setInput('expenses', expenses);
     await fixture.whenStable();
@@ -28,68 +28,86 @@ describe('ExpensesByCategoryCard', () => {
     await show(expenses);
   };
 
-  beforeEach(() => {
-    FakeChart.made.length = 0;
-  });
-
   it('lists name, value in BRL and percentage of each category, in the order received', async () => {
     await create([food, bills, fun]);
 
     expect(rows()).toEqual([
-      ['Food', 'R$1,200.00', '60%'],
-      ['Bills', 'R$600.00', '30%'],
-      ['Fun', 'R$200.00', '10%'],
+      ['Food', 'R$\u00a01.200,00', '60%'],
+      ['Bills', 'R$\u00a0600,00', '30%'],
+      ['Fun', 'R$\u00a0200,00', '10%'],
     ]);
   });
 
   it('gives the percentages one decimal place', async () => {
     await create([food, { ...bills, total: 1200 }, { ...fun, total: 1200 }]);
 
-    expect(rows().map((row) => row[2])).toEqual(['33.3%', '33.3%', '33.3%']);
+    expect(rows().map((row) => row[2])).toEqual(['33,3%', '33,3%', '33,3%']);
   });
 
-  it('marks each name with the color of its category, hidden from screen readers', async () => {
+  // Not to the sum of all, which would leave every bar short when there are many categories.
+  it('draws each bar in proportion to the largest category', async () => {
     await create([food, bills, fun]);
 
-    const marks: HTMLElement[] = [...fixture.nativeElement.querySelectorAll('li .color')];
-    expect(marks.map((mark) => mark.style.backgroundColor)).toEqual([
-      'rgb(229, 57, 53)',
-      'rgb(229, 57, 53)',
-      'rgb(30, 136, 229)',
-    ]);
-    expect(marks.map((mark) => mark.getAttribute('aria-hidden'))).toEqual(['true', 'true', 'true']);
+    const [first, second, third] = bars();
+    expect(first).toBe(100);
+    expect(second).toBe(50);
+    expect(third).toBeCloseTo(16.67, 1);
   });
 
-  it('draws a doughnut with the colors of the categories, without a legend of its own', async () => {
-    await create([food, fun]);
+  // The API sends the largest first, but the bars do not count on it.
+  it('measures each bar against the largest, wherever it comes', async () => {
+    await create([fun, food, bills]);
 
-    expect(chart()!.type).toBe('doughnut');
-    expect(chart()!.data).toEqual({
-      labels: ['Food', 'Fun'],
-      datasets: [{ data: [1200, 200], backgroundColor: ['#e53935', '#1e88e5'] }],
-    });
-    expect(chart()!.options.plugins!.legend!.display).toBe(false);
-    expect(chart()!.canvas.getAttribute('aria-label')).toContain(
-      'The list that follows has the values.',
+    const [first, second, third] = bars();
+    expect(first).toBeCloseTo(16.67, 1);
+    expect(second).toBe(100);
+    expect(third).toBe(50);
+  });
+
+  it('draws the bars thin, in the accent color, and never too short to be seen', async () => {
+    await create([food, { ...fun, total: 0.01 }]);
+    const bar = all('li .bar')[1];
+
+    // jsdom works out no color from a variable, so this one is read from the rule of the bar.
+    const rules = [...document.styleSheets].flatMap((sheet) => [
+      ...sheet.cssRules,
+    ]) as CSSStyleRule[];
+    const background = rules
+      .filter((rule) => rule.selectorText && bar.matches(rule.selectorText))
+      .map((rule) => rule.style.getPropertyValue('background'));
+    expect(background.filter(Boolean)).toEqual(['var(--acento)']);
+    expect(getComputedStyle(bar).height).toBe('4px');
+    expect(getComputedStyle(bar).minWidth).toBe('4px');
+  });
+
+  it('gives the categories no color of their own, and the bars nothing to read', async () => {
+    await create([food, bills, fun]);
+
+    expect(all('li *').filter((part) => part.style.backgroundColor || part.style.color)).toEqual(
+      [],
+    );
+    expect(all('li .bar').map((bar) => [bar.getAttribute('aria-hidden'), bar.textContent])).toEqual(
+      [
+        ['true', ''],
+        ['true', ''],
+        ['true', ''],
+      ],
     );
   });
 
-  it('shows the values in BRL when hovering the chart', async () => {
+  // Without it Safari does not call a list without bullets a list.
+  it('is a list to a screen reader, with no drawing on a canvas', async () => {
     await create([food]);
 
-    const label = chart()!.options.plugins!.tooltip!.callbacks!.label as unknown as (item: {
-      raw: number;
-    }) => string;
-
-    expect(label({ raw: 1200 })).toBe(' R$1,200.00');
+    expect(all('ul')[0].getAttribute('role')).toBe('list');
+    expect(all('canvas')).toEqual([]);
   });
 
-  it('says there are no expenses, in place of the chart', async () => {
+  it('says there are no expenses, in place of the list', async () => {
     await create([]);
 
-    expect(text()).toContain('No expenses in this month.');
-    expect(chart()).toBeUndefined();
-    expect(fixture.nativeElement.querySelector('ul')).toBeNull();
+    expect(text()).toContain('Nenhum gasto neste mês.');
+    expect(all('ul')).toEqual([]);
   });
 
   it('follows the expenses when they change', async () => {
@@ -97,20 +115,7 @@ describe('ExpensesByCategoryCard', () => {
 
     await show([bills]);
 
-    expect(rows()).toEqual([['Bills', 'R$600.00', '100%']]);
-    expect(chart()!.data.labels).toEqual(['Bills']);
-  });
-
-  it('destroys the chart when the expenses run out, and when it leaves the screen', async () => {
-    await create([food]);
-    const first = chart()!;
-
-    await show([]);
-    expect(first.destroyed).toBe(true);
-
-    await show([fun]);
-    const second = chart()!;
-    fixture.destroy();
-    expect(second.destroyed).toBe(true);
+    expect(rows()).toEqual([['Bills', 'R$\u00a0600,00', '100%']]);
+    expect(bars()).toEqual([100]);
   });
 });

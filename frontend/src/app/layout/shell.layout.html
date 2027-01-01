@@ -1,74 +1,40 @@
-<mat-toolbar class="header">
-  @if (isMobile()) {
-    <button mat-icon-button type="button" aria-label="Open menu" (click)="drawer.toggle()">
-      <mat-icon>menu</mat-icon>
-    </button>
-  }
-  <span>Finance Manager</span>
-  <span class="spacer"></span>
-  <a class="user" routerLink="/settings" [attr.aria-label]="auth.user()?.name + ', settings'">{{
-    auth.user()?.name
-  }}</a>
-  <button mat-icon-button type="button" aria-label="Sign out" (click)="logout()">
-    <mat-icon>logout</mat-icon>
-  </button>
-</mat-toolbar>
-
 <mat-sidenav-container class="container">
-  <mat-sidenav #drawer [mode]="isMobile() ? 'over' : 'side'" [opened]="!isMobile()">
-    <mat-nav-list>
-      <a
-        mat-list-item
-        routerLink="/"
-        routerLinkActive
-        #dashboard="routerLinkActive"
-        [routerLinkActiveOptions]="{ exact: true }"
-        [activated]="dashboard.isActive"
-        (click)="isMobile() && drawer.close()"
-      >
-        <mat-icon matListItemIcon>dashboard</mat-icon>
-        <span matListItemTitle>Dashboard</span>
-      </a>
-      <a
-        mat-list-item
-        routerLink="/accounts"
-        routerLinkActive
-        #accounts="routerLinkActive"
-        [activated]="accounts.isActive"
-        (click)="isMobile() && drawer.close()"
-      >
-        <mat-icon matListItemIcon>account_balance</mat-icon>
-        <span matListItemTitle>Accounts</span>
-      </a>
-      <a
-        mat-list-item
-        routerLink="/categories"
-        routerLinkActive
-        #categories="routerLinkActive"
-        [activated]="categories.isActive"
-        (click)="isMobile() && drawer.close()"
-      >
-        <mat-icon matListItemIcon>category</mat-icon>
-        <span matListItemTitle>Categories</span>
-      </a>
-      <a
-        mat-list-item
-        routerLink="/transactions"
-        routerLinkActive
-        #transactions="routerLinkActive"
-        [activated]="transactions.isActive"
-        (click)="isMobile() && drawer.close()"
-      >
-        <mat-icon matListItemIcon>receipt_long</mat-icon>
-        <span matListItemTitle>Transactions</span>
-      </a>
-    </mat-nav-list>
-  </mat-sidenav>
+  <!-- Removed on a phone, so that one left open as a drawer does not stay on the screen. -->
+  @if (!isMobile()) {
+    <!-- Material closes it on Esc even beside the page, where nothing would open it again. -->
+    <mat-sidenav
+      #drawer
+      class="sidebar"
+      [class.overlaid]="isDrawer()"
+      [mode]="isDrawer() ? 'over' : 'side'"
+      [opened]="!isDrawer()"
+      [disableClose]="!isDrawer()"
+    >
+      <app-sidebar (signOut)="logout()" (itemChosen)="isDrawer() && drawer.close()" />
+    </mat-sidenav>
+  }
 
   <mat-sidenav-content class="content">
+    <!-- Opens the sidebar between a phone, which has the tabs, and a wide screen, which shows it. -->
+    @if (isDrawer() && !isMobile()) {
+      <button
+        mat-icon-button
+        class="open-menu"
+        type="button"
+        aria-label="Menu e contas"
+        (click)="openDrawer()"
+      >
+        <app-icon name="drawer" />
+      </button>
+    }
     <!-- Lets a screen reader jump over the menu to the page. -->
     <main>
       <router-outlet />
     </main>
   </mat-sidenav-content>
 </mat-sidenav-container>
+
+<!-- Below the page, and not over it, so that neither its end nor anything in it is covered. -->
+@if (isMobile()) {
+  <app-tabs />
+}

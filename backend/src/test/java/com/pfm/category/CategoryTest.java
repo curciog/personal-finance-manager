@@ -45,9 +45,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class CategoryTest {
 
     private static final List<String> DEFAULTS = List.of(
-        "EXPENSE Bills", "EXPENSE Education", "EXPENSE Food", "EXPENSE Health", "EXPENSE Housing",
-        "EXPENSE Leisure", "EXPENSE Other", "EXPENSE Shopping", "EXPENSE Transport",
-        "INCOME Freelance", "INCOME Investments", "INCOME Other", "INCOME Salary");
+        "EXPENSE Alimentação", "EXPENSE Compras", "EXPENSE Contas da casa", "EXPENSE Educação",
+        "EXPENSE Lazer", "EXPENSE Moradia", "EXPENSE Outros", "EXPENSE Saúde", "EXPENSE Transporte",
+        "INCOME Freelance", "INCOME Investimentos", "INCOME Outras receitas", "INCOME Salário");
 
     @Autowired
     private MockMvc mockMvc;

@@ -9,8 +9,9 @@ import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatSelectModule } from '@angular/material/select';
 import { ActivatedRoute, Router, RouterLink, UrlTree } from '@angular/router';
 import { Subscription } from 'rxjs';
-import { toNumber, validAmount } from '../../shared/amount';
+import { toAmountText, toNumber, validAmount } from '../../shared/amount';
 import { ACCOUNT_TYPE_LABELS, AccountData, AccountService, AccountType } from './account.service';
+import { PageHeaderComponent } from '../../shared/page-header.component';
 
 // Goes with the navigation back to the page that asked for a new account.
 export interface AccountCreated {
@@ -20,6 +21,7 @@ export interface AccountCreated {
 @Component({
   selector: 'app-account-form-page',
   imports: [
+    PageHeaderComponent,
     ReactiveFormsModule,
     RouterLink,
     MatButtonModule,
@@ -52,7 +54,7 @@ export class AccountFormPage {
     name: ['', [Validators.required, Validators.pattern(/\S/), Validators.maxLength(100)]],
     description: ['', Validators.maxLength(255)],
     type: ['' as AccountType | '', Validators.required],
-    initialBalance: ['0.00', [Validators.required, validAmount]],
+    initialBalance: ['0,00', [Validators.required, validAmount]],
   });
 
   // Set when another page sent the user here to create an account and wants them back, as the
@@ -97,7 +99,7 @@ export class AccountFormPage {
           name,
           description: description ?? '',
           type,
-          initialBalance: initialBalance.toFixed(2),
+          initialBalance: toAmountText(initialBalance),
         });
         this.status.set('ready');
       },
@@ -140,8 +142,8 @@ export class AccountFormPage {
           this.saving.set(false);
           this.errorMessage.set(
             error.status === 0 || error.status >= 500
-              ? 'Could not reach the service. Please try again later.'
-              : 'Could not save the account. Check the data and try again.',
+              ? 'Não foi possível falar com o serviço. Tente de novo daqui a pouco.'
+              : 'A conta não foi salva. Confira os dados e tente de novo.',
           );
         }
       },
@@ -169,8 +171,8 @@ export class AccountFormPage {
       this.saving.set(false);
       this.errorMessage.set(
         this.returnTo
-          ? 'Account saved, but the transaction could not be opened. Please reload and open Transactions.'
-          : 'Account saved, but the list could not be opened. Please reload and open Accounts.',
+          ? 'Conta salva, mas o lançamento não abriu. Recarregue a página e abra Lançamentos.'
+          : 'Conta salva, mas a lista não abriu. Recarregue a página e abra Contas.',
       );
     }
   }

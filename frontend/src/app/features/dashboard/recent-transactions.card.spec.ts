@@ -75,8 +75,8 @@ describe('RecentTransactionsCard', () => {
     await receive([pay, lunch]);
 
     expect(rows()).toEqual([
-      ['Dec 24, 2026', 'December pay', '+R$1,234.50'],
-      ['Jan 1, 2026', 'Lunch', '-R$10.50'],
+      ['24/12/2026', 'December pay', '+R$\u00a01.234,50'],
+      ['01/01/2026', 'Lunch', 'R$\u00a010,50'],
     ]);
     expect(amountClasses()).toEqual(['amount income', 'amount expense']);
   });
@@ -86,7 +86,7 @@ describe('RecentTransactionsCard', () => {
     await receive([pay]);
 
     const link: HTMLAnchorElement = fixture.nativeElement.querySelector('a');
-    expect(link.textContent!.trim()).toBe('View all');
+    expect(link.textContent!.trim()).toBe('Ver todos');
     expect(link.getAttribute('href')).toBe('/transactions');
   });
 
@@ -94,15 +94,15 @@ describe('RecentTransactionsCard', () => {
     create();
     await receive([]);
 
-    expect(text()).toContain('No transactions up to today.');
+    expect(text()).toContain('Nenhum lançamento até hoje.');
   });
 
   it('shows an error, and loads again on Try again', async () => {
     create();
     expectList().flush(null, { status: 500, statusText: 'Server Error' });
     await fixture.whenStable();
-    expect(text()).toContain('Could not load the recent transactions.');
-    expect(text()).not.toContain('No transactions up to today.');
+    expect(text()).toContain('Os últimos lançamentos não carregaram.');
+    expect(text()).not.toContain('Nenhum lançamento até hoje.');
 
     fixture.nativeElement.querySelector('[role=alert] button').click();
     await receive([pay]);

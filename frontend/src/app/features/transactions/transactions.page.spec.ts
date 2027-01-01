@@ -96,11 +96,11 @@ describe('TransactionsPage', () => {
     );
   const paginator = (): HTMLElement | null => fixture.nativeElement.querySelector('mat-paginator');
   const nextPage = async (): Promise<void> => {
-    fixture.nativeElement.querySelector('button[aria-label="Next page"]').click();
+    fixture.nativeElement.querySelector('button[aria-label="Próxima página"]').click();
     await fixture.whenStable();
   };
   const previousPage = async (): Promise<void> => {
-    fixture.nativeElement.querySelector('button[aria-label="Previous page"]').click();
+    fixture.nativeElement.querySelector('button[aria-label="Página anterior"]').click();
     await fixture.whenStable();
   };
   const tryAgain = (): void => fixture.nativeElement.querySelector('[role=alert] button').click();
@@ -131,11 +131,11 @@ describe('TransactionsPage', () => {
     dateInput(control).value = value;
     dateInput(control).dispatchEvent(new Event('input'));
   };
-  const button = (label: 'Apply' | 'Clear'): HTMLButtonElement | undefined =>
+  const button = (label: 'Aplicar' | 'Limpar'): HTMLButtonElement | undefined =>
     [...fixture.nativeElement.querySelectorAll('button')].find(
       (item: HTMLButtonElement) => item.textContent?.trim() === label,
     );
-  const press = async (label: 'Apply' | 'Clear'): Promise<void> => {
+  const press = async (label: 'Aplicar' | 'Limpar'): Promise<void> => {
     button(label)!.click();
     await fixture.whenStable();
   };
@@ -168,13 +168,19 @@ describe('TransactionsPage', () => {
     await receiveFirstPage([pay, lunch]);
 
     expect(cells(1).slice(0, 5)).toEqual([
-      'Dec 24, 2026',
+      '24/12/2026',
       'December pay',
       'Salary',
       'Wallet',
-      '+R$1,234.50',
+      '+R$\u00a01.234,50',
     ]);
-    expect(cells(2).slice(0, 5)).toEqual(['Jan 1, 2026', 'Lunch', 'Food', 'Old bank', '-R$10.50']);
+    expect(cells(2).slice(0, 5)).toEqual([
+      '01/01/2026',
+      'Lunch',
+      'Food',
+      'Old bank',
+      'R$\u00a010,50',
+    ]);
   });
 
   it('links to the new transaction form and to the edit form of each row', async () => {
@@ -184,6 +190,16 @@ describe('TransactionsPage', () => {
       (link as HTMLAnchorElement).getAttribute('href'),
     );
     expect(links).toEqual(['/transactions/new', '/transactions/t1/edit', '/transactions/t2/edit']);
+  });
+
+  // jsdom lays nothing out, so what can be checked is the rule that made the table wider than the
+  // room for it, hiding Edit and Delete.
+  it('asks for no width of its own for the table, which would push its actions out', async () => {
+    await receiveFirstPage([pay]);
+
+    const table = fixture.nativeElement.querySelector('table') as HTMLElement;
+
+    expect(getComputedStyle(table).minWidth).not.toContain('px');
   });
 
   it('colors income and expense differently', async () => {
@@ -198,7 +214,7 @@ describe('TransactionsPage', () => {
   it('shows a message and no paginator when there are no transactions', async () => {
     await receiveFirstPage([]);
 
-    expect(text()).toContain('You do not have any transactions yet.');
+    expect(text()).toContain('Nenhum lançamento ainda. Comece em Novo lançamento.');
     expect(paginator()).toBeNull();
   });
 
@@ -207,8 +223,8 @@ describe('TransactionsPage', () => {
     expectPage().flush(null, { status: 500, statusText: 'Server Error' });
     await fixture.whenStable();
 
-    expect(text()).toContain('Could not load your transactions.');
-    expect(text()).not.toContain('You do not have any transactions yet.');
+    expect(text()).toContain('Os lançamentos não carregaram.');
+    expect(text()).not.toContain('Nenhum lançamento ainda. Comece em Novo lançamento.');
     expect(paginator()).toBeNull();
   });
 
@@ -234,6 +250,22 @@ describe('TransactionsPage', () => {
     await fixture.whenStable();
 
     expect(cells(1)).toContain('December pay');
+  });
+
+  it('writes the paginator in Portuguese, up to the last page', async () => {
+    await receiveFirstPage([pay], 45);
+    expect(paginator()!.textContent).toContain('Lançamentos por página');
+    expect(paginator()!.textContent).toContain('1 – 20 de 45');
+
+    await nextPage();
+    expectPage(1).flush(pageOf([lunch], 45));
+    await fixture.whenStable();
+    await nextPage();
+    expectPage(2).flush(pageOf([lunch], 45));
+    await fixture.whenStable();
+
+    // The last page is not a whole one.
+    expect(paginator()!.textContent).toContain('41 – 45 de 45');
   });
 
   it('asks for the new size, on the page that still has the first row shown', async () => {
@@ -280,7 +312,7 @@ describe('TransactionsPage', () => {
     api.expectOne('/api/v1/accounts').flush(null, { status: 500, statusText: 'Server Error' });
     await fixture.whenStable();
     expect(transactions.cancelled).toBe(true);
-    expect(text()).toContain('Could not load your transactions.');
+    expect(text()).toContain('Os lançamentos não carregaram.');
 
     tryAgain();
 
@@ -293,7 +325,7 @@ describe('TransactionsPage', () => {
     await nextPage();
     expectPage(1).flush(null, { status: 500, statusText: 'Server Error' });
     await fixture.whenStable();
-    expect(text()).toContain('Could not load your transactions.');
+    expect(text()).toContain('Os lançamentos não carregaram.');
     expect(paginator()).not.toBeNull();
 
     tryAgain();
@@ -310,10 +342,10 @@ describe('TransactionsPage', () => {
       const names = await Promise.all((await accounts.getOptions()).map((o) => o.getText()));
       await accounts.close();
 
-      expect(names).toEqual(['All', 'Wallet', 'Old bank (inactive)']);
+      expect(names).toEqual(['Todas', 'Wallet', 'Old bank (arquivada)']);
       expect(await categoryGroups()).toEqual([
-        ['Expenses', ['Food (inactive)', 'Other']],
-        ['Income', ['Other', 'Salary']],
+        ['Gastos', ['Food (arquivada)', 'Other']],
+        ['Receitas', ['Other', 'Salary']],
       ]);
     });
 
@@ -321,17 +353,17 @@ describe('TransactionsPage', () => {
       await receiveFirstPage([pay]);
       await choose('categoryId', 'Salary');
 
-      await choose('type', 'Expense');
+      await choose('type', 'Gasto');
 
-      expect(await chosen('categoryId')).toBe('All');
-      expect(await categoryGroups()).toEqual([['Expenses', ['Food (inactive)', 'Other']]]);
+      expect(await chosen('categoryId')).toBe('Todas');
+      expect(await categoryGroups()).toEqual([['Gastos', ['Food (arquivada)', 'Other']]]);
     });
 
     it('keeps a category of the chosen type', async () => {
       await receiveFirstPage([pay]);
       await choose('categoryId', 'Salary');
 
-      await choose('type', 'Income');
+      await choose('type', 'Receita');
 
       expect(await chosen('categoryId')).toBe('Salary');
     });
@@ -344,10 +376,10 @@ describe('TransactionsPage', () => {
 
       setDate('from', '2026-01-01');
       setDate('to', '2026-01-31');
-      await choose('accountId', 'Old bank (inactive)');
-      await choose('type', 'Expense');
-      await choose('categoryId', 'Food (inactive)');
-      await press('Apply');
+      await choose('accountId', 'Old bank (arquivada)');
+      await choose('type', 'Gasto');
+      await choose('categoryId', 'Food (arquivada)');
+      await press('Aplicar');
 
       const filters = {
         from: '2026-01-01',
@@ -373,72 +405,72 @@ describe('TransactionsPage', () => {
       setDate('from', '2026-01-01');
       setDate('to', '2026-01-31');
       await choose('accountId', 'Wallet');
-      await choose('type', 'Expense');
-      await choose('categoryId', 'Food (inactive)');
-      await press('Apply');
+      await choose('type', 'Gasto');
+      await choose('categoryId', 'Food (arquivada)');
+      await press('Aplicar');
       expectList().flush(pageOf([lunch]));
       await fixture.whenStable();
 
-      await press('Clear');
+      await press('Limpar');
 
       expectPage(0).flush(pageOf([pay]));
       expect([dateInput('from').value, dateInput('to').value]).toEqual(['', '']);
       expect([await chosen('accountId'), await chosen('type'), await chosen('categoryId')]).toEqual(
-        ['All', 'All', 'All'],
+        ['Todas', 'Todos', 'Todas'],
       );
     });
 
     it('says that nothing matches when the filters leave the list empty', async () => {
       await receiveFirstPage([pay]);
       setDate('to', '2000-01-01');
-      await press('Apply');
+      await press('Aplicar');
 
       expectList().flush(pageOf([]));
       await fixture.whenStable();
 
-      expect(text()).toContain('No transactions match these filters.');
-      expect(text()).not.toContain('You do not have any transactions yet.');
+      expect(text()).toContain('Nenhum lançamento com esses filtros. Mude ou limpe os filtros.');
+      expect(text()).not.toContain('Nenhum lançamento ainda. Comece em Novo lançamento.');
     });
 
     it('explains and does not send a From after the To', async () => {
       await receiveFirstPage([pay]);
       setDate('from', '2026-12-31');
       setDate('to', '2026-12-01');
-      await press('Apply');
+      await press('Aplicar');
 
       api.expectNone((r) => r.url === '/api/v1/transactions');
-      expect(text()).toContain('"From" must not be after "To".');
+      expect(text()).toContain('"De" não pode ser depois de "Até". Troque as datas.');
 
       // The same day on both is a valid range.
       setDate('to', '2026-12-31');
-      await press('Apply');
+      await press('Aplicar');
 
       expectList();
-      expect(text()).not.toContain('must not be after');
+      expect(text()).not.toContain('não pode ser depois de');
     });
 
     it('keeps the bar while the first load runs and after it fails', async () => {
       await fixture.whenStable();
-      expect([button('Apply'), button('Clear')]).not.toContain(undefined);
+      expect([button('Aplicar'), button('Limpar')]).not.toContain(undefined);
 
       receiveNames();
       expectPage().flush(null, { status: 500, statusText: 'Server Error' });
       await fixture.whenStable();
 
-      expect([button('Apply'), button('Clear')]).not.toContain(undefined);
+      expect([button('Aplicar'), button('Limpar')]).not.toContain(undefined);
     });
 
     it('drops the count of the old filters, and lets a failed filter be undone', async () => {
       await receiveFirstPage([pay], 45);
-      await choose('type', 'Expense');
-      await press('Apply');
+      await choose('type', 'Gasto');
+      await press('Aplicar');
       expect(paginator()).toBeNull();
 
       expectList().flush(null, { status: 500, statusText: 'Server Error' });
       await fixture.whenStable();
       expect(paginator()).toBeNull();
 
-      await press('Clear');
+      await press('Limpar');
       expectPage(0).flush(pageOf([pay], 45));
       await fixture.whenStable();
 
@@ -451,15 +483,15 @@ describe('TransactionsPage', () => {
       // What Chrome reports for April 31, which jsdom does not reproduce.
       Object.defineProperty(dateInput('from'), 'validity', { value: { badInput: true } });
 
-      await press('Apply');
+      await press('Aplicar');
 
       api.expectNone((r) => r.url === '/api/v1/transactions');
-      expect(text()).toContain('Enter a complete, valid date or leave it empty.');
+      expect(text()).toContain('Complete a data ou deixe o campo vazio.');
 
-      await press('Clear');
+      await press('Limpar');
 
       expectPage(0);
-      expect(text()).not.toContain('Enter a complete');
+      expect(text()).not.toContain('Complete a data');
     });
 
     it.each([
@@ -467,12 +499,12 @@ describe('TransactionsPage', () => {
       ['to', async () => setDate('to', '2026-01-31'), { to: '2026-01-31' }],
       ['account', () => choose('accountId', 'Wallet'), { accountId: 'a1' }],
       ['category', () => choose('categoryId', 'Salary'), { categoryId: 'c1' }],
-      ['type', () => choose('type', 'Income'), { type: 'INCOME' }],
+      ['type', () => choose('type', 'Receita'), { type: 'INCOME' }],
     ])('sends only the %s filter when it is the only one filled', async (_, fill, filter) => {
       await receiveFirstPage([pay]);
       await fill();
 
-      await press('Apply');
+      await press('Aplicar');
 
       expect(query(expectList())).toEqual({ ...filter, page: '0', size: '20' });
     });
@@ -480,24 +512,24 @@ describe('TransactionsPage', () => {
     it('stops sending a select that is put back to All', async () => {
       await receiveFirstPage([pay]);
       await choose('accountId', 'Wallet');
-      await choose('type', 'Income');
+      await choose('type', 'Receita');
       await choose('categoryId', 'Salary');
-      await press('Apply');
+      await press('Aplicar');
       expectList().flush(pageOf([pay]));
       await fixture.whenStable();
 
-      await choose('accountId', 'All');
-      await choose('type', 'All');
-      await choose('categoryId', 'All');
-      await press('Apply');
+      await choose('accountId', 'Todas');
+      await choose('type', 'Todos');
+      await choose('categoryId', 'Todas');
+      await press('Aplicar');
 
       expect(query(expectList())).toEqual({ page: '0', size: '20' });
     });
 
     it('keeps the filters when the page size changes', async () => {
       await receiveFirstPage([pay]);
-      await choose('type', 'Income');
-      await press('Apply');
+      await choose('type', 'Receita');
+      await press('Aplicar');
       expectList().flush(pageOf([pay], 45));
       await fixture.whenStable();
 
@@ -511,27 +543,27 @@ describe('TransactionsPage', () => {
     it('offers only income categories for Income, and both groups again for All', async () => {
       await receiveFirstPage([pay]);
 
-      await choose('type', 'Income');
-      expect(await categoryGroups()).toEqual([['Income', ['Other', 'Salary']]]);
+      await choose('type', 'Receita');
+      expect(await categoryGroups()).toEqual([['Receitas', ['Other', 'Salary']]]);
 
-      await choose('type', 'All');
+      await choose('type', 'Todos');
       expect(await categoryGroups()).toEqual([
-        ['Expenses', ['Food (inactive)', 'Other']],
-        ['Income', ['Other', 'Salary']],
+        ['Gastos', ['Food (arquivada)', 'Other']],
+        ['Receitas', ['Other', 'Salary']],
       ]);
     });
 
     it('goes to the first page on Clear, and pages without filters afterwards', async () => {
       await receiveFirstPage([pay]);
-      await choose('type', 'Income');
-      await press('Apply');
+      await choose('type', 'Receita');
+      await press('Aplicar');
       expectList().flush(pageOf([pay], 45));
       await fixture.whenStable();
       await nextPage();
       expectList().flush(pageOf([pay], 45));
       await fixture.whenStable();
 
-      await press('Clear');
+      await press('Limpar');
       expectPage(0).flush(pageOf([lunch], 45));
       await fixture.whenStable();
       expect(cells(1)).toContain('Lunch');
@@ -556,41 +588,62 @@ describe('TransactionsPage', () => {
 
       expect(table()).toBeNull();
       expect(items().map((item) => item.parentElement!.tagName)).toEqual(['UL', 'UL']);
-      expect(parts(items()[0], '.main > *')).toEqual(['December pay', '+R$1,234.50']);
-      expect(parts(items()[1], '.main > *')).toEqual(['Lunch', '-R$10.50']);
+      expect(parts(items()[0], '.main > *')).toEqual(['December pay', '+R$ 1.234,50']);
+      expect(parts(items()[1], '.main > *')).toEqual(['Lunch', 'R$ 10,50']);
       // Said to a screen reader, now that there are no column headers.
-      expect(parts(items()[1], '.details > *')).toEqual([
-        'Jan 1, 2026',
-        'Category: Food',
-        'Account: Old bank',
-      ]);
+      expect(parts(items()[1], '.details > *')).toEqual(['Categoria: Food', 'Conta: Old bank']);
       expect(items()[1].querySelector('.main .expense')).not.toBeNull();
     });
 
-    it('has the Edit and Delete of each transaction, and they work', async () => {
+    // Each day heading, with the names of what is listed under it.
+    const days = () =>
+      ([...fixture.nativeElement.querySelectorAll('h2.day')] as HTMLElement[]).map((day) => [
+        day.textContent!.trim(),
+        parts(day.nextElementSibling as HTMLElement, '.name'),
+      ]);
+    const coffee: Transaction = { ...lunch, id: 't3', description: 'Coffee' };
+
+    it('writes each day once, above its transactions', async () => {
+      await receiveFirstPage([pay, lunch, coffee]);
+
+      expect(days()).toEqual([
+        ['24/12/2026', ['December pay']],
+        ['01/01/2026', ['Lunch', 'Coffee']],
+      ]);
+    });
+
+    it('writes the day again on the next page, when its transactions go on there', async () => {
+      await receiveFirstPage([lunch], 21);
+      expect(days()).toEqual([['01/01/2026', ['Lunch']]]);
+
+      await nextPage();
+      expectPage(1).flush(pageOf([coffee], 21));
+      await fixture.whenStable();
+
+      expect(days()).toEqual([['01/01/2026', ['Coffee']]]);
+    });
+
+    it('groups only the list: the table keeps the date in each row', async () => {
+      screen.resize(1280);
+      await receiveFirstPage([lunch, coffee]);
+
+      expect(days()).toEqual([]);
+      expect([cells(1)[0], cells(2)[0]]).toEqual(['01/01/2026', '01/01/2026']);
+
+      screen.resize(390);
+      await fixture.whenStable();
+      expect(days()).toEqual([['01/01/2026', ['Lunch', 'Coffee']]]);
+    });
+
+    it('opens the edit form from anywhere on the row, which has no buttons', async () => {
       await receiveFirstPage([pay, lunch]);
 
-      const actions = items()[1].querySelectorAll('.item-actions > *');
-      expect([...actions].map((action) => action.getAttribute('aria-label'))).toEqual([
-        'Edit Lunch',
-        'Delete Lunch',
-      ]);
-      expect(actions[0].getAttribute('href')).toBe('/transactions/t2/edit');
-      (actions[1] as HTMLButtonElement).click();
-      await fixture.whenStable();
-      const confirm = [...document.querySelectorAll('mat-dialog-container button')].find(
-        (item) => item.textContent!.trim() === 'Delete',
-      ) as HTMLButtonElement;
-      confirm.click();
-      const request = await vi.waitFor(() =>
-        api.expectOne({ method: 'DELETE', url: '/api/v1/transactions/t2' }),
-      );
-      request.flush(null, { status: 204, statusText: 'No Content' });
-      await fixture.whenStable();
-      expectPage(0).flush(pageOf([pay]));
-      await fixture.whenStable();
-
-      expect(items().map((item) => parts(item, '.name')[0])).toEqual(['December pay']);
+      const row = items()[1].firstElementChild as HTMLElement;
+      expect(row.tagName).toBe('A');
+      expect(row.getAttribute('href')).toBe('/transactions/t2/edit');
+      // Everything the row shows is inside the link.
+      expect(items()[1].children.length).toBe(1);
+      expect(items()[1].querySelectorAll('button').length).toBe(0);
     });
 
     it('keeps the paginator', async () => {
@@ -635,7 +688,7 @@ describe('TransactionsPage', () => {
       deleteButtons()[row].click();
       await fixture.whenStable();
     };
-    const answer = async (label: 'Delete' | 'Cancel'): Promise<void> => {
+    const answer = async (label: 'Excluir' | 'Cancelar'): Promise<void> => {
       [...dialog()!.querySelectorAll('button')]
         .find((button) => button.textContent!.trim() === label)!
         .click();
@@ -644,7 +697,7 @@ describe('TransactionsPage', () => {
     };
     const confirmDelete = async (row: number): Promise<void> => {
       await askToDelete(row);
-      await answer('Delete');
+      await answer('Excluir');
     };
     const expectDelete = (id: string): TestRequest =>
       api.expectOne({ method: 'DELETE', url: `/api/v1/transactions/${id}` });
@@ -663,7 +716,8 @@ describe('TransactionsPage', () => {
       await askToDelete(1);
 
       expect(dialog()!.textContent).toContain('Lunch');
-      expect(dialog()!.textContent).toContain('-R$10.50');
+      expect(dialog()!.textContent).toContain('R$\u00a010,50');
+      expect(dialog()!.textContent).not.toContain('-R$');
       api.expectNone((request) => request.method === 'DELETE');
     });
 
@@ -671,7 +725,7 @@ describe('TransactionsPage', () => {
       await receiveFirstPage([pay, lunch]);
       await askToDelete(1);
 
-      await answer('Cancel');
+      await answer('Cancelar');
 
       api.expectNone((request) => request.method === 'DELETE');
       expect(deleteButtons().map((button) => button.disabled)).toEqual([false, false]);
@@ -685,7 +739,7 @@ describe('TransactionsPage', () => {
       await fixture.whenStable();
 
       expect(document.querySelectorAll('mat-dialog-container').length).toBe(1);
-      await answer('Cancel');
+      await answer('Cancelar');
       await askToDelete(1);
       expect(dialog()).not.toBeNull();
     });
@@ -694,7 +748,7 @@ describe('TransactionsPage', () => {
       await receiveFirstPage([pay, lunch]);
       await askToDelete(1);
       const confirm = [...dialog()!.querySelectorAll('button')].find(
-        (button) => button.textContent!.trim() === 'Delete',
+        (button) => button.textContent!.trim() === 'Excluir',
       )!;
 
       confirm.click();
@@ -716,8 +770,8 @@ describe('TransactionsPage', () => {
 
     it('reloads the current page with the applied filters', async () => {
       await receiveFirstPage([pay], 45);
-      await choose('type', 'Income');
-      await press('Apply');
+      await choose('type', 'Receita');
+      await press('Aplicar');
       expectList().flush(pageOf([pay], 45));
       await fixture.whenStable();
       await nextPage();
@@ -732,7 +786,7 @@ describe('TransactionsPage', () => {
       reload.flush(pageOf([pay], 44));
       await fixture.whenStable();
       expect(deleteButtons().length).toBe(1);
-      expect(text()).toContain('of 44');
+      expect(text()).toContain('de 44');
     });
 
     it('goes back a page when the current one is left empty', async () => {
@@ -749,7 +803,7 @@ describe('TransactionsPage', () => {
       await fixture.whenStable();
 
       expect(cells(1)).toContain('December pay');
-      expect(text()).toContain('1 – 20 of 20');
+      expect(text()).toContain('1 – 20 de 20');
     });
 
     it('goes straight to the last page with rows when several are left empty', async () => {
@@ -769,7 +823,7 @@ describe('TransactionsPage', () => {
       expectPage(0).flush(pageOf([pay], 15));
       await fixture.whenStable();
 
-      expect(text()).toContain('1 – 15 of 15');
+      expect(text()).toContain('1 – 15 de 15');
     });
 
     // The rows and the total are read separately, so they can disagree for a moment.
@@ -797,7 +851,7 @@ describe('TransactionsPage', () => {
       expectPage(0).flush(pageOf([]));
       await fixture.whenStable();
 
-      expect(text()).toContain('You do not have any transactions yet.');
+      expect(text()).toContain('Nenhum lançamento ainda. Comece em Novo lançamento.');
     });
 
     it('says it had already been deleted on a 404, and reloads', async () => {
@@ -807,7 +861,7 @@ describe('TransactionsPage', () => {
       await confirmDelete(1);
       await fail(expectDelete('t2'), 404);
 
-      expect(open).toHaveBeenCalledWith('This transaction had already been deleted.', 'Close', {
+      expect(open).toHaveBeenCalledWith('Esse lançamento já tinha sido excluído.', 'Fechar', {
         duration: 5000,
       });
       expectPage(0).flush(pageOf([pay]));
@@ -820,11 +874,9 @@ describe('TransactionsPage', () => {
       await confirmDelete(1);
       await fail(expectDelete('t2'), status);
 
-      expect(open).toHaveBeenCalledWith(
-        'Could not delete the transaction. Please try again.',
-        'Close',
-        { duration: 5000 },
-      );
+      expect(open).toHaveBeenCalledWith('O lançamento não foi excluído. Tente de novo.', 'Fechar', {
+        duration: 5000,
+      });
       expect(cells(2)).toContain('Lunch');
       expect(deleteButtons().map((button) => button.disabled)).toEqual([false, false]);
     });

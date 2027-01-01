@@ -21,9 +21,19 @@ describe('CategoryFormPage', () => {
   let navigate: MockInstance<Router['navigate']>;
   let params: BehaviorSubject<ParamMap>;
 
-  const changes = { name: 'Pets', color: '#8e24aa', icon: 'pets' };
-  const data = { ...changes, type: 'EXPENSE' as const };
-  const saved: Category = { ...data, id: '1', isDefault: false, active: true };
+  // What is filled on the screen.
+  const data = { name: 'Pets', type: 'EXPENSE' as const };
+  // What the API asks for besides it, on a new category.
+  const look = { color: '#24262D', icon: 'category' };
+  // One that already has its own.
+  const saved: Category = {
+    ...data,
+    color: '#8e24aa',
+    icon: 'pets',
+    id: '1',
+    isDefault: false,
+    active: true,
+  };
 
   const createPage = (id?: string): void => {
     params = new BehaviorSubject(convertToParamMap(id ? { id } : {}));
@@ -50,7 +60,6 @@ describe('CategoryFormPage', () => {
     ['the name is only spaces', { name: '   ' }],
     ['the name is longer than 60 characters', { name: 'x'.repeat(61) }],
     ['no type was chosen', { type: '' as const }],
-    ['no icon was chosen', { icon: '' }],
   ])('does not call the API when %s', (_, invalid) => {
     createPage();
     page.form.setValue({ ...data, ...invalid });
@@ -65,7 +74,7 @@ describe('CategoryFormPage', () => {
     page.save();
 
     const request = api.expectOne({ method: 'POST', url: '/api/v1/categories' });
-    expect(request.request.body).toEqual(data);
+    expect(request.request.body).toEqual({ ...data, ...look });
     request.flush(saved);
 
     expect(navigate).toHaveBeenCalledWith(['/categories']);
@@ -78,52 +87,52 @@ describe('CategoryFormPage', () => {
 
     expect(element('mat-select[formcontrolname=type]').getAttribute('aria-disabled')).toBe('true');
     expect(page.form.getRawValue()).toEqual(data);
-    page.form.patchValue({ name: 'Animals', color: '#000000', icon: 'home' });
+    page.form.patchValue({ name: 'Animals' });
     page.save();
 
+    // The color and the icon go back as they came, or the edit would change them.
     const request = api.expectOne({ method: 'PUT', url: '/api/v1/categories/1' });
-    expect(request.request.body).toEqual({ name: 'Animals', color: '#000000', icon: 'home' });
+    expect(request.request.body).toEqual({ name: 'Animals', color: '#8e24aa', icon: 'pets' });
     request.flush(saved);
   });
 
-  it('offers the icons of the default categories and some extras', () => {
-    createPage();
-
-    expect(page.icons().map((icon) => icon.value)).toEqual(
-      expect.arrayContaining([
-        // Used by the default categories the API creates on registration.
-        'directions_bus',
-        'home',
-        'medical_services',
-        'more_horiz',
-        'payments',
-        'receipt_long',
-        'restaurant',
-        'school',
-        'shopping_bag',
-        'sports_esports',
-        'trending_up',
-        'work',
-        // Extras.
-        'pets',
-        'redeem',
-        'flight',
-        'savings',
-        'fitness_center',
-      ]),
-    );
-  });
-
-  it('shows an icon that is not in the list and saves it unchanged', async () => {
+  // Whatever they are, also the ones the app would not choose.
+  it.each([
+    ['a default category', '#EF6C00', 'restaurant'],
+    ['one with an icon of its own', '#000000', 'anchor'],
+  ])('gives back the color and the icon of %s', async (_, color, icon) => {
     createPage('1');
-    api.expectOne('/api/v1/categories/1').flush({ ...saved, icon: 'anchor' });
+    api.expectOne('/api/v1/categories/1').flush({ ...saved, color, icon });
     await fixture.whenStable();
 
-    expect(element('mat-select[formcontrolname=icon] mat-icon').textContent?.trim()).toBe('anchor');
+    page.form.patchValue({ name: 'Animals' });
     page.save();
 
-    const request = api.expectOne({ method: 'PUT', url: '/api/v1/categories/1' });
-    expect(request.request.body).toEqual({ ...changes, icon: 'anchor' });
+    const { request } = api.expectOne({ method: 'PUT', url: '/api/v1/categories/1' });
+    expect(request.body).toEqual({ name: 'Animals', color, icon });
+  });
+
+  it('gives back the color and the icon of the category on screen, not of the last one', async () => {
+    createPage('1');
+    api.expectOne('/api/v1/categories/1').flush(saved);
+
+    params.next(convertToParamMap({ id: '2' }));
+    const other = { ...saved, id: '2', color: '#EF6C00', icon: 'restaurant' };
+    api.expectOne('/api/v1/categories/2').flush(other);
+    await fixture.whenStable();
+    page.save();
+
+    const { request } = api.expectOne({ method: 'PUT', url: '/api/v1/categories/2' });
+    expect(request.body).toEqual({ name: 'Pets', color: '#EF6C00', icon: 'restaurant' });
+  });
+
+  it('asks for neither a color nor an icon', async () => {
+    createPage();
+    await fixture.whenStable();
+
+    const labels = [...fixture.nativeElement.querySelectorAll('mat-label')];
+    expect(labels.map((label: HTMLElement) => label.textContent!.trim())).toEqual(['Nome', 'Tipo']);
+    expect(element('input[type=color], mat-icon')).toBeNull();
   });
 
   it('says when the category does not exist', async () => {
@@ -131,14 +140,14 @@ describe('CategoryFormPage', () => {
     api.expectOne('/api/v1/categories/1').flush(null, { status: 404, statusText: 'Not Found' });
     await fixture.whenStable();
 
-    expect(text()).toContain('Category not found.');
+    expect(text()).toContain('Categoria não encontrada.');
   });
 
   it('can try again when the category cannot be loaded', async () => {
     createPage('1');
     api.expectOne('/api/v1/categories/1').flush(null, { status: 500, statusText: 'Error' });
     await fixture.whenStable();
-    expect(text()).toContain('Could not load the category.');
+    expect(text()).toContain('A categoria não carregou.');
 
     element('.message button').click();
     api.expectOne('/api/v1/categories/1').flush(saved);
@@ -168,16 +177,21 @@ describe('CategoryFormPage', () => {
   });
 
   it.each([
-    [400, 'Could not save the category. Check the data and try again.'],
-    [409, 'A category with this name already exists for this type.'],
-    [0, 'Could not reach the service. Please try again later.'],
-    [500, 'Could not reach the service. Please try again later.'],
-  ])('releases the button and explains a %s response', async (status, message) => {
+    [400, undefined, 'A categoria não foi salva. Confira os dados e tente de novo.'],
+    [409, 'The request conflicts with existing data', 'Já existe uma categoria com esse nome.'],
+    [
+      409,
+      'A conflict the app does not know',
+      'A categoria não foi salva. Confira os dados e tente de novo.',
+    ],
+    [0, undefined, 'Não foi possível falar com o serviço. Tente de novo daqui a pouco.'],
+    [500, undefined, 'Não foi possível falar com o serviço. Tente de novo daqui a pouco.'],
+  ])('releases the button and explains a %s "%s"', async (status, detail, message) => {
     createPage();
     page.form.setValue(data);
     page.save();
 
-    api.expectOne('/api/v1/categories').flush(null, { status, statusText: 'Error' });
+    api.expectOne('/api/v1/categories').flush({ detail }, { status, statusText: 'Error' });
     await fixture.whenStable();
 
     expect(submitButton().disabled).toBe(false);
@@ -193,18 +207,19 @@ describe('CategoryFormPage', () => {
     navigate.mockImplementation(result);
     page.form.setValue(data);
     page.save();
-    api.expectOne('/api/v1/categories').flush(saved);
+    // The API gives back what it was sent.
+    api.expectOne('/api/v1/categories').flush({ ...saved, ...look });
     await vi.waitFor(() => expect(page.saving()).toBe(false));
     await fixture.whenStable();
 
-    expect(element('h1').textContent).toContain('Edit category');
+    expect(element('h1').textContent).toContain('Editar categoria');
     expect(TestBed.inject(Location).path()).toBe('/categories/1/edit');
-    expect(text()).toContain('Category saved, but the list could not be opened.');
+    expect(text()).toContain('Categoria salva, mas a lista não abriu.');
 
     // Saving again must change the category already created, without its type.
     page.save();
     const request = api.expectOne({ method: 'PUT', url: '/api/v1/categories/1' });
-    expect(request.request.body).toEqual(changes);
+    expect(request.request.body).toEqual({ name: 'Pets', ...look });
   });
 
   it('ignores a category that arrives after another one was opened', async () => {
@@ -257,7 +272,7 @@ describe('CategoryFormPage', () => {
 
     expect(submitButton().disabled).toBe(false);
     expect(page.errorMessage()).toBe(
-      'This category was changed at the same time. Please reload and try again.',
+      'Essa categoria mudou ao mesmo tempo. Recarregue a página e tente de novo.',
     );
   });
 

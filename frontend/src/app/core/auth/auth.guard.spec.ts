@@ -9,7 +9,6 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { App } from '../../app';
 import { routes } from '../../app.routes';
-import { AccountService } from '../../features/accounts/account.service';
 import { authInterceptor } from '../http/auth.interceptor';
 
 // The whole app, with its real routes, opened at an address as after a reload.
@@ -58,6 +57,15 @@ describe('opening the app', () => {
       pending.flush(null, { status, statusText: 'Error' });
     }
   };
+  // Both the menu and the page of the accounts ask for them.
+  const accountRequests = async (): Promise<TestRequest[]> => {
+    const asked: TestRequest[] = [];
+    await vi.waitFor(() => {
+      asked.push(...api.match('/api/v1/accounts'));
+      expect(asked.length).toBe(2);
+    });
+    return asked;
+  };
   const restore = async (): Promise<void> => {
     (await request('/api/v1/auth/refresh')).flush(token);
     (await request('/api/v1/users/me')).flush(user);
@@ -70,14 +78,14 @@ describe('opening the app', () => {
       (element: HTMLButtonElement) => element.textContent!.trim() === label,
     ) as HTMLButtonElement;
   const tryAgain = async (): Promise<void> => {
-    await vi.waitFor(() => expect(button('Try again')).toBeDefined());
-    button('Try again').click();
+    await vi.waitFor(() => expect(button('Tentar de novo')).toBeDefined());
+    button('Tentar de novo').click();
   };
   const showsAccounts = async (): Promise<void> => {
-    (await request('/api/v1/accounts')).flush([]);
-    await shows('You do not have any accounts yet.');
+    (await accountRequests()).forEach((one) => one.flush([]));
+    await shows('Nenhuma conta ainda. Comece pelo banco que você mais usa.');
     expect(location.path()).toBe('/accounts');
-    expect(text()).not.toContain('Could not reach the service.');
+    expect(text()).not.toContain('Não deu para carregar');
   };
 
   it.each([0, 500, 502, 503, 504])(
@@ -85,7 +93,7 @@ describe('opening the app', () => {
     async (status) => {
       open('/accounts');
       await fail('/api/v1/auth/refresh', status);
-      await shows('Could not reach the service.');
+      await shows('Não deu para carregar');
       // Reloading the browser must ask for the same page, not for the error one.
       expect(location.path()).toBe('/accounts');
 
@@ -102,6 +110,7 @@ describe('opening the app', () => {
 
     await tryAgain();
     await restore();
+    (await request('/api/v1/accounts')).flush([]);
     (await request('/api/v1/accounts/a1')).flush({
       id: 'a1',
       name: 'Wallet',
@@ -124,7 +133,7 @@ describe('opening the app', () => {
 
     await tryAgain();
     await restore();
-    (await request('/api/v1/accounts')).flush([]);
+    (await accountRequests()).forEach((one) => one.flush([]));
 
     await vi.waitFor(() => expect(location.path()).toBe('/accounts?from=bookmark'));
   });
@@ -133,7 +142,7 @@ describe('opening the app', () => {
     open('/accounts');
     (await request('/api/v1/auth/refresh')).flush(token);
     await fail('/api/v1/users/me', 500);
-    await shows('Could not reach the service.');
+    await shows('Não deu para carregar');
     expect(location.path()).toBe('/accounts');
 
     await tryAgain();
@@ -161,9 +170,9 @@ describe('opening the app', () => {
     await fail('/api/v1/auth/refresh', 401);
 
     // afterEach fails if the login asked for another renewal.
-    await shows('Welcome back');
+    await shows('Que bom te ver de novo');
     expect(location.path()).toBe('/login?returnUrl=%2Faccounts');
-    expect(text()).not.toContain('Could not reach the service.');
+    expect(text()).not.toContain('Não deu para carregar');
   });
 
   it('goes to the login when trying again finds that the session ended', async () => {
@@ -179,7 +188,8 @@ describe('opening the app', () => {
   it('keeps what was typed when the service fails while saving', async () => {
     open('/accounts/new');
     await restore();
-    await shows('Name');
+    (await request('/api/v1/accounts')).flush([]);
+    await shows('Nome');
     const name = (): HTMLInputElement => fixture.nativeElement.querySelector('input');
     name().value = 'Wallet';
     name().dispatchEvent(new Event('input'));
@@ -197,15 +207,17 @@ describe('opening the app', () => {
     await fail('/api/v1/accounts', 401);
     await fail('/api/v1/auth/refresh', 503);
 
-    await shows('Could not reach the service. Please try again later.');
+    await shows('Não foi possível falar com o serviço. Tente de novo daqui a pouco.');
     expect(location.path()).toBe('/accounts/new');
     expect(name().value).toBe('Wallet');
-    expect(text()).toContain('Test User');
+    // Nobody knows if it was saved, so the menu asks for the balances again, and says it cannot.
+    await fail('/api/v1/accounts', 503);
+    await shows('Os saldos não carregaram.');
   });
 
   // Fills the login page and answers it. What the next page asks for is left to the test.
   const signIn = async (): Promise<void> => {
-    await shows('Welcome back');
+    await shows('Que bom te ver de novo');
     // The title is there before the form is bound.
     await fixture.whenStable();
     for (const [type, value] of [
@@ -241,12 +253,12 @@ describe('opening the app', () => {
     await restore();
 
     await arrivesAt('');
-    expect(text()).toContain('Test User');
+    expect(fixture.nativeElement.querySelector('app-sidebar')).not.toBeNull();
   });
 
   it.each([
-    ['/login', 'Welcome back'],
-    ['/register', 'Create your account'],
+    ['/login', 'Que bom te ver de novo'],
+    ['/register', 'Vamos começar'],
   ])('shows %s when there is no session', async (url, title) => {
     open(url);
     await fail('/api/v1/auth/refresh', 401);
@@ -260,7 +272,7 @@ describe('opening the app', () => {
     async (url) => {
       open(url);
       await fail('/api/v1/auth/refresh', 502);
-      await shows('Could not reach the service.');
+      await shows('Não deu para carregar');
       expect(location.path()).toBe(url);
 
       await tryAgain();
@@ -286,7 +298,7 @@ describe('opening the app', () => {
     open('/');
     await fail('/api/v1/auth/refresh', 401);
 
-    await shows('Welcome back');
+    await shows('Que bom te ver de novo');
     expect(location.path()).toBe('/login');
   });
 
@@ -326,12 +338,12 @@ describe('opening the app', () => {
   it('still knows the page asked for after going to the register page and back', async () => {
     open('/accounts');
     await fail('/api/v1/auth/refresh', 401);
-    await shows('Welcome back');
+    await shows('Que bom te ver de novo');
 
-    link('Create an account').click();
+    link('Criar conta').click();
     await fail('/api/v1/auth/refresh', 401);
-    await shows('Create your account');
-    link('I already have an account').click();
+    await shows('Vamos começar');
+    link('Entrar').click();
     await fail('/api/v1/auth/refresh', 401);
     await signIn();
 
@@ -341,9 +353,11 @@ describe('opening the app', () => {
   it('comes back to the page where the session ended', async () => {
     open('/accounts');
     await restore();
-    await fail('/api/v1/accounts', 401);
+    for (const pending of await accountRequests()) {
+      pending.flush(null, { status: 401, statusText: 'Unauthorized' });
+    }
     await fail('/api/v1/auth/refresh', 401);
-    await shows('Welcome back');
+    await shows('Que bom te ver de novo');
     expect(location.path()).toBe('/login?returnUrl=%2Faccounts');
 
     await signIn();
@@ -357,25 +371,20 @@ describe('opening the app', () => {
     await fail('/api/v1/users/me', 401);
     await fail('/api/v1/auth/refresh', 401);
 
-    await shows('Welcome back');
+    await shows('Que bom te ver de novo');
     expect(location.path()).toBe('/login?returnUrl=%2Faccounts');
   });
 
   it('goes to the login once when several requests find that the session ended', async () => {
     open('/accounts');
     await restore();
-    const ofThePage = await request('/api/v1/accounts');
-    // A second one in flight, as a page with several requests has.
-    TestBed.inject(AccountService)
-      .list()
-      .subscribe({ error: () => undefined });
-    const another = await request('/api/v1/accounts');
-    for (const pending of [ofThePage, another]) {
+    // Two in flight: the one of the menu and the one of the page.
+    for (const pending of await accountRequests()) {
       pending.flush(null, { status: 401, statusText: 'Unauthorized' });
     }
     await fail('/api/v1/auth/refresh', 401);
 
-    await shows('Welcome back');
+    await shows('Que bom te ver de novo');
     // The second failure must not take the login itself for the page to come back to.
     expect(location.path()).toBe('/login?returnUrl=%2Faccounts');
   });
@@ -383,14 +392,14 @@ describe('opening the app', () => {
   it('forgets the page on signing out, without asking for a renewal', async () => {
     open('/accounts');
     await restore();
-    (await request('/api/v1/accounts')).flush([]);
-    await shows('You do not have any accounts yet.');
+    (await accountRequests()).forEach((one) => one.flush([]));
+    await shows('Nenhuma conta ainda. Comece pelo banco que você mais usa.');
 
-    fixture.nativeElement.querySelector('button[aria-label="Sign out"]').click();
+    button('Sair').click();
     (await request('/api/v1/auth/logout')).flush(null);
 
     // afterEach fails if the login asked for a renewal.
-    await shows('Welcome back');
+    await shows('Que bom te ver de novo');
     expect(location.path()).toBe('/login');
   });
 });

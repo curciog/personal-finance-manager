@@ -1,27 +1,28 @@
 import { NgTemplateOutlet } from '@angular/common';
 import { Component, computed, inject, signal } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
-import { MatIconModule } from '@angular/material/icon';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { MatTableModule } from '@angular/material/table';
 import { RouterLink } from '@angular/router';
 import { finalize } from 'rxjs';
+import { archivedLast } from '../../shared/archived-last';
 import { injectSmallScreen } from '../../shared/small-screen';
 import { Category, CategoryService, CategoryType } from './category.service';
+import { PageHeaderComponent } from '../../shared/page-header.component';
 
 const SECTIONS: { type: CategoryType; title: string }[] = [
-  { type: 'EXPENSE', title: 'Expenses' },
-  { type: 'INCOME', title: 'Income' },
+  { type: 'EXPENSE', title: 'Gastos' },
+  { type: 'INCOME', title: 'Receitas' },
 ];
 
 @Component({
   selector: 'app-categories-page',
   imports: [
+    PageHeaderComponent,
     NgTemplateOutlet,
     RouterLink,
     MatButtonModule,
-    MatIconModule,
     MatProgressSpinnerModule,
     MatTableModule,
   ],
@@ -40,12 +41,14 @@ export class CategoriesPage {
   readonly sections = computed(() =>
     SECTIONS.map((section) => ({
       ...section,
-      categories: this.categories().filter((category) => category.type === section.type),
+      categories: archivedLast(
+        this.categories().filter((category) => category.type === section.type),
+      ),
     })),
   );
 
   readonly smallScreen = injectSmallScreen();
-  readonly columns = ['icon', 'name', 'active', 'actions'];
+  readonly columns = ['name', 'actions'];
 
   constructor() {
     this.load();
@@ -78,8 +81,10 @@ export class CategoriesPage {
         ),
       error: () =>
         this.snackBar.open(
-          `Could not ${category.active ? 'deactivate' : 'reactivate'} the category. Please try again.`,
-          'Close',
+          category.active
+            ? 'A categoria não foi arquivada. Tente de novo.'
+            : 'A categoria não voltou para a lista. Tente de novo.',
+          'Fechar',
           { duration: 5000 },
         ),
     });

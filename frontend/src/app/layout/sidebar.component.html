@@ -1,0 +1,103 @@
+<app-brand />
+
+<nav aria-label="Principal">
+  <a
+    class="item"
+    routerLink="/"
+    routerLinkActive
+    ariaCurrentWhenActive="page"
+    [routerLinkActiveOptions]="{ exact: true }"
+  >
+    <app-icon name="summary" />
+    Resumo
+  </a>
+  <a class="item" routerLink="/transactions" routerLinkActive ariaCurrentWhenActive="page">
+    <app-icon name="transactions" />
+    Lançamentos
+  </a>
+</nav>
+
+<section class="accounts" aria-label="Contas">
+  <!-- Also goes to the accounts, but the screen is marked on Ajustes. -->
+  <a class="item total" routerLink="/accounts">
+    <span>Saldo nas contas</span>&ngsp;
+    @if (accounts()) {
+      <span class="sum">{{ total() | currency: 'BRL' }}</span>
+    } @else if (!failed()) {
+      <span class="bar sum-bar" aria-hidden="true"></span>
+    }
+  </a>
+
+  <!-- Only the balances fail: the rest of the menu stays in use. -->
+  @if (failed()) {
+    <div class="notice" role="alert">
+      <p>Os saldos não carregaram.</p>
+      <button class="item" type="button" (click)="load()">Tentar de novo</button>
+    </div>
+  }
+
+  @if (accounts()) {
+    <!-- role: Safari stops calling it a list once the bullets are gone. -->
+    <ul role="list">
+      @for (account of inUse(); track account.id) {
+        <li>
+          <!-- The list of transactions, filtered by this account. -->
+          <a
+            class="item account"
+            routerLink="/transactions"
+            [queryParams]="{ accountId: account.id }"
+            routerLinkActive
+            [ariaCurrentWhenActive]="true"
+          >
+            <span class="name" [title]="account.name">{{ account.name }}</span>&ngsp;
+            <span class="value">{{ account.currentBalance | currency: 'BRL' }}</span>
+          </a>
+        </li>
+      }
+      <!-- What is left in the archived accounts, which the total counts. -->
+      @if (archivedBalance() !== 0) {
+        <li class="archived">
+          <span>Arquivadas</span>&ngsp;
+          <span class="value">{{ archivedBalance() | currency: 'BRL' }}</span>
+        </li>
+      }
+    </ul>
+  } @else if (!failed()) {
+    <!-- Grey bars where the first balances will be. -->
+    <p class="visually-hidden" role="status">Carregando os saldos...</p>
+    <ul aria-hidden="true">
+      @for (row of [1, 2, 3]; track row) {
+        <li class="placeholder">
+          <span class="bar name-bar"></span>
+          <span class="bar value-bar"></span>
+        </li>
+      }
+    </ul>
+  }
+
+  <a
+    class="item"
+    routerLink="/accounts/new"
+    routerLinkActive
+    #adding="routerLinkActive"
+    ariaCurrentWhenActive="page"
+  >
+    Adicionar conta
+  </a>
+</section>
+
+<div class="foot">
+  <!-- A new account has its own item above, so it is not marked here too. -->
+  <a
+    class="item"
+    routerLink="/accounts"
+    [attr.aria-current]="inSettings() && !adding.isActive ? 'page' : null"
+  >
+    <app-icon name="settings" />
+    Ajustes
+  </a>
+  <button class="item" type="button" (click)="signOut.emit()">
+    <app-icon name="signOut" />
+    Sair
+  </button>
+</div>

@@ -5,20 +5,20 @@ import { UnreachablePage } from './features/auth/unreachable.page';
 export const routes: Routes = [
   {
     path: 'login',
-    title: 'Sign in',
+    title: 'Entrar',
     canActivate: [guestGuard],
     loadComponent: () => import('./features/auth/login.page').then((m) => m.LoginPage),
   },
   {
     path: 'register',
-    title: 'Create account',
+    title: 'Criar conta',
     canActivate: [guestGuard],
     loadComponent: () => import('./features/auth/register.page').then((m) => m.RegisterPage),
   },
   {
     // Not loaded on demand: it is shown when requests are failing.
     path: 'unreachable',
-    title: 'Service unavailable',
+    title: 'Serviço fora do ar',
     component: UnreachablePage,
   },
   {
@@ -28,55 +28,55 @@ export const routes: Routes = [
     children: [
       {
         path: '',
-        title: 'Dashboard',
+        title: 'Resumo',
         loadComponent: () =>
           import('./features/dashboard/dashboard.page').then((m) => m.DashboardPage),
       },
       {
         path: 'accounts',
-        title: 'Accounts',
+        title: 'Contas',
         loadComponent: () =>
           import('./features/accounts/accounts.page').then((m) => m.AccountsPage),
       },
       {
         path: 'accounts/new',
-        title: 'New account',
+        title: 'Nova conta',
         loadComponent: () =>
           import('./features/accounts/account-form.page').then((m) => m.AccountFormPage),
       },
       {
         path: 'accounts/:id/edit',
-        title: 'Edit account',
+        title: 'Editar conta',
         loadComponent: () =>
           import('./features/accounts/account-form.page').then((m) => m.AccountFormPage),
       },
       {
         path: 'categories',
-        title: 'Categories',
+        title: 'Categorias',
         loadComponent: () =>
           import('./features/categories/categories.page').then((m) => m.CategoriesPage),
       },
       {
         path: 'categories/new',
-        title: 'New category',
+        title: 'Nova categoria',
         loadComponent: () =>
           import('./features/categories/category-form.page').then((m) => m.CategoryFormPage),
       },
       {
         path: 'categories/:id/edit',
-        title: 'Edit category',
+        title: 'Editar categoria',
         loadComponent: () =>
           import('./features/categories/category-form.page').then((m) => m.CategoryFormPage),
       },
       {
         path: 'transactions',
-        title: 'Transactions',
+        title: 'Lançamentos',
         loadComponent: () =>
           import('./features/transactions/transactions.page').then((m) => m.TransactionsPage),
       },
       {
         path: 'transactions/new',
-        title: 'New transaction',
+        title: 'Novo lançamento',
         loadComponent: () =>
           import('./features/transactions/transaction-form.page').then(
             (m) => m.TransactionFormPage,
@@ -84,7 +84,7 @@ export const routes: Routes = [
       },
       {
         path: 'transactions/:id/edit',
-        title: 'Edit transaction',
+        title: 'Editar lançamento',
         loadComponent: () =>
           import('./features/transactions/transaction-form.page').then(
             (m) => m.TransactionFormPage,
@@ -92,7 +92,7 @@ export const routes: Routes = [
       },
       {
         path: 'settings',
-        title: 'Settings',
+        title: 'Ajustes',
         loadComponent: () =>
           import('./features/settings/settings.page').then((m) => m.SettingsPage),
       },

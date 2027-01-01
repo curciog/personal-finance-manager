@@ -1,60 +1,65 @@
-<h1>{{ editing() ? 'Edit account' : 'New account' }}</h1>
+<!-- The arrow goes where "Cancelar" goes. -->
+<app-page-header
+  [heading]="editing() ? 'Editar conta' : 'Nova conta'"
+  [back]="returnTo ?? '/accounts'"
+  [backDisabled]="saving()"
+/>
 
 @if (status() === 'loading') {
   <div class="message">
-    <mat-spinner diameter="40" aria-label="Loading account" />
+    <mat-spinner diameter="40" aria-label="Carregando a conta" />
   </div>
 } @else if (status() === 'error') {
   <div class="message" role="alert">
-    <p>Could not load the account.</p>
-    <button mat-flat-button type="button" (click)="load()">Try again</button>
+    <p>A conta não carregou.</p>
+    <button mat-flat-button type="button" (click)="load()">Tentar de novo</button>
   </div>
 } @else if (status() === 'notFound') {
   <div class="message" role="alert">
-    <p>Account not found.</p>
-    <a mat-button routerLink="/accounts">Back to accounts</a>
+    <p>Conta não encontrada.</p>
+    <a mat-button routerLink="/accounts">Voltar para as contas</a>
   </div>
 } @else {
   <form [formGroup]="form" (ngSubmit)="save()">
     <mat-form-field>
-      <mat-label>Name</mat-label>
+      <mat-label>Nome</mat-label>
       <input matInput formControlName="name" />
       <mat-error>
         @if (form.controls.name.hasError('maxlength')) {
-          Use at most 100 characters.
+          Use até 100 caracteres.
         } @else {
-          Name is required.
+          A conta precisa de um nome.
         }
       </mat-error>
     </mat-form-field>
 
     <mat-form-field>
-      <mat-label>Description (optional)</mat-label>
+      <mat-label>Descrição (opcional)</mat-label>
       <textarea matInput formControlName="description" rows="3"></textarea>
-      <mat-error>Use at most 255 characters.</mat-error>
+      <mat-error>Use até 255 caracteres.</mat-error>
     </mat-form-field>
 
     <mat-form-field>
-      <mat-label>Type</mat-label>
+      <mat-label>Tipo</mat-label>
       <mat-select formControlName="type">
         @for (type of types; track type) {
           <mat-option [value]="type">{{ typeLabels[type] }}</mat-option>
         }
       </mat-select>
-      <mat-error>Choose a type.</mat-error>
+      <mat-error>Falta escolher o tipo.</mat-error>
     </mat-form-field>
 
     <!-- Grows with its error, which takes two lines, instead of letting it cover the button. -->
     <mat-form-field subscriptSizing="dynamic">
-      <mat-label>Initial balance</mat-label>
+      <mat-label>Saldo inicial</mat-label>
       <span matTextPrefix>R$&nbsp;</span>
       <!-- No inputmode: the decimal keypad of some phones has no minus sign. -->
       <input matInput autocomplete="off" formControlName="initialBalance" />
       <mat-error>
         @if (form.controls.initialBalance.hasError('required')) {
-          Initial balance is required.
+          Falta o saldo inicial.
         } @else {
-          Use up to 999999999999.99, with up to 2 decimals and no thousands separator.
+          Não entendi o saldo. Escreva como 1.250,00.
         }
       </mat-error>
     </mat-form-field>
@@ -64,10 +69,10 @@
     }
 
     <button mat-flat-button type="submit" [disabled]="saving()">
-      {{ saving() ? 'Saving...' : 'Save' }}
+      {{ saving() ? 'Salvando...' : 'Salvar' }}
     </button>
     <button mat-button type="button" [routerLink]="returnTo ?? '/accounts'" [disabled]="saving()">
-      Cancel
+      Cancelar
     </button>
   </form>
 }

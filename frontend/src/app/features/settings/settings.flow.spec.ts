@@ -32,6 +32,8 @@ describe('changing the password in the app', () => {
     (await request('/api/v1/auth/refresh')).flush({ accessToken: 'token' });
     (await request('/api/v1/users/me')).flush({ id: '1', name: 'Ana', email: 'ana@example.com' });
     await vi.waitFor(() => expect(element.querySelector('app-settings-page form')).not.toBeNull());
+    // The menu shows the balances.
+    (await request('/api/v1/accounts')).flush([]);
 
     const type = (control: string, value: string): void => {
       const input = element.querySelector<HTMLInputElement>(`[formcontrolname="${control}"]`)!;
@@ -52,11 +54,11 @@ describe('changing the password in the app', () => {
     await fixture.whenStable();
 
     expect(element.querySelector('mat-error')?.textContent?.trim()).toBe(
-      'Current password is incorrect.',
+      'A senha atual não confere. Tente de novo.',
     );
     expect(TestBed.inject(Router).url).toBe('/settings');
     expect(TestBed.inject(AuthService).accessToken).toBe('token');
-    expect(element.querySelector('mat-toolbar a.user')?.textContent?.trim()).toBe('Ana');
+    expect(element.querySelector('app-sidebar')).not.toBeNull();
     // No attempt to renew the session, nor any other request.
     api.verify();
   });
