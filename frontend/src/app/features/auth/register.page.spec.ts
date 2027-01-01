@@ -159,7 +159,9 @@ describe('RegisterPage', () => {
       await fixture.whenStable();
     });
 
-    const { text, input, links, type, leave, focused, send, field } = signInScreen(() => fixture);
+    const { text, input, labels, links, type, leave, focused, send, field } = signInScreen(
+      () => fixture,
+    );
 
     itDoesWhatBothScreensDo(() => fixture, {
       url: '/api/v1/auth/register',
@@ -170,9 +172,7 @@ describe('RegisterPage', () => {
     it('has the texts and the three fields that were asked for', () => {
       expect(text('main h1')).toBe('Vamos começar');
       expect(text('.lead')).toBe('Três campos e você já pode anotar.');
-      expect(
-        [...element.querySelectorAll('label')].map((l) => [l.textContent!.trim(), l.control?.id]),
-      ).toEqual([
+      expect(labels()).toEqual([
         ['Seu nome ou apelido', 'name'],
         ['E-mail', 'email'],
         ['Senha', 'password'],
