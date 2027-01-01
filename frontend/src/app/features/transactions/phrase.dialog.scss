@@ -1,0 +1,46 @@
+// The .caixa of the Lazuri kit and the .frase inside it.
+:host {
+  display: block;
+  padding: 24px;
+}
+
+.top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 16px;
+
+  button {
+    margin: -8px -8px -8px 0;
+  }
+}
+
+h2 {
+  margin: 0;
+  font: 700 24px/30px var(--titulo);
+  letter-spacing: -0.015em;
+}
+
+input {
+  box-sizing: border-box;
+  width: 100%;
+  height: 68px;
+  padding: 0 20px;
+  border: 0;
+  border-radius: 20px;
+  outline: none;
+  background: var(--folha);
+  color: inherit;
+  box-shadow:
+    var(--sombra),
+    inset 0 0 0 1px var(--linha-2);
+  font: inherit;
+  font-size: 20px;
+
+  &:focus {
+    box-shadow:
+      0 0 0 4px var(--azul-claro),
+      inset 0 0 0 2px var(--azul);
+  }
+}

@@ -12,9 +12,11 @@ import { provideRouter, Router } from '@angular/router';
 import { App } from '../../app';
 import { routes } from '../../app.routes';
 import { authInterceptor } from '../../core/http/auth.interceptor';
+import { fakeScreen } from '../../shared/screen.fake';
 import { AccountFormPage } from '../accounts/account-form.page';
 
-// The whole app, going to the account form for the account a transaction needs, and back.
+// The whole app on a phone, which has the form to write in, going to the account form for the account
+// a transaction needs, and back.
 describe('creating an account from the transaction form', () => {
   let fixture: ComponentFixture<App>;
   let api: HttpTestingController;
@@ -48,6 +50,7 @@ describe('creating an account from the transaction form', () => {
         provideRouter(routes),
         provideHttpClient(withInterceptors([authInterceptor])),
         provideHttpClientTesting(),
+        fakeScreen(390).provider,
       ],
     });
     api = TestBed.inject(HttpTestingController);

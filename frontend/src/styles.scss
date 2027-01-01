@@ -115,6 +115,21 @@ html {
   );
 }
 
+// "Anote numa frase": the .caixa of the kit, over its .veu, which hides what is on the screen.
+.phrase-window {
+  @include mat.dialog-overrides(
+    (
+      container-color: var(--folha),
+      container-shape: 28px,
+    )
+  );
+}
+
+.phrase-backdrop {
+  background: var(--veu);
+  backdrop-filter: blur(7px);
+}
+
 // The notice at the bottom of the screen.
 html {
   @include mat.snack-bar-overrides(

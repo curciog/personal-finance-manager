@@ -5,6 +5,7 @@ import {
   TestRequest,
 } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { MatDialog } from '@angular/material/dialog';
 import { Router, Routes } from '@angular/router';
 import { App } from './app';
 import { appConfig } from './app.config';
@@ -25,7 +26,12 @@ describe('identifying the pages', () => {
   });
 
   // What the pages ask for is of no interest here.
-  afterEach(() => TestBed.resetTestingModule());
+  afterEach(async () => {
+    // A window left open would give the focus back after the module is gone.
+    TestBed.inject(MatDialog).closeAll();
+    await vi.waitFor(() => expect(document.querySelector('mat-dialog-container')).toBeNull());
+    TestBed.resetTestingModule();
+  });
 
   // Waits, because the router loads the pages before they ask for anything.
   const request = (url: string): Promise<TestRequest> => vi.waitFor(() => api.expectOne(url));
@@ -59,7 +65,8 @@ describe('identifying the pages', () => {
     ['/categories/new', 'Nova categoria'],
     ['/categories/c1/edit', 'Editar categoria'],
     ['/transactions', 'Lançamentos'],
-    ['/transactions/new', 'Novo lançamento'],
+    // On a computer, the list with "Anote numa frase" over it.
+    ['/transactions/new', 'Lançamentos'],
     ['/transactions/t1/edit', 'Editar lançamento'],
     ['/settings', 'Ajustes'],
   ];

@@ -7,16 +7,18 @@ import { BehaviorSubject, map } from 'rxjs';
 export function fakeScreen(initialWidth = 1280) {
   const width = new BehaviorSubject(initialWidth);
   const dark = new BehaviorSubject(false);
+  const fits = (query: string, value: number): boolean => {
+    const max = /^\(max-width: (\d+)px\)$/.exec(query);
+    return max !== null && value <= Number(max[1]);
+  };
   const observer = {
+    isMatched: (query: string) => fits(query, width.value),
     observe: (query: string | readonly string[]) => {
       if (String(query) === '(prefers-color-scheme: dark)') {
         return dark.pipe(map((matches) => ({ matches, breakpoints: {} })));
       }
       // Material asks about other things too, which are all answered with no.
-      const max = /^\(max-width: (\d+)px\)$/.exec(String(query));
-      return width.pipe(
-        map((value) => ({ matches: max !== null && value <= Number(max[1]), breakpoints: {} })),
-      );
+      return width.pipe(map((value) => ({ matches: fits(String(query), value), breakpoints: {} })));
     },
   };
   return {

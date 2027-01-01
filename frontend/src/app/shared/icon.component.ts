@@ -13,6 +13,7 @@ export type IconName =
   | 'previous'
   | 'next'
   | 'search'
+  | 'close'
   | 'eye';
 
 // The drawings of the menu and the arrows, those of the prototype of the Lazuri kit. It has none for
@@ -63,6 +64,9 @@ export type IconName =
           <svg:path
             d="M9.75 3.75h-4.5a1.5 1.5 0 0 0-1.5 1.5v13.5a1.5 1.5 0 0 0 1.5 1.5h4.5M15.75 7.5l4.5 4.5-4.5 4.5M20.25 12H9.75"
           />
+        }
+        @case ('close') {
+          <svg:path d="M6 6l12 12M18 6 6 18" />
         }
         @case ('drawer') {
           <svg:rect x="3" y="4.5" width="18" height="15" rx="2.25" />

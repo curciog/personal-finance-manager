@@ -1,5 +1,6 @@
 import { Routes } from '@angular/router';
 import { authGuard, guestGuard } from './core/auth/auth.guard';
+import { phraseGuard } from './features/transactions/phrase.guard';
 import { UnreachablePage } from './features/auth/unreachable.page';
 
 export const routes: Routes = [
@@ -77,6 +78,7 @@ export const routes: Routes = [
       {
         path: 'transactions/new',
         title: 'Novo lançamento',
+        canActivate: [phraseGuard],
         loadComponent: () =>
           import('./features/transactions/transaction-form.page').then(
             (m) => m.TransactionFormPage,

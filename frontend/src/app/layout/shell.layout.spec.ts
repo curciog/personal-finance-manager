@@ -114,18 +114,15 @@ describe('ShellLayout', () => {
       expect(drawer().opened).toBe(false);
     });
 
-    it.each(['/', '/transactions', '/accounts', '/transactions/new'])(
-      'closes when "%s" is chosen',
-      async (address) => {
-        await openDrawer();
+    it.each(['/', '/transactions', '/accounts'])('closes when "%s" is chosen', async (address) => {
+      await openDrawer();
 
-        find(`app-sidebar a[href="${address}"]`)!.click();
-        await fixture.whenStable();
+      find(`app-sidebar a[href="${address}"]`)!.click();
+      await fixture.whenStable();
 
-        expect(drawer().opened).toBe(false);
-        await vi.waitFor(() => expect(TestBed.inject(Router).url).toBe(address));
-      },
-    );
+      expect(drawer().opened).toBe(false);
+      await vi.waitFor(() => expect(TestBed.inject(Router).url).toBe(address));
+    });
 
     it('closes when the screen already shown is chosen', async () => {
       await openDrawer('/accounts');
@@ -248,12 +245,11 @@ describe('ShellLayout', () => {
 
       expect([...find('app-sidebar')!.children].map((child) => child.tagName)).toEqual([
         'APP-BRAND',
-        'A',
+        'BUTTON',
         'NAV',
         'DIV',
       ]);
       expect(links()).toEqual([
-        ['Anotar', '/transactions/new'],
         ['Resumo', '/'],
         ['Lançamentos', '/transactions'],
         ['Ajustes', '/accounts'],
@@ -334,14 +330,32 @@ describe('ShellLayout', () => {
       await vi.waitFor(() => expect(current()).toEqual([label]));
     });
 
-    it('opens a new transaction with "Anotar", and moves the mark', async () => {
-      await open('/accounts');
+    it.each([1280, 900])(
+      'opens "Anote numa frase" with "Anotar" over the page, and gives the focus back, at %s px',
+      async (width) => {
+        await open('/accounts', width);
+        menuButton()?.click();
+        await fixture.whenStable();
+        const button = find('app-sidebar .add')!;
+        const dialog = (): HTMLElement | null => document.querySelector('mat-dialog-container');
 
-      find('app-sidebar a[href="/transactions/new"]')!.click();
+        // Not focused first, as Safari leaves what is clicked.
+        button.click();
 
-      await vi.waitFor(() => expect(current()).toEqual(['Lançamentos']));
-      expect(TestBed.inject(Router).url).toBe('/transactions/new');
-    });
+        await vi.waitFor(() =>
+          expect(document.activeElement).toBe(dialog()?.querySelector('input')),
+        );
+        expect(dialog()!.textContent).toContain('Anote numa frase');
+        expect(TestBed.inject(Router).url).toBe('/accounts');
+
+        document.activeElement!.dispatchEvent(
+          new KeyboardEvent('keydown', { key: 'Escape', keyCode: 27, bubbles: true }),
+        );
+
+        await vi.waitFor(() => expect(dialog()).toBeNull());
+        await vi.waitFor(() => expect(document.activeElement).toBe(button));
+      },
+    );
   });
 
   // jsdom lays nothing out, so what can be checked is the rule that keeps the page in its place.

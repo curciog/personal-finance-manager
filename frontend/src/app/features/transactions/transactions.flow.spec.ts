@@ -235,13 +235,10 @@ describe('going from the transaction list to the form and back', () => {
     expect(location.path()).toBe(november);
   });
 
-  it.each([
-    ['Editar', true],
-    ['Novo lançamento', false],
-  ])('keeps the month and the search on Cancel, after %s', async (link, edited) => {
+  it('keeps the month and the search on Cancel, after Editar', async () => {
     await openList();
-    await inPage(link);
-    await receiveForm(edited);
+    await inPage('Editar');
+    await receiveForm(true);
 
     await inPage('Cancelar');
     await receiveNames();
@@ -283,8 +280,8 @@ describe('going from the transaction list to the form and back', () => {
   ])(
     'opens the month of a new transaction of %s, without the search',
     async (transactionDate, url, from, to) => {
-      await openList();
-      await inPage('Novo lançamento');
+      screen.resize(390);
+      await open('/transactions/new?month=2026-11&type=EXPENSE&q=lun');
       await receiveForm(false);
       fillNew();
 
@@ -326,11 +323,8 @@ describe('going from the transaction list to the form and back', () => {
     );
   });
 
-  it.each([
-    ['a computer', 1280],
-    ['a phone', 390],
-  ])('comes back from "Anotar" of an empty month to what was saved, on %s', async (_, width) => {
-    screen.resize(width);
+  it('comes back from "Anotar" of an empty month to what was saved, on a phone', async () => {
+    screen.resize(390);
     await open('/transactions?month=2026-11');
     await receiveNames();
     await receiveList([]);
@@ -398,14 +392,11 @@ describe('going from the transaction list to the form and back', () => {
   };
   const form = '/transactions/t1/edit?month=2026-11&type=EXPENSE&q=lun';
 
-  it.each([
-    ['a computer', 1280, 'app-sidebar'],
-    ['a phone', 390, 'app-tabs'],
-  ])('saves what "Anotar" opens on %s', async (_, width, menuOf) => {
-    screen.resize(width);
+  it('saves what "Anotar" opens on a phone', async () => {
+    screen.resize(390);
     await openList('/transactions');
 
-    await click('Anotar', menuOf);
+    await click('Anotar', 'app-tabs');
     await receiveForm(false);
     expect(location.path()).toBe('/transactions/new');
     fillNew();
@@ -416,6 +407,43 @@ describe('going from the transaction list to the form and back', () => {
     await receiveList();
 
     expect(location.path()).toBe('/transactions');
+  });
+
+  // Open with the focus on its field, and then closed by Esc, which leaves it on the button of the menu.
+  const closePhraseWindow = async (): Promise<void> => {
+    await vi.waitFor(() =>
+      expect(document.activeElement?.closest('app-phrase-dialog input')).toBeTruthy(),
+    );
+    document.activeElement!.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Escape', keyCode: 27, bubbles: true }),
+    );
+    await vi.waitFor(() => {
+      expect(document.querySelector('app-phrase-dialog')).toBeNull();
+      expect(document.activeElement).toBe(document.querySelector('app-sidebar .add'));
+    });
+  };
+
+  // Old links, and the way back from the account form.
+  it.each(['/transactions/new', '/transactions/new?month=2026-11&type=EXPENSE'])(
+    'opens the list with "Anote numa frase" at %s, on a computer',
+    async (url) => {
+      await open(url);
+      await receiveNames();
+      await receiveList();
+
+      await closePhraseWindow();
+      expect(location.path()).toBe(url.replace('/new', ''));
+    },
+  );
+
+  it('opens "Anote numa frase" over the list, without leaving it nor asking again', async () => {
+    await openList();
+
+    await inPage('Novo lançamento');
+
+    await closePhraseWindow();
+    // afterEach fails if the list was loaded again.
+    expect(location.path()).toBe(november);
   });
 
   it('opens the current month from the menu, on another one', async () => {
