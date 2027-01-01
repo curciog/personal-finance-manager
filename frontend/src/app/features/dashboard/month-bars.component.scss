@@ -50,6 +50,8 @@ p {
 
 .over {
   gap: 6px;
-  color: var(--erro-pedra);
-  font-weight: 600;
+
+  b {
+    color: var(--erro-pedra);
+  }
 }
