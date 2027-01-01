@@ -80,16 +80,34 @@ describe('the top of the pages', () => {
     expect(find('main a[aria-label="Ajustes"]')).toBeNull();
   });
 
-  it('has on Resumo the month and its arrows on the stone, and not on the top', async () => {
+  // What is on the screen, in the order it comes.
+  const order = (): string[] => {
+    const parts = [
+      'mat-card.invite',
+      'app-balances',
+      'app-load-failure',
+      'app-recent-transactions-card',
+      'app-expenses-by-category-card',
+      'app-monthly-totals-card',
+    ];
+    return all(parts.join()).map((element) => parts.find((part) => element.matches(part))!);
+  };
+
+  it('opens Resumo with the stone, which has the date, the eye, the initial and the month', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], shouldAdvanceTime: true });
+    vi.setSystemTime(new Date(2027, 0, 15, 12));
     await open('/');
     (await request('/api/v1/dashboard')).flush(month);
     await fixture.whenStable();
 
-    const top = await phoneTop('Resumo');
-    // Only the one that hides the values.
+    // The title is there for a screen reader, without a top of its own.
+    expect(find('main h1.visually-hidden')!.textContent).toBe('Resumo');
+    expect(find('main header')).toBeNull();
+    const row = find('main app-balances app-stone > .top-row:first-of-type')!;
+    expect(row.querySelector('.today')!.textContent).toBe('Sexta, 15 de janeiro');
     expect(
-      [...top.querySelectorAll('button')].map((button) => button.getAttribute('aria-label')),
-    ).toEqual(['Esconder valores']);
+      [...row.querySelectorAll('button, a')].map((part) => part.getAttribute('aria-label')),
+    ).toEqual(['Esconder valores', 'Ajustes']);
     expect(find('main app-stone .month')!.textContent).toBe('Dezembro 2026');
     expect(
       all('main app-stone .months button').map((button) => button.getAttribute('aria-label')),
@@ -103,6 +121,54 @@ describe('the top of the pages', () => {
     // There is no bar above it, with the name of the app and the way out.
     expect(find('mat-toolbar')).toBeNull();
     expect(all('[aria-label="Sair"]')).toEqual([]);
+    vi.useRealTimers();
+  });
+
+  it.each([
+    [
+      375,
+      [
+        'app-balances',
+        'app-recent-transactions-card',
+        'app-expenses-by-category-card',
+        'app-monthly-totals-card',
+      ],
+    ],
+    [
+      1280,
+      [
+        'app-balances',
+        'app-expenses-by-category-card',
+        'app-monthly-totals-card',
+        'app-recent-transactions-card',
+      ],
+    ],
+  ])('orders the parts of Resumo for a screen %i wide', async (width, parts) => {
+    await open('/', width);
+    (await request('/api/v1/dashboard')).flush({ ...month, hasTransactions: true });
+
+    await vi.waitFor(() => expect(order()).toEqual(parts));
+  });
+
+  it.each([
+    [375, ['app-balances', 'mat-card.invite']],
+    [1280, ['mat-card.invite', 'app-balances']],
+  ])('places the invitation on a screen %i wide', async (width, parts) => {
+    await open('/', width);
+    (await request('/api/v1/dashboard')).flush(month);
+
+    await vi.waitFor(() => expect(order()).toEqual(parts));
+  });
+
+  it('keeps the top of Resumo on a phone while there is no stone', async () => {
+    await open('/');
+    (await request('/api/v1/dashboard')).flush(null, { status: 500, statusText: 'Error' });
+
+    const top = await phoneTop('Resumo');
+    expect(
+      [...top.querySelectorAll('button, a')].map((part) => part.getAttribute('aria-label')),
+    ).toEqual(['Esconder valores', 'Ajustes']);
+    expect(order()).toEqual(['app-load-failure', 'app-recent-transactions-card']);
   });
 
   it.each([
@@ -127,7 +193,7 @@ describe('the top of the pages', () => {
     await open('/');
     (await request('/api/v1/dashboard')).flush(month);
     await fixture.whenStable();
-    const top = await phoneTop('Resumo');
+    const stone = find('main app-stone');
 
     find('main [aria-label="Mês anterior"]')!.click();
 
@@ -136,19 +202,15 @@ describe('the top of the pages', () => {
     // Not whenStable, which would wait for the answer.
     fixture.detectChanges();
     expect(find('main .month')!.textContent).toBe('Novembro 2026');
-    // The same top, which did not go away while the month loads.
-    expect(find('main header')).toBe(top);
+    // The same stone, which did not go away while the month loads.
+    expect(find('main app-stone')).toBe(stone);
   });
 
   // jsdom scrolls nothing, so what can be checked is the rule that holds the top in place.
-  it.each(['/', '/transactions', '/accounts/new'])(
+  it.each(['/transactions', '/accounts/new'])(
     'stays at the top of %s while the page scrolls',
     async (url) => {
       await open(url);
-      // Resumo has its top once it arrives.
-      if (url === '/') {
-        (await request('/api/v1/dashboard')).flush(month);
-      }
       await vi.waitFor(() => expect(find('main header.top')).not.toBeNull());
 
       const style = getComputedStyle(find('main header')!);

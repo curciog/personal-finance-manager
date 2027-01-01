@@ -5,22 +5,7 @@
   }
 </ng-template>
 
-<!-- Only on the first load: on another month, and on trying again, the page stays. -->
-@if (missing() === 'unknown') {
-  <app-dashboard-loading>
-    <ng-container *ngTemplateOutlet="settings" />
-  </app-dashboard-loading>
-} @else if (missing() === 'account') {
-  <app-first-account (created)="accountCreated()">
-    <ng-container *ngTemplateOutlet="settings" />
-  </app-first-account>
-} @else {
-  <app-page-header heading="Resumo">
-    <app-hide-values-button />
-    <ng-container *ngTemplateOutlet="settings" />
-  </app-page-header>
-
-  <!-- Before the stone: on a phone they would push it out of the screen, leaving only zeros. -->
+<ng-template #invite>
   @if (missing() === 'transaction') {
     <mat-card class="invite">
       <mat-card-content>
@@ -33,11 +18,46 @@
       </mat-card-content>
     </mat-card>
   }
+</ng-template>
+
+<!-- Only on the first load: on another month, and on trying again, the page stays. -->
+@if (missing() === 'unknown') {
+  <app-dashboard-loading>
+    <ng-container *ngTemplateOutlet="settings" />
+  </app-dashboard-loading>
+} @else if (missing() === 'account') {
+  <app-first-account (created)="accountCreated()">
+    <ng-container *ngTemplateOutlet="settings" />
+  </app-first-account>
+} @else {
+  <!-- On a phone the stone opens the screen, and only a screen reader needs the title. Without a
+       stone, as when the first load fails, the top of the page stays. -->
+  @if (smallScreen() && dashboard()?.hasAccounts) {
+    <h1 class="visually-hidden">Resumo</h1>
+  } @else {
+    <app-page-header heading="Resumo">
+      <app-hide-values-button />
+      <ng-container *ngTemplateOutlet="settings" />
+    </app-page-header>
+  }
+
+  <!-- Before the stone on a computer. On a phone the stone opens the screen. -->
+  @if (!smallScreen()) {
+    <ng-container *ngTemplateOutlet="invite" />
+  }
 
   <!-- The balance is of today, whatever the month. Not with an answer from before the first
        account, which says zero. -->
   @if (dashboard()?.hasAccounts) {
     <app-balances [total]="dashboard()!.totalBalance">
+      @if (smallScreen()) {
+        <div class="top-row">
+          <span class="today">{{ today }}</span>
+          <app-hide-values-button />
+          <ng-container *ngTemplateOutlet="settings" />
+        </div>
+      }
+
       <div class="month-side">
         <div class="months">
           <button mat-icon-button type="button" aria-label="Mês anterior" (click)="changeMonth(-1)">
@@ -72,14 +92,24 @@
     </app-balances>
   }
 
+  @if (smallScreen()) {
+    <ng-container *ngTemplateOutlet="invite" />
+  }
+
   @if (status() === 'loading' && !dashboard()?.hasAccounts) {
     <div class="message">
       <mat-spinner diameter="40" aria-label="Carregando o resumo" />
     </div>
   } @else if (status() === 'error') {
     <app-load-failure (retry)="load()" />
-  } @else if (dashboard(); as data) {
-    @if (missing() === 'nothing') {
+  }
+
+  @if (missing() === 'nothing') {
+    <!-- On a phone, what is looked for the most comes first. -->
+    @if (smallScreen()) {
+      <app-recent-transactions-card />
+    }
+    @if (status() !== 'error' && dashboard(); as data) {
       <div
         class="charts"
         [class.stale]="status() === 'loading'"
@@ -93,9 +123,8 @@
         <app-monthly-totals-card [totals]="data.monthlyTotals" [month]="data.month" />
       </div>
     }
-  }
-
-  @if (missing() === 'nothing') {
-    <app-recent-transactions-card />
+    @if (!smallScreen()) {
+      <app-recent-transactions-card />
+    }
   }
 }

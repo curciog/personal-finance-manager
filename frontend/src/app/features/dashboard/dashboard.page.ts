@@ -1,4 +1,4 @@
-import { DatePipe, NgTemplateOutlet, TitleCasePipe } from '@angular/common';
+import { DatePipe, formatDate, NgTemplateOutlet, TitleCasePipe } from '@angular/common';
 import {
   afterNextRender,
   Component,
@@ -6,6 +6,7 @@ import {
   ElementRef,
   inject,
   Injector,
+  LOCALE_ID,
   signal,
 } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
@@ -35,6 +36,12 @@ function shiftMonth(month: string, by: number): string {
   const count = year * 12 + (monthOfYear - 1) + by;
   const shifted = String((count % 12) + 1).padStart(2, '0');
   return `${Math.floor(count / 12)}-${shifted}`;
+}
+
+// Like "Sexta, 15 de janeiro", the day the device is on.
+function writtenDay(date: Date, locale: string): string {
+  const day = formatDate(date, "EEEE, d 'de' MMMM", locale).replace('-feira', '');
+  return day.charAt(0).toUpperCase() + day.slice(1);
 }
 
 // What a new user still lacks, without which the dashboard has only zeros to show.
@@ -72,6 +79,7 @@ export class DashboardPage {
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
   readonly smallScreen = injectSmallScreen();
+  readonly today = writtenDay(new Date(), inject(LOCALE_ID));
 
   // Unknown until the API answers, so that a new user does not see the zeros first. Kept while
   // another month loads.

@@ -27,11 +27,15 @@ import { injectSmallScreen } from './small-screen';
       margin-right: 8px;
     }
 
-    // Centered, as Material places a drawing of its own size only.
+    // Centered, as Material places a drawing of its own size only. On the stone, --azul is light.
     button[mat-icon-button] {
       display: inline-flex;
       align-items: center;
       justify-content: center;
+
+      &:focus-visible {
+        outline: 2px solid var(--azul);
+      }
     }
   `,
 })

@@ -97,8 +97,12 @@ button {
   }
 }
 
+// The stone opens the screen, from one side to the other: the margins undo the padding that the
+// shell gives the page of a phone.
 @media (max-width: 768px) {
   app-stone {
-    padding: 24px 20px;
+    margin: 0 -16px;
+    padding: calc(12px + env(safe-area-inset-top)) 20px 24px;
+    border-radius: 0 0 32px 32px;
   }
 }

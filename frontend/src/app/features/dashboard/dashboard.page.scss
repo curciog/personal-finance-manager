@@ -12,13 +12,21 @@
   opacity: 0.5;
 }
 
-// On the stone, where the colors of the theme would not be seen.
-.months {
+// The date, the eye and the initial, at the top of the stone of a phone.
+.top-row {
   display: flex;
   align-items: center;
-  // The drawing of the first arrow in line with what is below it.
-  margin-left: -12px;
+  gap: 4px;
 
+  .today {
+    flex: 1;
+    font: var(--mat-sys-title-medium);
+  }
+}
+
+// On the stone, where the colors of the theme would not be seen.
+.months,
+.top-row {
   @include mat.icon-button-overrides(
     (
       icon-color: var(--sobre-pedra),
@@ -27,6 +35,13 @@
       disabled-icon-color: color-mix(in srgb, var(--sobre-pedra) 40%, transparent),
     )
   );
+}
+
+.months {
+  display: flex;
+  align-items: center;
+  // The drawing of the first arrow in line with what is below it.
+  margin-left: -12px;
 
   button:focus-visible {
     outline: 2px solid var(--sobre-pedra);
