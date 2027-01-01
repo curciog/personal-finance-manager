@@ -6,7 +6,7 @@ import { SettingsTabsComponent } from './settings-tabs.component';
 import { injectSmallScreen } from './small-screen';
 
 // The name of a page and what goes with it, such as a button to add. On a phone it is the top
-// of the Lápis kit, which stays while the page scrolls.
+// of the first design kit, which stays while the page scrolls.
 @Component({
   selector: 'app-page-header',
   imports: [IconComponent, MatButtonModule, RouterLink, SettingsTabsComponent],

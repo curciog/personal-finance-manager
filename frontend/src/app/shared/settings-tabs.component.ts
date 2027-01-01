@@ -15,7 +15,7 @@ import { SETTINGS_PAGES } from './settings-pages';
       }
     </nav>
   `,
-  // The .parte of the Lápis kit.
+  // The .parte of the first design kit.
   styles: `
     :host {
       display: block;

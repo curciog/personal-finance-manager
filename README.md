@@ -1,4 +1,4 @@
-# Lápis
+# Lazuri
 
 Personal finance SaaS. The interface is in Brazilian Portuguese and the default currency is BRL.
 

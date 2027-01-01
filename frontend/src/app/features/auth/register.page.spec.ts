@@ -177,7 +177,7 @@ describe('RegisterPage', () => {
         ['E-mail', 'email'],
         ['Senha', 'password'],
       ]);
-      expect(text('.other')).toBe('Já usa o Lápis? Entrar');
+      expect(text('.other')).toBe('Já usa o Lazuri? Entrar');
       expect(links()).toEqual([['Entrar', '/login']]);
     });
 

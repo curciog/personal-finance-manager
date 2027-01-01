@@ -94,7 +94,7 @@ describe('identifying the pages', () => {
   it.each(pages)('names the tab of %s "%s"', async (url, page) => {
     await signedIn(url);
 
-    await titled(`${page} · Lápis`);
+    await titled(`${page} · Lazuri`);
   });
 
   it.each([
@@ -103,7 +103,7 @@ describe('identifying the pages', () => {
   ])('names the tab of %s and has its title as the heading', async (url, page, heading) => {
     await signedOut(url);
 
-    await titled(`${page} · Lápis`);
+    await titled(`${page} · Lazuri`);
     await fixture.whenStable();
     expect(all('h1').map((h1) => h1.textContent!.trim())).toEqual([heading]);
     expect(all('main h1').length).toBe(1);
@@ -115,7 +115,7 @@ describe('identifying the pages', () => {
     open('/accounts');
     (await request('/api/v1/auth/refresh')).flush(null, { status: 503, statusText: 'Error' });
 
-    await titled('Serviço fora do ar · Lápis');
+    await titled('Serviço fora do ar · Lazuri');
   });
 
   it('gives every page a title, so that a new one is not left without it', () => {
@@ -133,12 +133,12 @@ describe('identifying the pages', () => {
 
   it('opens the accounts from "Ajustes", at the foot of the menu', async () => {
     await signedIn('/settings');
-    await titled('Ajustes · Lápis');
+    await titled('Ajustes · Lazuri');
     await fixture.whenStable();
 
     all('app-sidebar .foot a')[0].click();
 
-    await titled('Contas · Lápis');
+    await titled('Contas · Lazuri');
     await fixture.whenStable();
     expect(all('main h1')[0].textContent).toBe('Contas');
   });
@@ -168,7 +168,7 @@ describe('identifying the pages', () => {
 
   it('goes from one page of Ajustes to another, which stays marked on the menu', async () => {
     await signedIn('/settings');
-    await titled('Ajustes · Lápis');
+    await titled('Ajustes · Lazuri');
     await fixture.whenStable();
     const marked = (): string[] =>
       all('app-sidebar [aria-current]').map((item) => item.textContent!.trim());
@@ -183,7 +183,7 @@ describe('identifying the pages', () => {
         .find((tab) => tab.textContent!.trim() === label)!
         .click();
 
-      await titled(`${title} · Lápis`);
+      await titled(`${title} · Lazuri`);
       await vi.waitFor(() => expect(marked()).toEqual(['Ajustes']));
     }
   });
@@ -242,7 +242,7 @@ describe('identifying the pages', () => {
   it('changes the title with the page, and marks as main the page without the menu', async () => {
     await signedIn('/accounts');
     await noAccounts();
-    await titled('Contas · Lápis');
+    await titled('Contas · Lazuri');
     await fixture.whenStable();
 
     expect(all('main').length).toBe(1);
@@ -251,7 +251,7 @@ describe('identifying the pages', () => {
 
     all('app-sidebar a[href="/transactions"]')[0].click();
 
-    await titled('Lançamentos · Lápis');
+    await titled('Lançamentos · Lazuri');
     await fixture.whenStable();
     expect(all('main h1')[0].textContent).toBe('Lançamentos');
   });
