@@ -5,7 +5,7 @@ import { AbstractControl, ValidationErrors } from '@angular/forms';
 // Up to 999999999999.99, far below where a JavaScript number starts losing cents. Written the
 // Brazilian way, 1.250,00, with the dots of the thousands left out if wanted. A dot followed by one or
 // two digits, as in 12.50, separates the cents.
-const AMOUNT_PATTERN = /^-?(\d{1,3}(\.\d{3}){1,3}(,\d{1,2})?|\d{1,12}([.,]\d{1,2})?)$/;
+export const AMOUNT_PATTERN = /^-?(\d{1,3}(\.\d{3}){1,3}(,\d{1,2})?|\d{1,12}([.,]\d{1,2})?)$/;
 const DOT_BEFORE_CENTS = /^-?\d+\.\d{1,2}$/;
 
 // For a value that passed one of the validators below.

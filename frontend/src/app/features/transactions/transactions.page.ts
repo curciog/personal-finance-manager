@@ -23,6 +23,7 @@ import { LoadFailureComponent } from '../../shared/load-failure.component';
 import { MoneyComponent } from '../../shared/money.component';
 import { currentMonth, monthDays, readMonth, shiftMonth } from '../../shared/month';
 import { PageHeaderComponent } from '../../shared/page-header.component';
+import { plain } from '../../shared/plain';
 import { injectSmallScreen } from '../../shared/small-screen';
 import { shortDay, today } from '../../shared/today';
 import { Account, AccountService } from '../accounts/account.service';
@@ -47,14 +48,6 @@ const TYPES: { type: CategoryType | ''; label: string }[] = [
   { type: 'EXPENSE', label: 'Saídas' },
   { type: 'INCOME', label: 'Entradas' },
 ];
-
-// Without accents nor capitals, for "cafe" to find "Café".
-function plain(text: string): string {
-  return text
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .toLowerCase();
-}
 
 // The rows of each day, for the cards of a small screen. Those of a day come together.
 function byDay(rows: Row[]) {
