@@ -21,6 +21,7 @@ import { FirstAccountComponent } from './first-account.component';
 import { MonthBarsComponent } from './month-bars.component';
 import { MonthlyTotalsCard } from './monthly-totals.card';
 import { RecentTransactionsCard } from './recent-transactions.card';
+import { HideValuesButtonComponent } from '../../shared/hide-values-button.component';
 import { IconComponent } from '../../shared/icon.component';
 import { InitialComponent } from '../../shared/initial.component';
 import { LoadFailureComponent } from '../../shared/load-failure.component';
@@ -51,6 +52,7 @@ type Missing = 'account' | 'transaction' | 'nothing';
     RouterLink,
     MatButtonModule,
     MatCardModule,
+    HideValuesButtonComponent,
     IconComponent,
     InitialComponent,
     LoadFailureComponent,

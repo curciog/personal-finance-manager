@@ -10,6 +10,7 @@ import { today } from '../../shared/today';
 import { AccountService } from '../accounts/account.service';
 import { Category, CategoryService } from '../categories/category.service';
 import { Transaction, TransactionService } from '../transactions/transaction.service';
+import { MoneyComponent } from '../../shared/money.component';
 
 // A transaction as its row shows it.
 interface Row extends Transaction {
@@ -22,6 +23,7 @@ interface Row extends Transaction {
 @Component({
   selector: 'app-recent-transactions-card',
   imports: [
+    MoneyComponent,
     CategoryIconComponent,
     DecimalPipe,
     RouterLink,

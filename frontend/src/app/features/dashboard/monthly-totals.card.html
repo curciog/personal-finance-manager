@@ -11,10 +11,13 @@
           <li [attr.aria-current]="bar.month === month() ? 'true' : null">
             <!-- What a screen reader reads, whole. The rest is the drawing of it. -->
             <span class="visually-hidden">
-              {{ bar.month | date: "MMMM 'de' y" }}: {{ bar.expense | currency: 'BRL' }}
+              {{ bar.month | date: "MMMM 'de' y" }}:
+              <app-money>{{ bar.expense | currency: 'BRL' }}</app-money>
             </span>
             <div class="track" aria-hidden="true">
-              <span class="value">{{ bar.expense | number: '1.2-2' }}</span>
+              <span class="value"
+                ><app-money>{{ bar.expense | number: '1.2-2' }}</app-money></span
+              >
               <i [style.--share]="bar.share"></i>
             </div>
             <span class="name" aria-hidden="true">{{ bar.name | titlecase }}</span>

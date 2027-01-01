@@ -6,7 +6,9 @@
       <p class="empty">Nenhum gasto neste mês.</p>
     } @else {
       <p class="spent">
-        <span class="total">{{ total() | currency: 'BRL' }}</span>
+        <span class="total"
+          ><app-money>{{ total() | currency: 'BRL' }}</app-money></span
+        >
         <span class="until">
           {{ current() ? 'gastos até hoje' : 'gastos em ' + (month() | date: 'MMMM') }}
         </span>
@@ -29,7 +31,9 @@
           <li>
             <app-category-icon [category]="row.category" />
             <span class="name">{{ row.name }}</span>
-            <span class="value">{{ row.total | number: '1.2-2' }}</span>
+            <span class="value"
+              ><app-money>{{ row.total | number: '1.2-2' }}</app-money></span
+            >
           </li>
         }
       </ul>

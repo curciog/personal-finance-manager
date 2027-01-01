@@ -2,11 +2,12 @@ import { CurrencyPipe, DatePipe } from '@angular/common';
 import { Component, computed, input } from '@angular/core';
 import { Dashboard } from './dashboard.service';
 import { LeftOverDrawing } from './left-over.drawing';
+import { MoneyComponent } from '../../shared/money.component';
 
 // What came in and what was spent in a month, as two bars to compare at a glance. Goes on the stone.
 @Component({
   selector: 'app-month-bars',
-  imports: [CurrencyPipe, DatePipe, LeftOverDrawing],
+  imports: [MoneyComponent, CurrencyPipe, DatePipe, LeftOverDrawing],
   templateUrl: './month-bars.component.html',
   styleUrl: './month-bars.component.scss',
 })

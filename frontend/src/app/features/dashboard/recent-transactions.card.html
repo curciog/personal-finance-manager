@@ -28,7 +28,10 @@
             <!-- Only what comes in stands out, as spending is the usual. Its sign says the same as
                  its color, for who cannot tell the colors apart. -->
             <span class="amount" [class]="row.type === 'INCOME' ? 'income' : 'expense'">
-              {{ row.type === 'INCOME' ? '+ ' : '' }}{{ row.amount | number: '1.2-2' }}
+              <app-money
+                >{{ row.type === 'INCOME' ? '+ ' : ''
+                }}{{ row.amount | number: '1.2-2' }}</app-money
+              >
             </span>
           </li>
         }

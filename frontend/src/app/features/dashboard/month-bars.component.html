@@ -3,7 +3,9 @@
 <div>
   <p class="label">
     <span>Entrou em {{ month }}</span>
-    <b>{{ totals().income | currency: 'BRL' }}</b>
+    <b
+      ><app-money>{{ totals().income | currency: 'BRL' }}</app-money></b
+    >
   </p>
   <div class="line">
     <!-- The bars only repeat the values. -->
@@ -14,7 +16,9 @@
 <div>
   <p class="label">
     <span>{{ current() ? 'Gastou até hoje' : 'Gastou em ' + month }}</span>
-    <b>{{ totals().expense | currency: 'BRL' }}</b>
+    <b
+      ><app-money>{{ totals().expense | currency: 'BRL' }}</app-money></b
+    >
   </p>
   <!-- What is left goes below the bar when it does not fit beside it. -->
   <div class="line">
@@ -27,13 +31,17 @@
       <p class="rest">
         <app-left-over-drawing />
         <span class="visually-hidden">Sobrou</span>
-        <b>{{ totals().result | currency: 'BRL' }}</b>
+        <b
+          ><app-money>{{ totals().result | currency: 'BRL' }}</app-money></b
+        >
       </p>
     } @else if (totals().result < 0) {
       <!-- Without handwriting, which the kit has not drawn for this. -->
       <p class="rest over">
         <span>Passou</span>
-        <b>{{ -totals().result | currency: 'BRL' }}</b>
+        <b
+          ><app-money>{{ -totals().result | currency: 'BRL' }}</app-money></b
+        >
       </p>
     }
   </div>

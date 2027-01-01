@@ -2,11 +2,12 @@ import { CurrencyPipe, DatePipe, DecimalPipe, formatDate, TitleCasePipe } from '
 import { Component, computed, inject, input, LOCALE_ID } from '@angular/core';
 import { MatCardModule } from '@angular/material/card';
 import { MonthlyTotal } from './dashboard.service';
+import { MoneyComponent } from '../../shared/money.component';
 
 // What was spent in each of the six months, in bars of HTML and CSS.
 @Component({
   selector: 'app-monthly-totals-card',
-  imports: [CurrencyPipe, DatePipe, DecimalPipe, TitleCasePipe, MatCardModule],
+  imports: [MoneyComponent, CurrencyPipe, DatePipe, DecimalPipe, TitleCasePipe, MatCardModule],
   templateUrl: './monthly-totals.card.html',
   styleUrl: './monthly-totals.card.scss',
 })

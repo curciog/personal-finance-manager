@@ -4,6 +4,7 @@ import { RouterLink } from '@angular/router';
 import { Subscription } from 'rxjs';
 import { StoneComponent } from '../../shared/stone.component';
 import { Account, AccountService } from '../accounts/account.service';
+import { MoneyComponent } from '../../shared/money.component';
 
 // How many accounts fit on the stone. The others are on Contas.
 const SHOWN = 4;
@@ -12,7 +13,7 @@ const SHOWN = 4;
 // the dashboard, stays even when they fail.
 @Component({
   selector: 'app-balances',
-  imports: [DecimalPipe, RouterLink, StoneComponent],
+  imports: [MoneyComponent, DecimalPipe, RouterLink, StoneComponent],
   templateUrl: './balances.component.html',
   styleUrl: './balances.component.scss',
 })

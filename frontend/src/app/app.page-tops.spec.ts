@@ -86,7 +86,10 @@ describe('the top of the pages', () => {
     await fixture.whenStable();
 
     const top = await phoneTop('Resumo');
-    expect(top.querySelector('button')).toBeNull();
+    // Only the one that hides the values.
+    expect(
+      [...top.querySelectorAll('button')].map((button) => button.getAttribute('aria-label')),
+    ).toEqual(['Esconder valores']);
     expect(find('main app-stone .month')!.textContent).toBe('Dezembro 2026');
     expect(
       all('main app-stone .months button').map((button) => button.getAttribute('aria-label')),

@@ -99,6 +99,7 @@ describe('DashboardPage', () => {
 
   afterEach(() => {
     api.verify();
+    localStorage.clear();
   });
 
   it('shows the balance on the stone, and beside it the month in bars', async () => {
@@ -190,6 +191,42 @@ describe('DashboardPage', () => {
     click('Mês anterior');
     await receiveMonth('2026-11', 300);
     expect(bars()!.textContent).toContain('R$\u00a0300,00');
+  });
+
+  it('draws no value of Resumo while they are hidden, and all of them once asked', async () => {
+    localStorage.setItem('esconder-valores', 'sim');
+    const money = /\d,\d\d/;
+
+    expectDashboard().flush({
+      ...december,
+      expensesByCategory: [{ categoryId: 'c1', name: 'Food', color: '#000000', total: 320.5 }],
+      monthlyTotals: [{ month: '2026-12', income: 500, expense: 320.5 }],
+    });
+    await fixture.whenStable();
+    api.expectOne(isTransactionList).flush({ items: [lunch] });
+    for (const request of api.match('/api/v1/accounts')) {
+      request.flush([
+        { id: 'a1', name: 'Wallet', currentBalance: 10, active: true },
+        { id: 'a2', name: 'Old', currentBalance: 20, active: false },
+      ]);
+    }
+    await receiveLists();
+
+    // Every part is there, with its names, and none with a value.
+    for (const shown of ['Wallet', 'Arquivadas', 'Sobrou', 'Food', 'Lunch', 'dezembro de 2026']) {
+      expect(text()).toContain(shown);
+    }
+    expect(text()).not.toMatch(money);
+    // Total, two balances, three of the month, two of the category, one of the transaction and two
+    // of the month in the last card.
+    expect(text().split('valor escondido').length - 1).toBe(11);
+
+    fixture.nativeElement.querySelector('app-hide-values-button button').click();
+    await fixture.whenStable();
+
+    expect(text()).not.toContain('valor escondido');
+    expect(balance()).toBe('R$\u00a01.234,56');
+    expect(text()).toMatch(money);
   });
 
   it('has the month and its arrows on the stone, before the bars', async () => {

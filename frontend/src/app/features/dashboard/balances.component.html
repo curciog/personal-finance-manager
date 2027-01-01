@@ -2,7 +2,10 @@
   <div>
     <h2>Nas suas contas hoje</h2>
     <p class="total">
-      <small>{{ parts()[0] }}</small>{{ parts()[1] }}<small>{{ parts()[2] }}</small>
+      <app-money
+        ><small>{{ parts()[0] }}</small
+        >{{ parts()[1] }}<small>{{ parts()[2] }}</small></app-money
+      >
     </p>
 
     @if (failed()) {
@@ -14,11 +17,15 @@
       <dl>
         @for (account of shown(); track account.id) {
           <dt>{{ account.name }}</dt>
-          <dd>{{ account.currentBalance | number: '1.2-2' }}</dd>
+          <dd>
+            <app-money>{{ account.currentBalance | number: '1.2-2' }}</app-money>
+          </dd>
         }
         @if (archived()) {
           <dt>Arquivadas</dt>
-          <dd>{{ archived() | number: '1.2-2' }}</dd>
+          <dd>
+            <app-money>{{ archived() | number: '1.2-2' }}</app-money>
+          </dd>
         }
       </dl>
       @if (hasMore()) {

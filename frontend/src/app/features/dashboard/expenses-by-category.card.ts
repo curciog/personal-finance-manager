@@ -4,10 +4,18 @@ import { MatCardModule } from '@angular/material/card';
 import { categoryColor, CategoryIconComponent } from '../../shared/category-icon.component';
 import { CategoryService } from '../categories/category.service';
 import { CategoryExpense } from './dashboard.service';
+import { MoneyComponent } from '../../shared/money.component';
 
 @Component({
   selector: 'app-expenses-by-category-card',
-  imports: [CurrencyPipe, DatePipe, DecimalPipe, MatCardModule, CategoryIconComponent],
+  imports: [
+    MoneyComponent,
+    CurrencyPipe,
+    DatePipe,
+    DecimalPipe,
+    MatCardModule,
+    CategoryIconComponent,
+  ],
   templateUrl: './expenses-by-category.card.html',
   styleUrl: './expenses-by-category.card.scss',
 })
