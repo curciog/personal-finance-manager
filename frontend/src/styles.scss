@@ -64,6 +64,8 @@ html {
   // The tabs at the bottom of a phone: 48px of tab, 4px around and the border, plus what an iPhone
   // keeps to itself.
   --app-tabs-height: calc(57px + env(safe-area-inset-bottom));
+  // How far the button in the middle of the tabs goes above them, over the page.
+  --app-tabs-overhang: 12px;
   // Between the title of a page, its filters and its list.
   --app-section-gap: 32px;
   // How far a list of Ajustes and a form go across a wide screen. A phone is narrower than both.
@@ -286,9 +288,10 @@ body {
   height: 100%;
 }
 
-// The notices of Material are held to the bottom of the window: above the tabs, when there are some.
+// The notices of Material are held to the bottom of the window: above the tabs and their button, when
+// there are some.
 body:has(app-tabs) .mat-mdc-snack-bar-container {
-  margin-bottom: calc(var(--app-tabs-height) + 8px);
+  margin-bottom: calc(var(--app-tabs-height) + var(--app-tabs-overhang) + 8px);
 }
 
 // A field that the browser filled in. Each browser paints it with a color of its own, which may leave

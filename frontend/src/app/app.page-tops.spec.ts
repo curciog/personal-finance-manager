@@ -72,6 +72,14 @@ describe('the top of the pages', () => {
     hasTransactions: false,
   };
 
+  it('leaves Ajustes to the menu on a wider screen', async () => {
+    await open('/', 769);
+    (await request('/api/v1/dashboard')).flush(month);
+    await fixture.whenStable();
+
+    expect(find('main a[aria-label="Ajustes"]')).toBeNull();
+  });
+
   it('has on Resumo the month and its arrows inside it', async () => {
     await open('/');
     (await request('/api/v1/dashboard')).flush(month);
@@ -91,6 +99,24 @@ describe('the top of the pages', () => {
     // There is no bar above it, with the name of the app and the way out.
     expect(find('mat-toolbar')).toBeNull();
     expect(all('[aria-label="Sair"]')).toEqual([]);
+  });
+
+  it.each([
+    ['with the month', true],
+    ['on the first visit', false],
+  ])('has on Resumo, %s, the initial of the name, which opens Ajustes', async (_, hasAccounts) => {
+    await open('/');
+    (await request('/api/v1/dashboard')).flush({ ...month, hasAccounts });
+
+    const link = await vi.waitFor(() => {
+      const found = find('main a[aria-label="Ajustes"]');
+      expect(found).not.toBeNull();
+      return found!;
+    });
+    expect(link.textContent!.trim()).toBe('A');
+    link.click();
+
+    await vi.waitFor(() => expect(address()).toBe('/accounts'));
   });
 
   it('changes the month with the arrows of the top', async () => {

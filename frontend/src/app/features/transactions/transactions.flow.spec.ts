@@ -116,11 +116,11 @@ describe('going from the transaction list to the form and back', () => {
     await receiveList();
   };
 
-  // A link or a button, by what is written on it.
+  // A link or a button, by its name or what is written on it.
   const click = async (label: string, within = 'app-root, body'): Promise<void> => {
     const found = await vi.waitFor(() => {
       const element = [...document.querySelector(within)!.querySelectorAll('a, button')].find(
-        (item) => item.textContent!.trim().endsWith(label),
+        (item) => (item.getAttribute('aria-label') ?? item.textContent!.trim()).endsWith(label),
       );
       expect(element).toBeDefined();
       return element as HTMLElement;

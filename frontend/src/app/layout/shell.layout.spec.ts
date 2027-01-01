@@ -214,14 +214,13 @@ describe('ShellLayout', () => {
     expect(all('mat-icon')).toEqual([]);
   });
 
-  it('draws on a phone larger icons, and only the name on "Anotar"', async () => {
+  it('draws on a phone larger icons, and only the pencil on "Anotar"', async () => {
     await open('/', 375);
 
     expect(drawings('app-tabs a')).toEqual([
       ['Resumo', ['summary', '20px', '1.7']],
-      ['Lançamentos', ['transactions', '20px', '1.7']],
-      ['Contas', ['accounts', '20px', '1.3']],
-      ['Anotar', null],
+      ['', ['pencil', '27px', '1.7']],
+      ['Extrato', ['transactions', '20px', '1.7']],
     ]);
     expect(all('mat-icon')).toEqual([]);
   });
@@ -276,8 +275,8 @@ describe('ShellLayout', () => {
       await open();
       await signIn(name);
 
-      expect(written(find('app-sidebar .initial')!)).toBe(initial);
-      expect(find('app-sidebar .initial')!.getAttribute('aria-hidden')).toBe('true');
+      expect(written(find('app-sidebar app-initial')!)).toBe(initial);
+      expect(find('app-sidebar app-initial')!.getAttribute('aria-hidden')).toBe('true');
       expect(written(find('app-sidebar .name')!)).toBe(name.trim());
       // The whole name, which the style may cut short.
       expect(find('app-sidebar .name')!.title).toBe(name.trim());
@@ -351,7 +350,8 @@ describe('ShellLayout', () => {
   );
 
   describe('on a phone', () => {
-    const label = (tab: Element): string => written(tab);
+    // What the tab is called: the one with only a drawing is named.
+    const label = (tab: Element): string => tab.getAttribute('aria-label') ?? written(tab);
     const currentTabs = (): string[] => all('app-tabs [aria-current]').map(label);
 
     it.each([375, 768])(
@@ -361,9 +361,8 @@ describe('ShellLayout', () => {
 
         expect(all('app-tabs a').map((tab) => [label(tab), tab.getAttribute('href')])).toEqual([
           ['Resumo', '/'],
-          ['Lançamentos', '/transactions'],
-          ['Contas', '/accounts'],
           ['Anotar', '/transactions/new'],
+          ['Extrato', '/transactions'],
         ]);
         expect(fixture.nativeElement.lastElementChild.tagName).toBe('APP-TABS');
         expect(find('mat-sidenav')).toBeNull();
@@ -382,23 +381,26 @@ describe('ShellLayout', () => {
 
     it.each([
       ['/', 'Resumo'],
-      ['/transactions', 'Lançamentos'],
-      ['/transactions?accountId=1&page=2', 'Lançamentos'],
-      ['/transactions/t1/edit', 'Lançamentos'],
+      ['/transactions', 'Extrato'],
+      ['/transactions?accountId=1&page=2', 'Extrato'],
+      ['/transactions/t1/edit', 'Extrato'],
       ['/transactions/new', 'Anotar'],
-      ['/accounts', 'Contas'],
-      ['/accounts/new', 'Contas'],
-      ['/accounts/a1/edit', 'Contas'],
-      // Categories and the profile are inside Contas.
-      ['/categories', 'Contas'],
-      ['/categories/new', 'Contas'],
-      ['/categories/c1/edit', 'Contas'],
-      ['/settings', 'Contas'],
     ])('marks on %s only the tab "%s"', async (url, tab) => {
       await open(url, 375);
 
       await vi.waitFor(() => expect(currentTabs()).toEqual([tab]));
     });
+
+    // Ajustes is reached from Resumo, not from the tabs.
+    it.each(['/accounts', '/accounts/new', '/categories/c1/edit', '/settings'])(
+      'marks no tab on %s',
+      async (url) => {
+        await open(url, 375);
+
+        await vi.waitFor(() => expect(TestBed.inject(Router).url).toBe(url));
+        expect(currentTabs()).toEqual([]);
+      },
+    );
 
     it('opens a new transaction with "Anotar", and moves the mark', async () => {
       await open('/transactions', 375);

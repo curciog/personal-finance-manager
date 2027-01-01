@@ -10,6 +10,21 @@
   }
 }
 
+// The initial of the name, with room for a finger around it.
+.settings {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 14px;
+  text-decoration: none;
+
+  &:focus-visible {
+    outline: 2px solid var(--azul);
+  }
+}
+
 // Wide enough for the longest name, so the buttons stay put from one month to the next.
 .month {
   min-width: 10em;
@@ -137,7 +152,20 @@ dt,
   }
 
   .first-visit {
+    position: relative;
     padding-top: 0;
+
+    // Over the drawing, whose sheet has the color of the initial: it takes the two the other way.
+    .settings {
+      position: absolute;
+      top: calc(env(safe-area-inset-top) + 4px);
+      right: -8px;
+    }
+
+    app-initial {
+      background: var(--sobre-borracha);
+      color: var(--borracha);
+    }
   }
 
   // Narrower, to fit beside the title of the page on most phones.
@@ -154,6 +182,15 @@ dt,
     margin: 0 -16px;
     padding: calc(28px + env(safe-area-inset-top)) 20px 14px;
     border-radius: 0;
+  }
+}
+
+// On a narrow phone the month is written smaller, so that it and the initial stay beside the title.
+// Stays after the rules it overrides.
+@media (max-width: 389px) {
+  .month {
+    min-width: 7.25em;
+    font-size: 0.875rem;
   }
 }
 

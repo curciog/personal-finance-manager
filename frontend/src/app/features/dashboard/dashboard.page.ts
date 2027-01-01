@@ -11,6 +11,7 @@ import { FirstAccountDrawing } from './first-account.drawing';
 import { MonthlyTotalsCard } from './monthly-totals.card';
 import { RecentTransactionsCard } from './recent-transactions.card';
 import { IconComponent } from '../../shared/icon.component';
+import { InitialComponent } from '../../shared/initial.component';
 import { PageHeaderComponent } from '../../shared/page-header.component';
 import { injectSmallScreen } from '../../shared/small-screen';
 
@@ -37,6 +38,7 @@ type Missing = 'account' | 'transaction' | 'nothing';
     MatButtonModule,
     MatCardModule,
     IconComponent,
+    InitialComponent,
     MatProgressSpinnerModule,
     ExpensesByCategoryCard,
     FirstAccountDrawing,

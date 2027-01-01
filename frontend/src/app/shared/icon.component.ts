@@ -3,9 +3,9 @@ import { Component, computed, input } from '@angular/core';
 export type IconName =
   | 'summary'
   | 'transactions'
-  | 'accounts'
   | 'settings'
   | 'add'
+  | 'pencil'
   | 'sun'
   | 'moon'
   | 'signOut'
@@ -14,7 +14,7 @@ export type IconName =
   | 'next';
 
 // Those of the Lazuri kit, drawn on a grid of 24. The others still are of the first one, on 16.
-const LAZURI: IconName[] = ['summary', 'transactions', 'settings', 'add', 'sun', 'moon'];
+const LAZURI: IconName[] = ['summary', 'transactions', 'settings', 'add', 'pencil', 'sun', 'moon'];
 
 // The drawings of the menu and the arrows, from the Lazuri kit and from
 // docs/design/lapis-kit/referencia/icones.html. They take the color of the text around them, and say nothing: what they stand for is
@@ -39,10 +39,6 @@ const LAZURI: IconName[] = ['summary', 'transactions', 'settings', 'add', 'sun',
         @case ('transactions') {
           <svg:path d="M5 6h14M5 12h14M5 18h8" />
         }
-        @case ('accounts') {
-          <svg:rect x="2" y="3.5" width="12" height="9" rx="1.6" />
-          <svg:path d="M2 6.5h12" />
-        }
         @case ('settings') {
           <svg:path
             d="M4 7h9M17 7h3M4 17h3M11 17h9M15 4.8a2.2 2.2 0 1 0 0 4.4 2.2 2.2 0 0 0 0-4.4zM9 14.8a2.2 2.2 0 1 0 0 4.4 2.2 2.2 0 0 0 0-4.4z"
@@ -50,6 +46,9 @@ const LAZURI: IconName[] = ['summary', 'transactions', 'settings', 'add', 'sun',
         }
         @case ('add') {
           <svg:path d="M12 5v14M5 12h14" />
+        }
+        @case ('pencil') {
+          <svg:path d="M4 20l1-4.5L16.5 4 20 7.5 8.5 19zM14 6.5l3.5 3.5" />
         }
         @case ('sun') {
           <svg:path
@@ -85,8 +84,8 @@ const LAZURI: IconName[] = ['summary', 'transactions', 'settings', 'add', 'sun',
 })
 export class IconComponent {
   readonly name = input.required<IconName>();
-  // 16 on a computer, 20 on a phone and on the menu.
-  readonly size = input<16 | 20>(16);
+  // 16 on a computer, 20 on a phone and on the menu, 27 on the button of the tabs.
+  readonly size = input<16 | 20 | 27>(16);
 
   readonly viewBox = computed(() => (LAZURI.includes(this.name()) ? '0 0 24 24' : '0 0 16 16'));
 

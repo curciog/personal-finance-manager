@@ -1,22 +1,24 @@
-// The .aba of the first design kit. --app-tabs-height, in styles.scss, counts the padding and the border.
+// The .abas of the Lazuri kit. --app-tabs-height, in styles.scss, counts the padding and the border.
 :host {
   display: block;
+  // Over the page, which the button in the middle goes into.
+  position: relative;
+  z-index: 2;
   box-sizing: border-box;
   height: var(--app-tabs-height);
   // Clear of the bar an iPhone draws over the bottom of the screen.
-  padding: 4px 8px calc(4px + env(safe-area-inset-bottom));
+  padding: 4px 28px calc(4px + env(safe-area-inset-bottom));
   border-top: 1px solid var(--linha);
   background: var(--folha);
 }
 
 nav {
-  display: flex;
-  gap: 4px;
+  display: grid;
+  grid-template-columns: 1fr 72px 1fr;
   height: 100%;
 }
 
 .tab {
-  flex: 1 1 0;
   min-width: 0;
   min-height: 48px;
   display: flex;
@@ -24,10 +26,11 @@ nav {
   align-items: center;
   justify-content: center;
   gap: 3px;
-  border-radius: 8px;
+  border-radius: 12px;
   color: var(--tinta-2);
-  font-size: 11px;
-  line-height: 14px;
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 500;
   text-decoration: none;
   -webkit-tap-highlight-color: transparent;
 
@@ -46,24 +49,29 @@ nav {
   }
 }
 
-// The main thing to do, filled as a button. Stays after the rules of .tab it overrides.
+// The main thing to do. Gold in the dark theme, as the .anota of styles.scss.
 .add {
-  border-radius: 12px;
-  // Gold in the dark theme, as the .anota of styles.scss.
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  justify-self: center;
+  align-self: start;
+  width: 60px;
+  height: 60px;
+  // Above the bar by --app-tabs-overhang: also undoes the border and the padding over it.
+  margin-top: calc(-5px - var(--app-tabs-overhang));
+  border-radius: 21px;
   background: var(--acao, var(--botao));
+  box-shadow: 0 12px 24px -8px color-mix(in srgb, var(--acao, var(--botao)) 60%, transparent);
   color: var(--acao-texto, var(--botao-texto));
-  font-weight: 600;
+  -webkit-tap-highlight-color: transparent;
 
   &:active {
     background: var(--acao-forte, color-mix(in srgb, var(--botao) 88%, #000));
   }
 
-  &[aria-current] {
-    color: var(--acao-texto, var(--botao-texto));
-  }
-
-  // Outside the button, where the line shows against the bar.
   &:focus-visible {
-    outline-offset: 1px;
+    outline: 2px solid var(--azul);
+    outline-offset: 2px;
   }
 }

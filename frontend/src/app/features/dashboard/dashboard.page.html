@@ -4,6 +4,10 @@
     <div class="art">
       <app-first-account-drawing />
     </div>
+    <!-- On a phone, the way to Ajustes, which the tabs do not have. -->
+    @if (smallScreen()) {
+      <a class="settings" routerLink="/accounts" aria-label="Ajustes"><app-initial /></a>
+    }
     <h1>Tudo começa por uma conta</h1>
     <p>Ela pode ser o banco que você mais usa ou o dinheiro da carteira.</p>
     <a mat-flat-button routerLink="/accounts/new">Adicionar conta</a>
@@ -33,6 +37,10 @@
         <app-icon name="next" [size]="smallScreen() ? 20 : 16" />
       </button>
     </div>
+    <!-- On a phone, the way to Ajustes, which the tabs do not have. -->
+    @if (smallScreen()) {
+      <a class="settings" routerLink="/accounts" aria-label="Ajustes"><app-initial /></a>
+    }
   </app-page-header>
 
   <!-- Before the totals: on a phone they would push it out of the screen, leaving only zeros. -->

@@ -41,7 +41,9 @@ mat-sidenav {
 // which stays there while it scrolls. Stays after the rule it overrides.
 @media (max-width: 768px) {
   .content {
-    padding: 0 16px 24px;
+    // The end of a page, and what gets the focus, stay clear of the button over the tabs.
+    padding: 0 16px calc(var(--app-tabs-overhang) + 16px);
+    scroll-padding-bottom: var(--app-tabs-overhang);
     // What gets the focus is scrolled to below the top, and not behind it.
     scroll-padding-top: 76px;
   }

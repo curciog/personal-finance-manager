@@ -83,19 +83,6 @@ nav {
   }
 }
 
-.initial {
-  display: flex;
-  flex: none;
-  align-items: center;
-  justify-content: center;
-  width: 34px;
-  height: 34px;
-  border-radius: 12px;
-  background: var(--borracha);
-  color: var(--sobre-borracha);
-  font-weight: 700;
-}
-
 // A long name is cut short, and the button keeps its place.
 .name {
   flex: 1;
