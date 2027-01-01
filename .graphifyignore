@@ -1,0 +1,33 @@
+# Keeps noise and secrets out of the code graph (same syntax as .gitignore)
+
+# Prototypes
+docs/design/
+
+# Dependencies and builds
+node_modules/
+dist/
+.angular/
+target/
+coverage/
+
+# Generated
+package-lock.json
+mvnw
+mvnw.cmd
+
+# Images
+*.svg
+*.png
+*.jpg
+*.jpeg
+*.gif
+*.webp
+*.ico
+
+# Secrets
+.env
+.env.*
+*.pem
+*.key
+*.p12
+*.jks
