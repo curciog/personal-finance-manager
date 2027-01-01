@@ -297,6 +297,59 @@ describe('going from the transaction list to the form and back', () => {
     },
   );
 
+  // A phone has no button on the list: it writes from the tabs, and edits from the row.
+  it.each([
+    ['writing from the tabs', false],
+    ['editing from a row', true],
+  ])('opens the month of what was saved on a phone, %s', async (_, edited) => {
+    screen.resize(390);
+    await openList();
+    if (edited) {
+      await edit(false);
+    } else {
+      await click('Anotar', 'app-tabs');
+    }
+    await receiveForm(edited);
+    if (!edited) {
+      fillNew();
+    }
+
+    await inPage('Salvar');
+    const url = edited ? '/api/v1/transactions/t1' : '/api/v1/transactions';
+    (await request(url)).flush({ ...lunch, transactionDate: '2026-10-05' });
+    await receiveNames();
+
+    expect(await receiveList()).toEqual(days('2026-10-01', '2026-10-31'));
+    // Only an edit keeps the search: it could hide what was just written.
+    expect(location.path()).toBe(
+      edited ? '/transactions?month=2026-10&type=EXPENSE&q=lun' : '/transactions?month=2026-10',
+    );
+  });
+
+  it.each([
+    ['a computer', 1280],
+    ['a phone', 390],
+  ])('comes back from "Anotar" of an empty month to what was saved, on %s', async (_, width) => {
+    screen.resize(width);
+    await open('/transactions?month=2026-11');
+    await receiveNames();
+    await receiveList([]);
+
+    await inPage('Anotar');
+    await receiveForm(false);
+    fillNew();
+    await inPage('Salvar');
+    (await request('/api/v1/transactions')).flush({
+      ...lunch,
+      id: 't2',
+      transactionDate: '2026-11-10',
+    });
+    await receiveNames();
+
+    expect(await receiveList()).toEqual(askedForNovember);
+    expect(location.path()).toBe('/transactions?month=2026-11');
+  });
+
   it('still knows the list after the edit form is reloaded', async () => {
     await open(form);
     await receiveForm(true);

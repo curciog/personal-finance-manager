@@ -203,23 +203,27 @@ describe('TransactionsPage', () => {
     ]);
   });
 
-  it('shows bars while loading, with the arrows working', async () => {
-    await fixture.whenStable();
-    expect(bars()!.querySelector('[role=status]')!.textContent).toContain(
-      'Carregando os lançamentos',
-    );
-    const first = expectMonth();
+  it.each([1280, 390])(
+    'shows bars while loading, with the arrows working, %i px',
+    async (width) => {
+      screen.resize(width);
+      await fixture.whenStable();
+      expect(bars()!.querySelector('[role=status]')!.textContent).toContain(
+        'Carregando os lançamentos',
+      );
+      const first = expectMonth();
 
-    fixture.nativeElement.querySelector('button[aria-label="Mês anterior"]').click();
-    await fixture.whenStable();
+      fixture.nativeElement.querySelector('button[aria-label="Mês anterior"]').click();
+      await fixture.whenStable();
 
-    expect(first.cancelled).toBe(true);
-    expect(bars()).not.toBeNull();
-    // The names that were on the way are cancelled with the month, and asked for again.
-    api.match('/api/v1/accounts');
-    api.match('/api/v1/categories');
-    expectMonth('2026-11-01', '2026-11-30');
-  });
+      expect(first.cancelled).toBe(true);
+      expect(bars()).not.toBeNull();
+      // The names that were on the way are cancelled with the month, and asked for again.
+      api.match('/api/v1/accounts');
+      api.match('/api/v1/categories');
+      expectMonth('2026-11-01', '2026-11-30');
+    },
+  );
 
   it('shows a whole month that does not fit in one page', async () => {
     const many = Array.from({ length: 130 }, (_, index) => ({
@@ -245,7 +249,8 @@ describe('TransactionsPage', () => {
     expect(text()).toContain('R$\u00a0130,00');
   });
 
-  it('shows an error instead of the empty message when the load fails', async () => {
+  it.each([1280, 390])('shows an error, not the empty message, %i px wide', async (width) => {
+    screen.resize(width);
     receiveNames();
     expectMonth().flush(null, { status: 500, statusText: 'Server Error' });
     await fixture.whenStable();
@@ -259,7 +264,7 @@ describe('TransactionsPage', () => {
     expect(bars()).not.toBeNull();
     // The names were not kept, as they came with a load that failed.
     await receiveMonth([pay]);
-    expect(cells(1)).toContain('December pay');
+    expect(text()).toContain('December pay');
   });
 
   it('cancels the load when the page is left', () => {
@@ -429,10 +434,13 @@ describe('TransactionsPage', () => {
   });
 
   describe('search and type', () => {
+    // The descriptions of the table, or of the cards of a phone.
     const shown = (): string[] =>
-      ([...fixture.nativeElement.querySelectorAll('tbody tr')] as HTMLElement[]).map((row) =>
-        row.querySelector('.one-line')!.textContent!.trim(),
-      );
+      (
+        [
+          ...fixture.nativeElement.querySelectorAll('tbody td:first-child .one-line, li .name'),
+        ] as HTMLElement[]
+      ).map((name) => name.textContent!.trim());
     const box = (): HTMLInputElement => fixture.nativeElement.querySelector('input[type=search]');
     const type = async (search: string): Promise<void> => {
       box().value = search;
@@ -513,7 +521,8 @@ describe('TransactionsPage', () => {
     const nothing = (): string =>
       fixture.nativeElement.querySelector('.nothing p').textContent.replace(/\s+/g, ' ').trim();
 
-    it('says what was searched for and not found, and clears both, going to the search', async () => {
+    it.each([1280, 390])('says what was not found, and clears it, %i px wide', async (width) => {
+      screen.resize(width);
       await receiveMonth([pay]);
       await type(' dentista ');
       await press('Saídas');
