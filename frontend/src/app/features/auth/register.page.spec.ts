@@ -3,6 +3,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { RegisterPage } from './register.page';
+import { signInScreen } from './sign-in-screen.fake';
 
 describe('RegisterPage', () => {
   let page: RegisterPage;
@@ -158,35 +159,7 @@ describe('RegisterPage', () => {
       await fixture.whenStable();
     });
 
-    const text = (selector: string): string =>
-      element.querySelector(selector)!.textContent!.replace(/\s+/g, ' ').trim();
-    const input = (id: string): HTMLInputElement => element.querySelector('#' + id)!;
-    const links = (): [string, string | null][] =>
-      [...element.querySelectorAll('a')].map((link) => [
-        link.textContent!.trim(),
-        link.getAttribute('href'),
-      ]);
-    const type = (id: string, value: string): void => {
-      input(id).value = value;
-      input(id).dispatchEvent(new Event('input'));
-    };
-    // Goes into the field and out of it.
-    const leave = async (id: string): Promise<void> => {
-      input(id).focus();
-      input(id).blur();
-      await fixture.whenStable();
-    };
-    const focused = (): string | undefined => document.activeElement?.id;
-    const send = async (): Promise<void> => {
-      element.querySelector<HTMLButtonElement>('button[type=submit]')!.click();
-      await fixture.whenStable();
-    };
-    // Whether the field is marked as wrong, for the eyes and for a screen reader, and what it says.
-    const field = (id: string): [boolean, string | null, string] => [
-      input(id).closest('.field')!.classList.contains('wrong'),
-      input(id).getAttribute('aria-invalid'),
-      text('#' + input(id).getAttribute('aria-describedby')),
-    ];
+    const { text, input, links, type, leave, focused, send, field } = signInScreen(() => fixture);
 
     it('has the texts and the three fields that were asked for', () => {
       expect(text('main h1')).toBe('Vamos começar');
