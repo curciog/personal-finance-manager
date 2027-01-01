@@ -48,6 +48,9 @@
   --compras: #be79cc;
   --lazer: #35ae9b;
   --receita: #8ccb9b;
+  --item-aberto: #2f409f;
+  --item-aberto-texto: #ffffff;
+  --aviso-botao: #2438a8;
 }
 
 :root {
@@ -98,6 +101,10 @@
   --fonte-mao: 'Reenie Beanie', 'Segoe Print', cursive;
   // What is written or drawn on --borracha, light in both themes. The kit writes it by hand.
   --sobre-borracha: #14172b;
+  // The open item of the menu and the button of the notice, which the kit has no variables for.
+  --item-aberto: var(--folha);
+  --item-aberto-texto: var(--tinta);
+  --aviso-botao: #9ccefc;
 }
 
 @media (prefers-color-scheme: dark) {

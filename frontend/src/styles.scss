@@ -44,10 +44,11 @@ html {
   // The colors of the theme that Lazuri takes over. Stays after mat.theme, which declares them first.
   @include mat.theme-overrides(
     (
-      // The main button.
-      primary: var(--botao),
-      on-primary: var(--botao-texto),
-      // The selected item, as in the menu and in the list of a select.
+      // Text buttons, the focus and what is chosen. --botao is too dark to be read as text in the
+      // dark theme: it only fills the filled button, below.
+      primary: var(--azul),
+      on-primary: var(--folha),
+      // The selected option in the list of a select.
       secondary-container: var(--azul-claro),
       on-secondary-container: var(--tinta),
       // The screen.
@@ -91,6 +92,10 @@ html {
   @include button-height(36px);
   @include mat.button-overrides(
     (
+      filled-container-color: var(--botao),
+      filled-label-text-color: var(--botao-texto),
+      filled-state-layer-color: var(--botao-texto),
+      filled-ripple-color: color-mix(in srgb, var(--botao-texto) 12%, transparent),
       filled-container-shape: 6px,
       outlined-container-shape: 6px,
       protected-container-shape: 6px,
@@ -106,6 +111,17 @@ html {
   @include mat.form-field-overrides(
     (
       outlined-container-shape: 8px,
+    )
+  );
+}
+
+// The notice at the bottom of the screen.
+html {
+  @include mat.snack-bar-overrides(
+    (
+      container-color: var(--aviso),
+      supporting-text-color: var(--aviso-texto),
+      button-color: var(--aviso-botao),
     )
   );
 }

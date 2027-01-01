@@ -32,10 +32,10 @@ app-brand {
     background: color-mix(in srgb, var(--tinta) 5%, transparent);
   }
 
-  // The screen being shown, in full blue. Stays after the hover it overrides.
+  // The screen being shown. Stays after the hover it overrides.
   &[aria-current] {
-    background: var(--azul-claro);
-    color: var(--tinta);
+    background: var(--item-aberto);
+    color: var(--item-aberto-texto);
     font-weight: 600;
   }
 
@@ -87,8 +87,8 @@ ul {
   justify-content: space-between;
   gap: 8px;
 
-  // The one the list is filtered by is a clear sheet: the full blue is only for the screen being
-  // shown. Stays after the rule of .item it overrides.
+  // The one the list is filtered by is a clear sheet in both themes, unlike the screen being shown.
+  // Stays after the rule of .item it overrides.
   &[aria-current] {
     background: var(--folha);
     color: inherit;
