@@ -82,7 +82,7 @@ export function categoryLook(
       <path [attr.d]="drawing()" />
     </svg>
   `,
-  host: { 'aria-hidden': 'true', '[style.--c]': 'color()' },
+  host: { 'aria-hidden': 'true', '[style.--c]': 'color()', '[class.pencil]': 'pencil()' },
   // The .tile of the kit.
   styles: `
     :host {
@@ -97,7 +97,27 @@ export function categoryLook(
       color: var(--c);
     }
 
+    // Striped, as drawn in pencil: what is still to come. The .lapis-tile of the kit, whose stripes
+    // are masked by a vector: as a gradient, Firefox can break so thin a line into dots.
+    :host(.pencil) {
+      position: relative;
+      background: none;
+      box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--c) 34%, transparent);
+    }
+
+    :host(.pencil)::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      border-radius: inherit;
+      background: var(--c);
+      opacity: var(--tile-lapis);
+      mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='36' height='36'%3E%3Cpattern id='p' width='5' height='5' patternUnits='userSpaceOnUse' patternTransform='rotate(38)'%3E%3Cpath d='M0 0V5' stroke='black' stroke-width='3'/%3E%3C/pattern%3E%3Crect width='36' height='36' fill='url(%23p)'/%3E%3C/svg%3E");
+    }
+
     svg {
+      // Above the stripes.
+      position: relative;
       width: 19px;
       height: 19px;
     }
@@ -105,6 +125,7 @@ export function categoryLook(
 })
 export class CategoryIconComponent {
   readonly category = input.required<Pick<Category, 'type' | 'icon' | 'color'>>();
+  readonly pencil = input(false);
 
   readonly drawing = computed(() => {
     const { type, icon } = this.category();

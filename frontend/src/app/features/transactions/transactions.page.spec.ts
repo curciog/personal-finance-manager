@@ -99,7 +99,7 @@ describe('TransactionsPage', () => {
     // Behind UTC, where reading a day as UTC midnight shows the day before.
     vi.stubEnv('TZ', 'America/Sao_Paulo');
     vi.useFakeTimers({ toFake: ['Date'] });
-    vi.setSystemTime(new Date(2026, 11, 15));
+    vi.setSystemTime(new Date(2026, 11, 28));
     screen = fakeScreen();
     TestBed.configureTestingModule({
       providers: [
@@ -136,8 +136,8 @@ describe('TransactionsPage', () => {
 
   it('writes the days close to today by their names', async () => {
     await receiveMonth([
-      { ...pay, transactionDate: '2026-12-15' },
-      { ...lunch, transactionDate: '2026-12-14' },
+      { ...pay, transactionDate: '2026-12-28' },
+      { ...lunch, transactionDate: '2026-12-27' },
     ]);
 
     expect([cells(1)[1], cells(2)[1]]).toEqual(['Hoje', 'Ontem']);
@@ -286,9 +286,9 @@ describe('TransactionsPage', () => {
 
     it('adds up what has a date up to today, today included', async () => {
       await receiveMonth([
-        on('2026-12-16', 'INCOME', 500),
-        on('2026-12-16', 'EXPENSE', 999),
-        on('2026-12-15', 'EXPENSE', 40.5),
+        on('2026-12-29', 'INCOME', 500),
+        on('2026-12-29', 'EXPENSE', 999),
+        on('2026-12-28', 'EXPENSE', 40.5),
         on('2026-12-01', 'INCOME', 1000),
       ]);
 
@@ -340,6 +340,54 @@ describe('TransactionsPage', () => {
 
       expect(inTop()).toBeNull();
       expect(totals()).toHaveLength(3);
+    });
+  });
+
+  describe('still to come', () => {
+    const ahead = (id: string, transactionDate: string): Transaction => ({
+      ...lunch,
+      id,
+      description: id,
+      transactionDate,
+    });
+    // Each sheet, with its name and the descriptions of its rows.
+    const sheets = () =>
+      ([...fixture.nativeElement.querySelectorAll('mat-card')] as HTMLElement[]).map((sheet) => [
+        sheet.querySelector('h2')!.textContent,
+        [...sheet.querySelectorAll('tbody .one-line:not(.name-cell)')].map((name) =>
+          name.textContent!.trim(),
+        ),
+      ]);
+    // As the API sends them, the newest first. Today is the 28th.
+    const month = [ahead('Rent', '2026-12-31'), ahead('Gym', '2026-12-29'), pay, lunch];
+
+    it('comes above what happened, the nearest first, in pencil', async () => {
+      await receiveMonth([...month.slice(0, 2), ahead('Today', '2026-12-28'), ...month.slice(2)]);
+
+      expect(sheets()).toEqual([
+        ['Ainda a lápis', ['Gym', 'Rent']],
+        ['Já aconteceu', ['Today', 'December pay', 'Lunch']],
+      ]);
+      expect(text()).toContain('previstos até 31 de dezembro');
+      expect(fixture.nativeElement.querySelector('.count').textContent.trim()).toBe(
+        '3 lançamentos',
+      );
+      const inPencil = [...fixture.nativeElement.querySelectorAll('app-category-icon')].map(
+        (icon) => (icon as HTMLElement).classList.contains('pencil'),
+      );
+      expect(inPencil).toEqual([true, true, false, false, false]);
+    });
+
+    it('has no sheet when nothing is ahead', async () => {
+      await receiveMonth([pay, lunch]);
+
+      expect(sheets().map(([name]) => name)).toEqual(['Já aconteceu']);
+    });
+
+    it('is alone when nothing happened yet', async () => {
+      await receiveMonth(month.slice(0, 2));
+
+      expect(sheets().map(([name]) => name)).toEqual(['Ainda a lápis']);
     });
   });
 

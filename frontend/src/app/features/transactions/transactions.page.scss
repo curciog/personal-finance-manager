@@ -169,11 +169,28 @@ table {
   );
 }
 
-// At the top of the sheet, at the side of the values.
-.count {
-  margin: 0 0 8px;
+mat-card + mat-card {
+  margin-top: 16px;
+}
+
+// The name of the sheet and, at the other end, what is said about it.
+.sheet-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 12px;
+  margin-bottom: 8px;
   color: var(--tinta-2);
-  text-align: right;
+
+  h2 {
+    margin: 0;
+    color: var(--tinta);
+    font-family: var(--titulo);
+    font-size: 18px;
+    font-weight: 700;
+    line-height: 24px;
+  }
 }
 
 // The tile and the description, which alone is cut short.

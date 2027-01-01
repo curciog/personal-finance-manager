@@ -36,6 +36,8 @@ type Row = Transaction & {
   categoryName: string;
   look: Pick<Category, 'type' | 'icon' | 'color'>;
   day: string;
+  // Dated after today: still in pencil, and out of the totals.
+  ahead: boolean;
 };
 
 // The buttons above the list. '' lists both types.
@@ -121,13 +123,20 @@ export class TransactionsPage {
         ),
     );
   });
+  // The listed ones that have happened, and those still ahead, the nearest first.
+  readonly happened = computed(() => this.listed().filter((row) => !row.ahead));
+  readonly upcoming = computed(() =>
+    this.listed()
+      .filter((row) => row.ahead)
+      .reverse(),
+  );
+  readonly monthEnd = computed(() => monthDays(this.month()).to);
   // What came in, was spent and is left up to today, as Resumo counts it: of the whole month,
   // whatever is listed. Summed in whole cents, which add up exactly.
   readonly totals = computed(() => {
-    const until = today();
     const cents = { INCOME: 0, EXPENSE: 0 };
-    for (const { type, amount, transactionDate } of this.rows()) {
-      if (transactionDate <= until) {
+    for (const { type, amount, ahead } of this.rows()) {
+      if (!ahead) {
         cents[type] += Math.round(amount * 100);
       }
     }
@@ -160,6 +169,8 @@ export class TransactionsPage {
 
   readonly types = TYPES;
   readonly columns = ['description', 'date', 'account', 'category', 'amount', 'actions'];
+  // As on the screens of the kit, what is ahead is listed without its category.
+  readonly aheadColumns = this.columns.filter((column) => column !== 'category');
 
   constructor() {
     inject(DestroyRef).onDestroy(() => this.request?.unsubscribe());
@@ -210,6 +221,8 @@ export class TransactionsPage {
               categoryName: category?.name ?? '—',
               look: categoryLook(item.type, category),
               day: shortDay(item.transactionDate, now, this.locale),
+              // Days like 2026-12-24 compare correctly as text.
+              ahead: item.transactionDate > now,
             };
           }),
         );
