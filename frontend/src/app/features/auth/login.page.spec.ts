@@ -116,7 +116,9 @@ describe('LoginPage', () => {
       await fixture.whenStable();
     });
 
-    const { text, input, links, type, leave, focused, send, field } = signInScreen(() => fixture);
+    const { text, input, labels, links, type, leave, focused, send, field } = signInScreen(
+      () => fixture,
+    );
 
     itDoesWhatBothScreensDo(() => fixture, {
       url: '/api/v1/auth/login',
@@ -127,9 +129,7 @@ describe('LoginPage', () => {
     it('has the texts and the fields of the kit, and no way to recover a password', () => {
       expect(text('main h1')).toBe('Que bom te ver de novo');
       expect(text('.lead')).toBe('Suas contas estão onde você deixou.');
-      expect(
-        [...element.querySelectorAll('label')].map((l) => [l.textContent!.trim(), l.control?.id]),
-      ).toEqual([
+      expect(labels()).toEqual([
         ['E-mail', 'email'],
         ['Senha', 'password'],
       ]);

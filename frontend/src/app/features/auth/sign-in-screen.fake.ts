@@ -14,6 +14,12 @@ export function signInScreen(fixture: () => ComponentFixture<unknown>) {
   return {
     text,
     input,
+    // The text of each label, and the id of the field it names.
+    labels: (): [string, string | undefined][] =>
+      [...(fixture().nativeElement as HTMLElement).querySelectorAll('label')].map((label) => [
+        label.textContent!.trim(),
+        label.control?.id,
+      ]),
     links: (): [string, string | null][] =>
       [...(fixture().nativeElement as HTMLElement).querySelectorAll('a')].map((link) => [
         link.textContent!.trim(),
