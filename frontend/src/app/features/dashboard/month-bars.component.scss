@@ -33,6 +33,10 @@ p {
 
 .bar {
   flex: none;
+  // In the middle of a line of 44px, and as far from the label when what is left goes below: centered,
+  // it would then be against the text.
+  align-self: flex-start;
+  margin-top: 15px;
   height: 14px;
   border-radius: 7px;
   background: var(--sobre-pedra);
