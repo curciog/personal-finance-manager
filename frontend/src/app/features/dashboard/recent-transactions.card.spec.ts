@@ -145,6 +145,31 @@ describe('RecentTransactionsCard', () => {
     expect(rows()[0][2]).toBe('Ontem');
   });
 
+  it('says Hoje late at night in Brazil, when it is already tomorrow in UTC', async () => {
+    vi.stubEnv('TZ', 'America/Sao_Paulo');
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-12-25T02:30:00Z'));
+    create();
+    await receive([
+      { ...lunch, transactionDate: '2026-12-24' },
+      { ...pay, transactionDate: '2026-12-23' },
+    ]);
+
+    expect(rows().map((row) => row[2])).toEqual(['Hoje', 'Ontem']);
+  });
+
+  it('finds yesterday across the end of a month, and writes May without its dot', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(2028, 2, 1, 12));
+    create();
+    await receive([
+      { ...lunch, transactionDate: '2028-02-29' },
+      { ...pay, transactionDate: '2027-05-03' },
+    ]);
+
+    expect(rows().map((row) => row[2])).toEqual(['Ontem', 'seg, 3 mai']);
+  });
+
   it('draws the icon of each category, and of Receita for what comes in', async () => {
     create();
     await receive([pay, { ...lunch, categoryId: 'c2' }]);
@@ -153,6 +178,18 @@ describe('RecentTransactionsCard', () => {
       ['12', 'var(--alimentacao)'],
       ['4', 'var(--moradia)'],
     ]);
+  });
+
+  it('keeps the account, and draws Outros, when only the list of categories fails', async () => {
+    christmas();
+    create();
+    expectList().flush(page([lunch]));
+    api.expectOne('/api/v1/categories').flush(null, { status: 500, statusText: 'Server Error' });
+    api.expectOne('/api/v1/accounts').flush(accounts);
+    await fixture.whenStable();
+
+    expect(rows()).toEqual([['Lunch', 'Nubank', 'qui, 1 jan', '10,50']]);
+    expect(icons()).toEqual([['6', 'var(--neutro)']]);
   });
 
   it('shows the rows without account, in Outros, when both lists fail', async () => {
