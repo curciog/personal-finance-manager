@@ -32,10 +32,8 @@ describe('DashboardPage', () => {
   };
   // The card asks for the recent transactions once, when the page first knows that it shows them.
   let recentAnswered: boolean;
-  const titles = ['Entrou', 'Gastou', 'Sobrou'];
 
   const text = (): string => fixture.nativeElement.textContent;
-  const totals = (): HTMLElement[] => [...fixture.nativeElement.querySelectorAll('.totals > div')];
   const recent = (): string =>
     fixture.nativeElement.querySelector('app-recent-transactions-card').textContent;
   const isTransactionList = (request: { url: string }) => request.url === '/api/v1/transactions';
@@ -54,12 +52,9 @@ describe('DashboardPage', () => {
       await fixture.whenStable();
     }
   };
-  const total = (title: string): HTMLElement =>
-    totals().find((item) => item.querySelector('dt')!.textContent!.trim() === title)!;
-  const amount = (title: string): HTMLElement => total(title).querySelector('.amount')!;
   const balance = (): string =>
     fixture.nativeElement.querySelector('app-balances .total').textContent.trim();
-  const amounts = (): string[] => titles.map((title) => amount(title).textContent!.trim());
+  const bars = (): HTMLElement | null => fixture.nativeElement.querySelector('app-month-bars');
 
   const expectDashboard = (month?: string) =>
     api.expectOne(month ? `/api/v1/dashboard?month=${month}` : '/api/v1/dashboard');
@@ -105,49 +100,26 @@ describe('DashboardPage', () => {
     api.verify();
   });
 
-  it('shows the balance on the stone, and the totals of the month on a line', async () => {
+  it('shows the balance on the stone, and beside it the month in bars', async () => {
     await receive();
 
     expect(balance()).toBe('R$\u00a01.234,56');
-    expect(totals().length).toBe(3);
-    expect(amounts()).toEqual([
-      'R$\u00a0500,00',
-      'R$\u00a0320,50',
-      'R$\u00a0179,50',
-    ]);
-    // The charts and the recent transactions have cards of their own.
-    expect(fixture.nativeElement.querySelector('.totals mat-card')).toBeNull();
-  });
-
-  // Green is the color of what comes in, and red is kept for a month that did not add up.
-  it('paints green only what came in, whatever the values', async () => {
-    await receive({ totalBalance: -50, result: -20 });
-
-    expect(titles.filter((title) => amount(title).classList.contains('income'))).toEqual([
-      'Entrou',
-    ]);
-    expect(titles.filter((title) => amount(title).classList.contains('negative'))).toEqual([
-      'Sobrou',
-    ]);
-  });
-
-  it('marks a negative result, with the minus sign', async () => {
-    await receive({ result: -20 });
-
-    expect(amount('Sobrou').textContent!.trim()).toBe('-R$\u00a020,00');
-    expect(amount('Sobrou').classList).toContain('negative');
+    const month = [...bars()!.querySelectorAll('span, b')]
+      .map((part) => part.textContent!.trim())
+      .join(' ')
+      .replace(/\s+/g, ' ');
+    expect(month).toContain('Entrou em dezembro R$ 500,00');
+    expect(month).toContain('Gastou até hoje R$ 320,50');
+    expect(month).toContain('Sobrou R$ 179,50');
+    expect(fixture.nativeElement.querySelector('app-balances app-stone app-month-bars')).toBe(
+      bars(),
+    );
   });
 
   it('keeps the minus sign of a negative balance', async () => {
     await receive({ totalBalance: -50 });
 
     expect(balance()).toBe('-R$\u00a050,00');
-  });
-
-  it.each([179.5, 0])('does not paint a result of %s in red', async (result) => {
-    await receive({ result });
-
-    expect(amount('Sobrou').classList).not.toContain('negative');
   });
 
   const find = (selector: string): HTMLElement | null =>
@@ -168,7 +140,7 @@ describe('DashboardPage', () => {
     expect(find('h1')!.textContent).toBe('Resumo');
     expect(text()).toContain('Buscando suas contas');
     expect(find('mat-spinner')).toBeNull();
-    expect(totals()).toEqual([]);
+    expect(bars()).toBeNull();
 
     await receive();
 
@@ -182,6 +154,8 @@ describe('DashboardPage', () => {
 
     expect(find('mat-spinner')).not.toBeNull();
     expect(find('app-dashboard-loading')).toBeNull();
+    // The bars of the month before would be under the name of this one.
+    expect(bars()).toBeNull();
     // The balance is of today, so it stays, without asking for the accounts again.
     expect(balance()).toBe('R$\u00a01.234,56');
     api.expectNone('/api/v1/accounts');
@@ -192,7 +166,7 @@ describe('DashboardPage', () => {
   it('shows an error, without totals, and loads again on Try again', async () => {
     await failFirst();
     expect(text()).toContain('Não deu para carregar suas contas.');
-    expect(totals()).toEqual([]);
+    expect(bars()).toBeNull();
 
     fixture.nativeElement.querySelector('[role=alert] button').click();
     await receive();
@@ -235,7 +209,7 @@ describe('DashboardPage', () => {
     await receiveAccounts();
 
     expect(recent()).toContain('Os últimos lançamentos não carregaram.');
-    expect(totals().length).toBe(3);
+    expect(bars()).not.toBeNull();
 
     fixture.nativeElement.querySelector('app-recent-transactions-card [role=alert] button').click();
 
@@ -275,10 +249,10 @@ describe('DashboardPage', () => {
     expect(months()).not.toContain('dez. 2026');
   });
 
-  it('puts the two charts together, between the totals and the recent transactions', async () => {
+  it('puts the two charts together, between the stone and the recent transactions', async () => {
     await receive();
 
-    const sections = ['.totals', '.charts', 'app-recent-transactions-card'];
+    const sections = ['app-balances', '.charts', 'app-recent-transactions-card'];
     const shown = [...fixture.nativeElement.querySelectorAll(sections.join())].map((element) =>
       sections.find((selector) => element.matches(selector)),
     );
@@ -392,7 +366,8 @@ describe('DashboardPage', () => {
       click('Mês anterior');
       expect(monthName()).toBe('Novembro 2026');
       await receiveMonth('2026-11', 300);
-      expect(amount('Entrou').textContent!.trim()).toBe('R$\u00a0300,00');
+      expect(bars()!.textContent).toContain('R$\u00a0300,00');
+      expect(bars()!.textContent).toContain('Gastou em novembro');
 
       click('Próximo mês');
       expect(monthName()).toBe('Dezembro 2026');
@@ -436,7 +411,7 @@ describe('DashboardPage', () => {
       expect(november.cancelled).toBe(true);
       await receiveMonth('2026-10', 70);
       expect(monthName()).toBe('Outubro 2026');
-      expect(amount('Entrou').textContent!.trim()).toBe('R$\u00a070,00');
+      expect(bars()!.textContent).toContain('R$\u00a070,00');
     });
 
     it('asks for the same month again on Try again', async () => {

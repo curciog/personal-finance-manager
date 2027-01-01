@@ -1,4 +1,4 @@
-import { CurrencyPipe, DatePipe, NgTemplateOutlet, TitleCasePipe } from '@angular/common';
+import { DatePipe, NgTemplateOutlet, TitleCasePipe } from '@angular/common';
 import {
   afterNextRender,
   Component,
@@ -18,6 +18,7 @@ import { DashboardLoadingComponent } from './dashboard-loading.component';
 import { Dashboard, DashboardService } from './dashboard.service';
 import { ExpensesByCategoryCard } from './expenses-by-category.card';
 import { FirstAccountComponent } from './first-account.component';
+import { MonthBarsComponent } from './month-bars.component';
 import { MonthlyTotalsCard } from './monthly-totals.card';
 import { RecentTransactionsCard } from './recent-transactions.card';
 import { IconComponent } from '../../shared/icon.component';
@@ -45,7 +46,6 @@ type Missing = 'account' | 'transaction' | 'nothing';
     BalancesComponent,
     DashboardLoadingComponent,
     NgTemplateOutlet,
-    CurrencyPipe,
     DatePipe,
     TitleCasePipe,
     RouterLink,
@@ -57,6 +57,7 @@ type Missing = 'account' | 'transaction' | 'nothing';
     MatProgressSpinnerModule,
     ExpensesByCategoryCard,
     FirstAccountComponent,
+    MonthBarsComponent,
     MonthlyTotalsCard,
     RecentTransactionsCard,
   ],

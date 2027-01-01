@@ -31,7 +31,6 @@ describe('DashboardPage for someone who is starting', () => {
   const find = (selector: string): HTMLElement | null =>
     fixture.nativeElement.querySelector(selector);
   const text = (): string => fixture.nativeElement.textContent;
-  const totals = (): number => fixture.nativeElement.querySelectorAll('.totals > div').length;
   // Where a link leads, found by what is written on it.
   const linkTo = (label: string): string | null | undefined =>
     [...fixture.nativeElement.querySelectorAll('a')]
@@ -110,7 +109,7 @@ describe('DashboardPage for someone who is starting', () => {
 
     expect(find('h1')!.textContent).toBe('Resumo');
     expect(find('form')).toBeNull();
-    expect(totals()).toBe(3);
+    expect(find('app-month-bars')).not.toBeNull();
     expect(linkTo('Anotar o primeiro lançamento')).toBe('/transactions/new');
     fixture.nativeElement.remove();
   });
@@ -135,14 +134,13 @@ describe('DashboardPage for someone who is starting', () => {
     dashboard();
   });
 
-  it('shows the totals and an invitation, with an account and no transactions', async () => {
+  it('shows the stone and an invitation, with an account and no transactions', async () => {
     await open(noTransaction);
 
-    expect(totals()).toBe(3);
+    expect(find('app-month-bars')).not.toBeNull();
     expect(linkTo('Anotar o primeiro lançamento')).toBe('/transactions/new');
-    // Before the totals, so that a phone does not leave it out of the screen.
+    // Before the stone, so that a phone does not leave it out of the screen.
     expect(find('.invite')!.nextElementSibling).toBe(find('app-balances'));
-    expect(find('app-balances')!.nextElementSibling).toBe(find('.totals'));
     expect(find('.charts')).toBeNull();
     expect(find('app-recent-transactions-card')).toBeNull();
     expect(text()).not.toContain(welcome);
@@ -165,7 +163,7 @@ describe('DashboardPage for someone who is starting', () => {
     await open(started);
     recent().flush({ items: [] });
 
-    expect(totals()).toBe(3);
+    expect(find('app-month-bars')).not.toBeNull();
     expect(find('.charts')).not.toBeNull();
     expect(linkTo('Anotar o primeiro lançamento')).toBeUndefined();
     expect(text()).not.toContain(welcome);

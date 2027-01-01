@@ -1,9 +1,13 @@
-// The left side of the .heroi of the kit.
+// The .heroi of the kit: the balances on the left, and what comes inside on the right.
 :host {
   display: block;
 }
 
 app-stone {
+  display: grid;
+  grid-template-columns: minmax(300px, 4fr) minmax(0, 7fr);
+  align-items: center;
+  gap: 24px 48px;
   padding: 32px;
 }
 
@@ -84,6 +88,13 @@ button {
   background: none;
   text-decoration: underline;
   cursor: pointer;
+}
+
+// No room for the two side by side.
+@media (max-width: 900px) {
+  app-stone {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 @media (max-width: 768px) {

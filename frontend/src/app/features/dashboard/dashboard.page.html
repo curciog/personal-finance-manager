@@ -38,7 +38,7 @@
     <ng-container *ngTemplateOutlet="settings" />
   </app-page-header>
 
-  <!-- Before the totals: on a phone they would push it out of the screen, leaving only zeros. -->
+  <!-- Before the stone: on a phone they would push it out of the screen, leaving only zeros. -->
   @if (missing() === 'transaction') {
     <mat-card class="invite">
       <mat-card-content>
@@ -55,7 +55,12 @@
   <!-- Of today, whatever the month, so it stays while another one loads. Not with an answer from
        before the first account, which says zero. -->
   @if (dashboard()?.hasAccounts) {
-    <app-balances [total]="dashboard()!.totalBalance" />
+    <app-balances [total]="dashboard()!.totalBalance">
+      <!-- Those of the month on screen: none while it loads, nor when it failed. -->
+      @if (status() === 'ready') {
+        <app-month-bars [totals]="dashboard()!" [current]="month() === currentMonth()" />
+      }
+    </app-balances>
   }
 
   @if (status() === 'loading') {
@@ -65,23 +70,6 @@
   } @else if (status() === 'error') {
     <app-load-failure (retry)="load()" />
   } @else if (dashboard(); as data) {
-    <dl class="totals">
-      <div>
-        <dt>Entrou</dt>
-        <dd class="amount income">{{ data.income | currency: 'BRL' }}</dd>
-      </div>
-      <div>
-        <dt>Gastou</dt>
-        <dd class="amount">{{ data.expense | currency: 'BRL' }}</dd>
-      </div>
-      <div>
-        <dt>Sobrou</dt>
-        <dd class="amount" [class.negative]="data.result < 0">
-          {{ data.result | currency: 'BRL' }}
-        </dd>
-      </div>
-    </dl>
-
     @if (missing() === 'nothing') {
       <div class="charts">
         <app-expenses-by-category-card [expenses]="data.expensesByCategory" />

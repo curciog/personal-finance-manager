@@ -1,28 +1,31 @@
 <app-stone>
-  <h2>Nas suas contas hoje</h2>
-  <p class="total">
-    <small>{{ parts()[0] }}</small
-    >{{ parts()[1] }}<small>{{ parts()[2] }}</small>
-  </p>
+  <div>
+    <h2>Nas suas contas hoje</h2>
+    <p class="total">
+      <small>{{ parts()[0] }}</small>{{ parts()[1] }}<small>{{ parts()[2] }}</small>
+    </p>
 
-  @if (failed()) {
-    <div class="failure" role="alert">
-      <p>As contas não carregaram.</p>
-      <button type="button" (click)="load()">Tentar de novo</button>
-    </div>
-  } @else {
-    <dl>
-      @for (account of shown(); track account.id) {
-        <dt>{{ account.name }}</dt>
-        <dd>{{ account.currentBalance | number: '1.2-2' }}</dd>
+    @if (failed()) {
+      <div class="failure" role="alert">
+        <p>As contas não carregaram.</p>
+        <button type="button" (click)="load()">Tentar de novo</button>
+      </div>
+    } @else {
+      <dl>
+        @for (account of shown(); track account.id) {
+          <dt>{{ account.name }}</dt>
+          <dd>{{ account.currentBalance | number: '1.2-2' }}</dd>
+        }
+        @if (archived()) {
+          <dt>Arquivadas</dt>
+          <dd>{{ archived() | number: '1.2-2' }}</dd>
+        }
+      </dl>
+      @if (hasMore()) {
+        <a routerLink="/accounts">Ver todas</a>
       }
-      @if (archived()) {
-        <dt>Arquivadas</dt>
-        <dd>{{ archived() | number: '1.2-2' }}</dd>
-      }
-    </dl>
-    @if (hasMore()) {
-      <a routerLink="/accounts">Ver todas</a>
     }
-  }
+  </div>
+
+  <ng-content />
 </app-stone>

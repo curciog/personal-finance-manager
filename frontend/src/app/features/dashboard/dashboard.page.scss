@@ -54,38 +54,6 @@ app-balances {
   }
 }
 
-// The totals on one line, without boxes, closed by a thin rule.
-.totals {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 16px 48px;
-  margin: 0;
-  padding-bottom: 16px;
-  border-bottom: 1px solid var(--linha);
-
-  dd {
-    margin: 0;
-  }
-}
-
-dt {
-  color: var(--tinta-2);
-}
-
-// Large, in the font of the titles.
-.amount {
-  font-family: var(--titulo);
-  font-size: 22px;
-  font-weight: 700;
-  line-height: 28px;
-  // A very large amount wraps instead of running into the next one.
-  overflow-wrap: anywhere;
-}
-
-.negative {
-  color: var(--erro);
-}
-
 // Side by side where each one can have 340px, as on a computer, and stacked on a phone.
 .charts {
   display: grid;
@@ -102,17 +70,6 @@ dt {
 // One below the other on a small screen: the same width at which the shell hides the menu. Stays
 // after the rules it overrides.
 @media (max-width: 768px) {
-  .totals {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 16px;
-  }
-
-  // Smaller where the screen is narrow, so that an amount does not break in half a column.
-  .amount {
-    font-size: clamp(16px, 5.5vw, 22px);
-  }
-
   .charts {
     grid-template-columns: 1fr;
   }
