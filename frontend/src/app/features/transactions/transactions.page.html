@@ -280,6 +280,6 @@
      for who cannot tell the colors apart. -->
 <ng-template #amount let-row>
   <span [class]="row.type === 'INCOME' ? 'income' : 'expense'">
-    {{ row.type === 'INCOME' ? '+ ' : '' }}{{ row.amount | number: '1.2-2' }}
+    <app-money>{{ row.type === 'INCOME' ? '+ ' : '' }}{{ row.amount | number: '1.2-2' }}</app-money>
   </span>
 </ng-template>

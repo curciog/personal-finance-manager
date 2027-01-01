@@ -8,7 +8,10 @@
     <dd>{{ transaction.transactionDate | date }}</dd>
     <dt>Valor</dt>
     <dd>
-      {{ transaction.type === 'INCOME' ? '+' : '' }}{{ transaction.amount | currency: 'BRL' }}
+      <app-money
+        >{{ transaction.type === 'INCOME' ? '+' : ''
+        }}{{ transaction.amount | currency: 'BRL' }}</app-money
+      >
     </dd>
   </dl>
   <p>Não dá para desfazer.</p>

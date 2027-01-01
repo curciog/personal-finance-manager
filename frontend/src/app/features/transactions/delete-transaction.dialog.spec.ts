@@ -2,6 +2,7 @@ import { ApplicationRef } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { MatDialog, MatDialogRef } from '@angular/material/dialog';
 import { firstValueFrom } from 'rxjs';
+import { HiddenValues } from '../../core/hidden-values';
 import { DeleteTransactionDialog } from './delete-transaction.dialog';
 import { Transaction } from './transaction.service';
 
@@ -50,6 +51,17 @@ describe('DeleteTransactionDialog', () => {
     expect(texts('dd')).toEqual(['Lunch', '24/12/2026', amount]);
     expect(container().textContent).toContain('Não dá para desfazer.');
     expect(texts('button')).toEqual(['Cancelar', 'Excluir']);
+  });
+
+  it('keeps the value hidden for who hid the values', async () => {
+    TestBed.inject(HiddenValues).toggle();
+
+    await open(lunch);
+
+    expect(texts('dd')[2]).toContain('valor escondido');
+    expect(container().textContent).not.toContain('1.234,50');
+    // The choice is kept on the device, for the other tests too.
+    TestBed.inject(HiddenValues).toggle();
   });
 
   it.each([

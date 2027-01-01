@@ -351,18 +351,6 @@ describe('TransactionsPage', () => {
       expect(fixture.nativeElement.querySelector('.totals div:last-child.over')).not.toBeNull();
     });
 
-    it('hides the values when asked to', async () => {
-      const values = TestBed.inject(HiddenValues);
-      values.toggle();
-
-      await receiveMonth([on('2026-12-01', 'INCOME', 10)]);
-
-      expect(totals()[0]).toContain('valor escondido');
-      expect(totals()[0]).not.toContain('10,00');
-      // The choice is kept on the device, for the tests after this one too.
-      values.toggle();
-    });
-
     it('is in the top on a computer, and below it on a phone', async () => {
       await receiveMonth([]);
       const inTop = () => fixture.nativeElement.querySelector('header .totals');
@@ -374,6 +362,21 @@ describe('TransactionsPage', () => {
       expect(inTop()).toBeNull();
       // The card of a phone has no "Sobrou".
       expect(totals()).toEqual(['Entrou R$ 0,00', 'Gastou R$ 0,00']);
+    });
+  });
+
+  describe('with the values hidden', () => {
+    // The choice is kept on the device, for the other tests too.
+    beforeEach(() => TestBed.inject(HiddenValues).toggle());
+    afterEach(() => TestBed.inject(HiddenValues).toggle());
+
+    it.each([1280, 390])('shows no value anywhere, %i px wide', async (width) => {
+      screen.resize(width);
+
+      await receiveMonth([pay, lunch, { ...lunch, id: 't3', transactionDate: '2026-12-31' }]);
+
+      expect(text()).toContain('valor escondido');
+      expect(text()).not.toMatch(/\d,\d\d/);
     });
   });
 
