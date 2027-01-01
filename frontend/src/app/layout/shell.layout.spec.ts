@@ -354,6 +354,8 @@ describe('ShellLayout', () => {
 
         await vi.waitFor(() => expect(dialog()).toBeNull());
         await vi.waitFor(() => expect(document.activeElement).toBe(button));
+        // What the window asked for, cancelled with it.
+        api.match(() => true);
       },
     );
   });

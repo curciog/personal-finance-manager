@@ -423,13 +423,31 @@ describe('going from the transaction list to the form and back', () => {
     });
   };
 
+  // Answers all that is being asked for, and tells what it was.
+  const answerAll = (): string[] =>
+    api
+      .match(() => true)
+      .map((asked) => {
+        const { url } = asked.request;
+        const page = { items: [lunch], page: 0, size: 100, totalElements: 1, totalPages: 1 };
+        asked.flush(
+          url.endsWith('accounts') ? [wallet] : url.endsWith('categories') ? [food] : page,
+        );
+        return url;
+      });
+  // What the window asks for when it opens.
+  const windowAsks = ['/api/v1/accounts', '/api/v1/categories', '/api/v1/transactions'];
+
   // Old links, and the way back from the account form.
   it.each(['/transactions/new', '/transactions/new?month=2026-11&type=EXPENSE'])(
     'opens the list with "Anote numa frase" at %s, on a computer',
     async (url) => {
       await open(url);
-      await receiveNames();
-      await receiveList();
+      await vi.waitFor(() =>
+        expect(document.querySelector('app-transactions-page')).not.toBeNull(),
+      );
+      // Those of the window and those of the list.
+      expect(answerAll().length).toBe(6);
 
       await closePhraseWindow();
       expect(location.path()).toBe(url.replace('/new', ''));
@@ -441,8 +459,10 @@ describe('going from the transaction list to the form and back', () => {
 
     await inPage('Novo lançamento');
 
+    await vi.waitFor(() => expect(document.querySelector('app-phrase-dialog')).not.toBeNull());
+    // Only those of the window: the list was not loaded again.
+    expect(answerAll()).toEqual(windowAsks);
     await closePhraseWindow();
-    // afterEach fails if the list was loaded again.
     expect(location.path()).toBe(november);
   });
 
