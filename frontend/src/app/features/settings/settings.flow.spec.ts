@@ -32,8 +32,6 @@ describe('changing the password in the app', () => {
     (await request('/api/v1/auth/refresh')).flush({ accessToken: 'token' });
     (await request('/api/v1/users/me')).flush({ id: '1', name: 'Ana', email: 'ana@example.com' });
     await vi.waitFor(() => expect(element.querySelector('app-settings-page form')).not.toBeNull());
-    // The menu shows the balances.
-    (await request('/api/v1/accounts')).flush([]);
 
     const type = (control: string, value: string): void => {
       const input = element.querySelector<HTMLInputElement>(`[formcontrolname="${control}"]`)!;

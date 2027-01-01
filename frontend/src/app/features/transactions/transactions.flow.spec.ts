@@ -6,7 +6,6 @@ import {
   TestRequest,
 } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { MatSidenav } from '@angular/material/sidenav';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { By } from '@angular/platform-browser';
 import { provideRouter, Router } from '@angular/router';
@@ -79,18 +78,11 @@ describe('going from the transaction list to the form and back', () => {
 
   // Waits, because the router loads the pages before they ask for anything.
   const request = (url: string): Promise<TestRequest> => vi.waitFor(() => api.expectOne(url));
-  // More than one asks for the accounts when the app opens on a computer: the menu and the page.
-  const receiveNames = async (askingForAccounts = 1): Promise<void> => {
-    const asked: TestRequest[] = [];
-    await vi.waitFor(() => {
-      asked.push(...api.match('/api/v1/accounts'));
-      expect(asked.length).toBe(askingForAccounts);
-    });
-    asked.forEach((one) => one.flush([wallet]));
+  // The accounts and the categories, which the list and the form ask for to name things.
+  const receiveNames = async (): Promise<void> => {
+    (await request('/api/v1/accounts')).flush([wallet]);
     (await request('/api/v1/categories')).flush([food]);
   };
-  // The menu of a computer asks for the balances again once a transaction is saved.
-  const receiveBalances = (): void => api.expectOne('/api/v1/accounts').flush([wallet]);
   // Answers the list, and tells what it asked for.
   const receiveList = async (
     items: object[] = [lunch],
@@ -103,8 +95,8 @@ describe('going from the transaction list to the form and back', () => {
     await fixture.whenStable();
     return Object.fromEntries(new URL(list.request.urlWithParams, 'http://localhost').searchParams);
   };
-  const receiveForm = async (edited: boolean, askingForAccounts = 1): Promise<void> => {
-    await receiveNames(askingForAccounts);
+  const receiveForm = async (edited: boolean): Promise<void> => {
+    await receiveNames();
     if (edited) {
       (await request('/api/v1/transactions/t1')).flush(lunch);
     }
@@ -118,9 +110,9 @@ describe('going from the transaction list to the form and back', () => {
     (await request('/api/v1/auth/refresh')).flush({ accessToken: 'token' });
     (await request('/api/v1/users/me')).flush({ id: '1', name: 'Ana', email: 'ana@example.com' });
   };
-  const openList = async (url = filtered, askingForAccounts = 2): Promise<void> => {
+  const openList = async (url = filtered): Promise<void> => {
     await open(url);
-    await receiveNames(askingForAccounts);
+    await receiveNames();
     await receiveList();
   };
 
@@ -168,17 +160,13 @@ describe('going from the transaction list to the form and back', () => {
     ['a phone', 390, false],
   ])('keeps the filters and the page after saving an edit on %s', async (_, width, table) => {
     screen.resize(width);
-    // Only a computer has the menu with the balances.
-    await openList(filtered, table ? 2 : 1);
+    await openList();
     expect(fixture.nativeElement.querySelector('.content table') !== null).toBe(table);
     await edit(table);
     await receiveForm(true);
 
     await inPage('Salvar');
     (await request('/api/v1/transactions/t1')).flush(lunch);
-    if (table) {
-      receiveBalances();
-    }
     await receiveNames();
 
     expect(await receiveList()).toEqual(askedForFiltered);
@@ -189,7 +177,7 @@ describe('going from the transaction list to the form and back', () => {
     'opens the form from a touch on the %s of a row, on a phone',
     async (part) => {
       screen.resize(390);
-      await openList(filtered, 1);
+      await openList();
 
       fixture.nativeElement.querySelector(`.content li ${part}`).click();
       await receiveForm(true);
@@ -271,7 +259,6 @@ describe('going from the transaction list to the form and back', () => {
 
     await inPage('Salvar');
     (await request('/api/v1/transactions')).flush({ ...lunch, id: 't2' });
-    receiveBalances();
     await receiveNames();
 
     expect(await receiveList()).toEqual({ page: '0', size: '20' });
@@ -280,7 +267,7 @@ describe('going from the transaction list to the form and back', () => {
 
   it('still knows the list after the edit form is reloaded', async () => {
     await open('/transactions/t1/edit?accountId=a1&type=EXPENSE&page=2');
-    await receiveForm(true, 2);
+    await receiveForm(true);
 
     await inPage('Cancelar');
     await receiveNames();
@@ -291,7 +278,7 @@ describe('going from the transaction list to the form and back', () => {
 
   it('keeps the filters on the way back from a transaction that is gone', async () => {
     await open('/transactions/t9/edit?page=2');
-    await receiveNames(2);
+    await receiveNames();
     (await request('/api/v1/transactions/t9')).flush(null, {
       status: 404,
       statusText: 'Not Found',
@@ -305,27 +292,6 @@ describe('going from the transaction list to the form and back', () => {
     expect(location.path()).toBe('/transactions?page=2');
   });
 
-  it('filters the list by the account clicked on the menu, already on the list', async () => {
-    await openList('/transactions');
-    const field = (): string =>
-      fixture.nativeElement
-        .querySelector('.content [formControlName=accountId]')
-        .textContent.trim();
-    expect(field()).not.toContain('Wallet');
-
-    fixture.nativeElement.querySelector('app-sidebar a[href="/transactions?accountId=a1"]').click();
-
-    expect(await receiveList()).toEqual({ accountId: 'a1', page: '0', size: '20' });
-    expect(location.path()).toBe('/transactions?accountId=a1');
-    expect(field()).toContain('Wallet');
-    const marked = document.querySelectorAll('app-sidebar .account[aria-current]');
-    expect(marked.length).toBe(1);
-    expect(marked[0].textContent).toContain('Wallet');
-  });
-
-  // What the menu says the accounts have. The space after "R$" does not break the line.
-  const total = (): string =>
-    fixture.nativeElement.querySelector('app-sidebar .total .sum').textContent;
   // Excluir, on the row or on the form, and then on the confirmation. Gives back what it sends.
   const askToDelete = async (): Promise<TestRequest> => {
     await inPage('Excluir');
@@ -341,68 +307,20 @@ describe('going from the transaction list to the form and back', () => {
   // On a phone, from the list to the form of its transaction.
   const openFormOnPhone = async (url = filtered): Promise<void> => {
     screen.resize(390);
-    await openList(url, 1);
+    await openList(url);
     await edit(false);
     await receiveForm(true);
   };
   const form = '/transactions/t1/edit?accountId=a1&type=EXPENSE&page=2';
 
-  it('asks for the balances again once a transaction is deleted', async () => {
-    await openList();
-    expect(total()).toBe('R$\u00a00,00');
-
-    await deleteLunch();
-    // Deleting does not change pages, so only the deletion itself can tell the menu.
-    (await request('/api/v1/accounts')).flush([{ ...wallet, currentBalance: 10.5 }]);
-    await receiveList();
-
-    expect(total()).toBe('R$\u00a010,50');
-    expect(location.path()).toBe(filtered);
-  });
-
-  it('keeps the page in use when the balances fail to load after a deletion', async () => {
-    await openList();
-    const notice = (): HTMLElement | null =>
-      fixture.nativeElement.querySelector('app-sidebar [role="alert"]');
-
-    await deleteLunch();
-    (await request('/api/v1/accounts')).flush(null, { status: 500, statusText: 'Error' });
-    await receiveList();
-
-    expect(notice()!.textContent).toContain('Os saldos não carregaram.');
-    expect(total()).toBe('R$\u00a00,00');
-    expect(fixture.nativeElement.querySelector('.content table')).not.toBeNull();
-
-    await click('Tentar de novo', 'app-sidebar');
-    (await request('/api/v1/accounts')).flush([{ ...wallet, currentBalance: 10.5 }]);
-    await fixture.whenStable();
-
-    expect(notice()).toBeNull();
-    expect(total()).toBe('R$\u00a010,50');
-  });
-
-  it('filters the list by an account chosen in the drawer, which closes', async () => {
-    screen.resize(900);
+  it.each([
+    ['a computer', 1280, 'app-sidebar'],
+    ['a phone', 390, 'app-tabs'],
+  ])('saves what "Anotar" opens on %s', async (_, width, menuOf) => {
+    screen.resize(width);
     await openList('/transactions');
-    const drawer: MatSidenav = fixture.debugElement.query(
-      By.directive(MatSidenav),
-    ).componentInstance;
-    expect(drawer.opened).toBe(false);
 
-    fixture.nativeElement.querySelector('button[aria-label="Menu e contas"]').click();
-    await fixture.whenStable();
-    expect(drawer.opened).toBe(true);
-    fixture.nativeElement.querySelector('app-sidebar a[href="/transactions?accountId=a1"]').click();
-
-    expect(await receiveList()).toEqual({ accountId: 'a1', page: '0', size: '20' });
-    expect(drawer.opened).toBe(false);
-  });
-
-  it('saves what "Anotar" opens on a phone, without asking for balances it does not show', async () => {
-    screen.resize(390);
-    await openList('/transactions', 1);
-
-    await click('Anotar', 'app-tabs');
+    await click('Anotar', menuOf);
     await receiveForm(false);
     expect(location.path()).toBe('/transactions/new');
     fillNew();

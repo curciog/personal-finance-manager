@@ -5,9 +5,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MatSidenav } from '@angular/material/sidenav';
 import { By } from '@angular/platform-browser';
 import { provideRouter, Router } from '@angular/router';
-import { Observable } from 'rxjs';
-import { Account, AccountData, AccountService } from '../features/accounts/account.service';
-import { TransactionData, TransactionService } from '../features/transactions/transaction.service';
+import { AuthService } from '../core/auth/auth.service';
 import { fakeScreen } from '../shared/screen.fake';
 import { ShellLayout } from './shell.layout';
 
@@ -18,23 +16,6 @@ describe('ShellLayout', () => {
   let fixture: ComponentFixture<ShellLayout>;
   let api: HttpTestingController;
   let screen: ReturnType<typeof fakeScreen>;
-
-  const wallet: Account = {
-    id: '1',
-    name: 'Wallet',
-    description: null,
-    type: 'CASH',
-    initialBalance: 10.5,
-    currentBalance: 1234.56,
-    active: true,
-  };
-  const account = (name: string, currentBalance: number, active = true): Account => ({
-    ...wallet,
-    id: name,
-    name,
-    currentBalance,
-    active,
-  });
 
   const open = async (url = '/', width = 1280): Promise<void> => {
     screen = fakeScreen(width);
@@ -51,19 +32,23 @@ describe('ShellLayout', () => {
     fixture = TestBed.createComponent(ShellLayout);
     await fixture.whenStable();
   };
-  const receive = async (accounts: Account[]): Promise<void> => {
-    api.expectOne('/api/v1/accounts').flush(accounts);
-    await fixture.whenStable();
-  };
-
   afterEach(() => {
     // A failed check must not leave the test module behind for the next test.
     try {
       api.verify();
     } finally {
       TestBed.resetTestingModule();
+      localStorage.clear();
+      document.documentElement.removeAttribute('data-tema');
     }
   });
+
+  const signIn = async (name: string): Promise<void> => {
+    TestBed.inject(AuthService).restoreSession().subscribe();
+    api.expectOne('/api/v1/auth/refresh').flush({ accessToken: 'token' });
+    api.expectOne('/api/v1/users/me').flush({ id: '1', name, email: 'ana@example.com' });
+    await fixture.whenStable();
+  };
 
   const find = (selector: string): HTMLElement | null =>
     fixture.nativeElement.querySelector(selector);
@@ -73,13 +58,11 @@ describe('ShellLayout', () => {
   // Joins only the spaces and line breaks of the template. The one after R$ does not break the line,
   // and stays as it is.
   const written = (element: Element): string => element.textContent!.replace(/[ \n]+/g, ' ').trim();
-  const balances = (): string[] => all('app-sidebar li').map(written);
-  const total = (): string => written(find('app-sidebar .total .sum')!);
   const current = (): string[] => all('app-sidebar [aria-current]').map(written);
 
   const drawer = (): MatSidenav =>
     fixture.debugElement.query(By.directive(MatSidenav)).componentInstance;
-  const menuButton = (): HTMLElement | null => find('button[aria-label="Menu e contas"]');
+  const menuButton = (): HTMLElement | null => find('button[aria-label="Menu"]');
   const pressEsc = async (): Promise<void> => {
     find('app-sidebar a')!.dispatchEvent(
       new KeyboardEvent('keydown', { key: 'Escape', keyCode: 27, bubbles: true }),
@@ -94,7 +77,6 @@ describe('ShellLayout', () => {
   describe.each([769, 1180])('at %s px, where the sidebar is a drawer', (width) => {
     const openDrawer = async (url = '/'): Promise<void> => {
       await open(url, width);
-      await receive([wallet]);
       menuButton()!.click();
       await fixture.whenStable();
       expect(drawer().opened).toBe(true);
@@ -102,14 +84,12 @@ describe('ShellLayout', () => {
 
     it('keeps it closed until the button at the top of the page is used', async () => {
       await open('/', width);
-      await receive([wallet]);
 
       expect(drawer().opened).toBe(false);
       expect(drawer().mode).toBe('over');
       expect(find('mat-sidenav-content > :first-child')).toBe(menuButton());
-      // The menu is the sidebar, with its balances.
-      expect(find('mat-nav-list')).toBeNull();
-      expect(total()).toBe('R$\u00a01.234,56');
+      // The menu is the sidebar.
+      expect(find('mat-sidenav app-sidebar')).not.toBeNull();
 
       menuButton()!.click();
       await fixture.whenStable();
@@ -134,7 +114,7 @@ describe('ShellLayout', () => {
       expect(drawer().opened).toBe(false);
     });
 
-    it.each(['/', '/transactions', '/accounts', '/transactions?accountId=1', '/accounts/new'])(
+    it.each(['/', '/transactions', '/accounts', '/transactions/new'])(
       'closes when "%s" is chosen',
       async (address) => {
         await openDrawer();
@@ -147,44 +127,20 @@ describe('ShellLayout', () => {
       },
     );
 
-    it('closes when "Ajustes" is chosen, which opens the accounts', async () => {
-      await openDrawer();
-
-      find('app-sidebar .foot a')!.click();
-      await fixture.whenStable();
-
-      expect(drawer().opened).toBe(false);
-      await vi.waitFor(() => expect(TestBed.inject(Router).url).toBe('/accounts'));
-    });
-
     it('closes when the screen already shown is chosen', async () => {
       await openDrawer('/accounts');
 
-      find('app-sidebar .foot a')!.click();
+      find('app-sidebar a[href="/accounts"]')!.click();
       await fixture.whenStable();
 
       expect(drawer().opened).toBe(false);
     });
 
-    it('closes on the way out', async () => {
+    it('stays open while the theme is changed, to show it', async () => {
       await openDrawer();
 
       find('app-sidebar .foot button')!.click();
       await fixture.whenStable();
-
-      expect(drawer().opened).toBe(false);
-      api.expectOne('/api/v1/auth/logout').flush(null);
-    });
-
-    it('stays open while the balances are asked for again', async () => {
-      await open('/', width);
-      api.expectOne('/api/v1/accounts').flush(null, { status: 500, statusText: 'Error' });
-      await fixture.whenStable();
-      menuButton()!.click();
-      await fixture.whenStable();
-
-      find('app-sidebar [role="alert"] button')!.click();
-      await receive([wallet]);
 
       expect(drawer().opened).toBe(true);
     });
@@ -193,7 +149,6 @@ describe('ShellLayout', () => {
   describe('when the width of the window changes', () => {
     it('keeps the sidebar beside the page on a wide screen, whatever is pressed', async () => {
       await open('/', 1181);
-      await receive([]);
 
       expect(drawer().mode).toBe('side');
       expect(drawer().opened).toBe(true);
@@ -208,7 +163,6 @@ describe('ShellLayout', () => {
 
     it('puts the sidebar away when narrowed, and brings it back when widened', async () => {
       await open('/', 1280);
-      await receive([]);
 
       await resize(1000);
       expect(drawer().opened).toBe(false);
@@ -239,27 +193,23 @@ describe('ShellLayout', () => {
   const drawings = (selector: string): [string, ReturnType<typeof drawing>][] =>
     all(selector).map((item) => [written(item), drawing(item)]);
 
-  it('draws on the sidebar the icons of the kit, and none on the accounts', async () => {
+  it('draws on the sidebar the icons of the Lazuri kit', async () => {
     await open('/');
-    await receive([wallet]);
 
     expect(drawings('app-sidebar a, app-sidebar button')).toEqual([
-      ['Resumo', ['summary', '16px', '1.4']],
-      ['Lançamentos', ['transactions', '16px', '1.4']],
-      ['Saldo nas contas R$\u00a01.234,56', null],
-      ['Wallet R$\u00a01.234,56', null],
-      ['Adicionar conta', null],
-      ['Ajustes', ['settings', '16px', '1.4']],
-      ['Sair', ['signOut', '16px', '1.4']],
+      ['Anotar', ['add', '20px', '1.7']],
+      ['Resumo', ['summary', '20px', '1.7']],
+      ['Lançamentos', ['transactions', '20px', '1.7']],
+      ['Ajustes', ['settings', '20px', '1.7']],
+      ['', ['moon', '20px', '1.7']],
     ]);
     expect(all('mat-icon')).toEqual([]);
   });
 
   it('draws on the button of the drawer the drawer, and names it', async () => {
     await open('/', 900);
-    await receive([]);
 
-    const button = find('button[aria-label="Menu e contas"]')!;
+    const button = find('button[aria-label="Menu"]')!;
     expect(drawing(button)).toEqual(['drawer', '16px', '1.4']);
     expect(all('mat-icon')).toEqual([]);
   });
@@ -268,8 +218,8 @@ describe('ShellLayout', () => {
     await open('/', 375);
 
     expect(drawings('app-tabs a')).toEqual([
-      ['Resumo', ['summary', '20px', '1.3']],
-      ['Lançamentos', ['transactions', '20px', '1.3']],
+      ['Resumo', ['summary', '20px', '1.7']],
+      ['Lançamentos', ['transactions', '20px', '1.7']],
       ['Contas', ['accounts', '20px', '1.3']],
       ['Anotar', null],
     ]);
@@ -277,34 +227,38 @@ describe('ShellLayout', () => {
   });
 
   describe('on a computer', () => {
-    it('has, from top to bottom, the two screens, the balances and the way out', async () => {
-      await open();
-      await receive([wallet, account('Savings', 100)]);
+    const links = (): [string, string | null][] =>
+      all('app-sidebar a').map((link) => [written(link), link.getAttribute('href')]);
+    const themeButton = (): HTMLElement => find('app-sidebar .foot button')!;
+    const themeShown = (): [string | null, string | null] => [
+      themeButton().getAttribute('aria-label'),
+      themeButton().querySelector('app-icon')!.getAttribute('name'),
+    ];
+    const press = async (): Promise<void> => {
+      themeButton().click();
+      await fixture.whenStable();
+    };
 
-      expect(all('app-sidebar a, app-sidebar button').map(written)).toEqual([
-        'Resumo',
-        'Lançamentos',
-        'Saldo nas contas R$\u00a01.334,56',
-        'Wallet R$\u00a01.234,56',
-        'Savings R$\u00a0100,00',
-        'Adicionar conta',
-        'Ajustes',
-        'Sair',
+    it('has, from top to bottom, the brand, "Anotar", the three places and the foot', async () => {
+      await open();
+
+      expect([...find('app-sidebar')!.children].map((child) => child.tagName)).toEqual([
+        'APP-BRAND',
+        'A',
+        'NAV',
+        'DIV',
       ]);
-      expect(all('app-sidebar a').map((link) => link.getAttribute('href'))).toEqual([
-        '/',
-        '/transactions',
-        '/accounts',
-        '/transactions?accountId=1',
-        '/transactions?accountId=Savings',
-        '/accounts/new',
-        '/accounts',
+      expect(links()).toEqual([
+        ['Anotar', '/transactions/new'],
+        ['Resumo', '/'],
+        ['Lançamentos', '/transactions'],
+        ['Ajustes', '/accounts'],
       ]);
+      // afterEach fails if the menu asked for anything.
     });
 
     it('draws the brand in the page, in the menu, instead of a bar at the top', async () => {
       await open();
-      await receive([]);
 
       // The drawing comes before the menu, and takes its color from the style.
       const brand = find('app-sidebar > app-brand:first-child svg')!;
@@ -314,274 +268,75 @@ describe('ShellLayout', () => {
       expect(find('mat-nav-list')).toBeNull();
     });
 
-    it('lists the accounts in use, and the archived ones in one line that the total counts', async () => {
+    it.each([
+      ['ana paula de souza', 'A'],
+      ['  Élida ', 'É'],
+      ['😀 Bia', '😀'],
+    ])('has at the foot the initial and the name of "%s"', async (name, initial) => {
       await open();
-      await receive([wallet, account('Old bank', -20, false), account('Older', 50, false)]);
+      await signIn(name);
 
-      expect(balances()).toEqual(['Wallet R$\u00a01.234,56', 'Arquivadas R$\u00a030,00']);
-      expect(total()).toBe('R$\u00a01.264,56');
-      // Unlike an account in use, the line opens nothing.
-      expect(all('app-sidebar li a').length).toBe(1);
+      expect(written(find('app-sidebar .initial')!)).toBe(initial);
+      expect(find('app-sidebar .initial')!.getAttribute('aria-hidden')).toBe('true');
+      expect(written(find('app-sidebar .name')!)).toBe(name.trim());
+      // The whole name, which the style may cut short.
+      expect(find('app-sidebar .name')!.title).toBe(name.trim());
     });
 
-    it.each<[string, number[]]>([
-      ['there are no archived accounts', []],
-      ['they are empty', [0, 0]],
-      ['what they have cancels out', [20, -20]],
-      // In fractions, this sum is a little under zero.
-      ['the cents cancel out', [-0.1, -0.2, 0.3]],
-    ])('has no line for the archived accounts when %s', async (_, left) => {
+    it('goes to the dark theme and back with the button at the foot, and keeps it', async () => {
       await open();
-      await receive([wallet, ...left.map((balance, i) => account(`Old ${i}`, balance, false))]);
+      expect(themeShown()).toEqual(['Usar tema escuro', 'moon']);
 
-      expect(balances()).toEqual(['Wallet R$\u00a01.234,56']);
-      expect(total()).toBe('R$\u00a01.234,56');
+      await press();
+      expect(document.documentElement.getAttribute('data-tema')).toBe('escuro');
+      expect(localStorage.getItem('tema')).toBe('escuro');
+      expect(themeShown()).toEqual(['Usar tema claro', 'sun']);
+
+      await press();
+      expect(localStorage.getItem('tema')).toBe('claro');
+      expect(themeShown()).toEqual(['Usar tema escuro', 'moon']);
     });
 
-    it('does not show a total of nothing as negative', async () => {
+    it('follows the theme of the system until one is chosen', async () => {
       await open();
-      // In fractions, this sum is a little under zero.
-      await receive([account('A', -0.1), account('B', -0.2), account('C', 0.3)]);
 
-      expect(total()).toBe('R$\u00a00,00');
-    });
-
-    const bars = (): number => all('app-sidebar .bar').length;
-    const notice = (): HTMLElement | null => find('app-sidebar [role="alert"]');
-    const tryAgain = (): void => notice()!.querySelector('button')!.click();
-    const fail = async (status = 500): Promise<void> => {
-      api.expectOne('/api/v1/accounts').flush(null, { status, statusText: 'Error' });
+      screen.darken();
       await fixture.whenStable();
-    };
-    // Everything on the menu that does not depend on the balances.
-    const rest = ['/', '/transactions', '/accounts', '/accounts/new', '/accounts'];
-    const links = (): (string | null)[] =>
-      all('app-sidebar a').map((link) => link.getAttribute('href'));
+      expect(themeShown()).toEqual(['Usar tema claro', 'sun']);
 
-    it('shows grey bars in the place of the values while the first ones are on the way', async () => {
-      await open();
-
-      // One for the total, and a name and a value on each of the three rows.
-      expect(bars()).toBe(7);
-      expect(find('app-sidebar ul')!.getAttribute('aria-hidden')).toBe('true');
-      expect(written(find('app-sidebar [role="status"]')!)).toBe('Carregando os saldos...');
-      expect(find('app-sidebar .total .sum')).toBeNull();
-      expect(links()).toEqual(rest);
-      await receive([]);
-
-      expect(bars()).toBe(0);
-      expect(find('app-sidebar [role="status"]')).toBeNull();
-      expect(total()).toBe('R$\u00a00,00');
-    });
-
-    it('says that the balances did not load, and offers to ask again', async () => {
-      await open();
-      await fail();
-
-      expect(written(notice()!.querySelector('p')!)).toBe('Os saldos não carregaram.');
-      expect(written(notice()!.querySelector('button')!)).toBe('Tentar de novo');
-      // Bars would say they are still on the way.
-      expect(bars()).toBe(0);
-      expect(find('app-sidebar .total .sum')).toBeNull();
-      // The rest of the menu stays.
-      expect(links()).toEqual(rest);
-      expect(all('app-sidebar .foot button').map(written)).toEqual(['Sair']);
-
-      tryAgain();
-      await fixture.whenStable();
-      expect(notice()).toBeNull();
-      expect(bars()).toBe(7);
-      await receive([wallet]);
-
-      expect(total()).toBe('R$\u00a01.234,56');
-    });
-
-    it('keeps the old balances when the new ones do not arrive', async () => {
-      await open();
-      await receive([wallet]);
-
-      TestBed.inject(AccountService).deactivate('1').subscribe();
-      api.expectOne('/api/v1/accounts/1/deactivate').flush(null);
-      await fixture.whenStable();
-      expect(bars()).toBe(0);
-      await fail();
-
-      expect(written(notice()!.querySelector('p')!)).toBe('Os saldos não carregaram.');
-      expect(total()).toBe('R$\u00a01.234,56');
-      expect(balances()).toEqual(['Wallet R$\u00a01.234,56']);
-
-      tryAgain();
-      await fixture.whenStable();
-      expect(notice()).toBeNull();
-      expect(total()).toBe('R$\u00a01.234,56');
-      expect(bars()).toBe(0);
-      await receive([{ ...wallet, currentBalance: 50 }]);
-
-      expect(total()).toBe('R$\u00a050,00');
+      // From the dark of the system to light, which then stays.
+      await press();
+      expect(document.documentElement.getAttribute('data-tema')).toBe('claro');
+      expect(themeShown()).toEqual(['Usar tema escuro', 'moon']);
     });
 
     it.each([
       ['/', 'Resumo'],
       ['/transactions?type=EXPENSE&page=2', 'Lançamentos'],
+      ['/transactions?accountId=1', 'Lançamentos'],
       ['/transactions/new', 'Lançamentos'],
       // The three pages of Ajustes, and their forms.
       ['/accounts', 'Ajustes'],
       ['/accounts?from=bookmark', 'Ajustes'],
+      ['/accounts/new', 'Ajustes'],
       ['/accounts/a1/edit', 'Ajustes'],
       ['/categories', 'Ajustes'],
       ['/categories/new', 'Ajustes'],
       ['/categories/c1/edit', 'Ajustes'],
       ['/settings', 'Ajustes'],
-      // It has its own item.
-      ['/accounts/new', 'Adicionar conta'],
     ])('marks on %s only "%s" as the current screen', async (url, label) => {
       await open(url);
-      await receive([]);
 
-      await vi.waitFor(() => {
-        expect(current().length).toBe(1);
-        expect(current()[0]).toContain(label);
-      });
+      await vi.waitFor(() => expect(current()).toEqual([label]));
     });
 
-    it('moves the mark with the screen', async () => {
-      await open('/accounts/new');
-      await receive([]);
-      await vi.waitFor(() => expect(current()).toEqual(['Adicionar conta']));
+    it('opens a new transaction with "Anotar", and moves the mark', async () => {
+      await open('/accounts');
 
-      find('app-sidebar .total')!.click();
-      await vi.waitFor(() => expect(current()).toEqual(['Ajustes']));
+      find('app-sidebar a[href="/transactions/new"]')!.click();
 
-      find('app-sidebar a[href="/transactions"]')!.click();
       await vi.waitFor(() => expect(current()).toEqual(['Lançamentos']));
-    });
-
-    const link = (id: string): HTMLElement =>
-      find(`app-sidebar a[href="/transactions?accountId=${id}"]`)!;
-    // The screen being shown, and then the account the list is filtered by.
-    const marked = (): [string, string | null][] =>
-      all('app-sidebar [aria-current]').map((element) => [
-        written(element),
-        element.getAttribute('aria-current'),
-      ]);
-
-    it.each(['/transactions?accountId=1', '/transactions?accountId=1&type=EXPENSE&page=2'])(
-      'marks on %s the account the list is filtered by, apart from the screen',
-      async (url) => {
-        await open(url);
-        await receive([wallet, account('Savings', 100)]);
-
-        await vi.waitFor(() =>
-          expect(marked()).toEqual([
-            ['Lançamentos', 'page'],
-            ['Wallet R$\u00a01.234,56', 'true'],
-          ]),
-        );
-      },
-    );
-
-    it.each(['/transactions', '/transactions?accountId=other', '/accounts'])(
-      'marks no account on %s',
-      async (url) => {
-        await open(url);
-        await receive([wallet]);
-
-        await vi.waitFor(() => expect(current().length).toBe(1));
-        expect(link('1').hasAttribute('aria-current')).toBe(false);
-      },
-    );
-
-    it('opens the list filtered by the account that is clicked, and moves the mark', async () => {
-      await open('/');
-      await receive([wallet, account('Savings', 100)]);
-      const address = (): string => TestBed.inject(Router).url;
-
-      link('1').click();
-      await vi.waitFor(() => expect(link('1').getAttribute('aria-current')).toBe('true'));
-      expect(address()).toBe('/transactions?accountId=1');
-
-      link('Savings').click();
-      await vi.waitFor(() => expect(link('Savings').getAttribute('aria-current')).toBe('true'));
-      expect(link('1').hasAttribute('aria-current')).toBe(false);
-      expect(address()).toBe('/transactions?accountId=Savings');
-
-      find('app-sidebar a[href="/transactions"]')!.click();
-      await vi.waitFor(() => expect(link('Savings').hasAttribute('aria-current')).toBe(false));
-      expect(address()).toBe('/transactions');
-    });
-
-    const accounts = (): AccountService => TestBed.inject(AccountService);
-    const transactions = (): TransactionService => TestBed.inject(TransactionService);
-    const anAccount = {} as AccountData;
-    const aTransaction = {} as TransactionData;
-
-    it.each<[string, () => Observable<unknown>, string]>([
-      ['adding an account', () => accounts().create(anAccount), '/api/v1/accounts'],
-      ['changing an account', () => accounts().update('1', anAccount), '/api/v1/accounts/1'],
-      ['archiving an account', () => accounts().deactivate('1'), '/api/v1/accounts/1/deactivate'],
-      ['using one again', () => accounts().activate('1'), '/api/v1/accounts/1/activate'],
-      ['adding a transaction', () => transactions().create(aTransaction), '/api/v1/transactions'],
-      ['changing one', () => transactions().update('t1', aTransaction), '/api/v1/transactions/t1'],
-      ['deleting one', () => transactions().delete('t1'), '/api/v1/transactions/t1'],
-    ])('asks for the balances again after %s', async (_, save, url) => {
-      await open();
-      await receive([wallet]);
-
-      save().subscribe();
-      // Not before the change is saved, when the balance is still the old one.
-      api.expectNone({ method: 'GET', url: '/api/v1/accounts' });
-      api.expectOne(url).flush(null);
-      await fixture.whenStable();
-      // The old balance stays on screen until the new one arrives.
-      expect(total()).toBe('R$\u00a01.234,56');
-      await receive([{ ...wallet, currentBalance: 50 }]);
-
-      expect(total()).toBe('R$\u00a050,00');
-    });
-
-    // 0 is a request that never got an answer. What is gone was deleted elsewhere.
-    it.each([0, 404, 500, 503])(
-      'asks for the balances again when a change fails with %s, which leaves them in doubt',
-      async (status) => {
-        await open();
-        await receive([wallet]);
-
-        transactions()
-          .delete('t1')
-          .subscribe({ error: () => undefined });
-        api.expectOne('/api/v1/transactions/t1').flush(null, { status, statusText: 'Error' });
-
-        await receive([{ ...wallet, currentBalance: 50 }]);
-        expect(total()).toBe('R$\u00a050,00');
-      },
-    );
-
-    it.each([400, 409, 429])(
-      'does not ask again when the API refuses a change with %s',
-      async (status) => {
-        await open();
-        await receive([wallet]);
-
-        accounts()
-          .create(anAccount)
-          .subscribe({ error: () => undefined });
-        api
-          .expectOne({ method: 'POST', url: '/api/v1/accounts' })
-          .flush(null, { status, statusText: 'Error' });
-        await fixture.whenStable();
-
-        api.expectNone('/api/v1/accounts');
-      },
-    );
-
-    it('signs out from the foot of the menu', async () => {
-      await open();
-      await receive([]);
-
-      find('app-sidebar .foot button')!.click();
-      api.expectOne('/api/v1/auth/logout').flush(null);
-
-      await vi.waitFor(() => expect(TestBed.inject(Router).url).toBe('/login'));
+      expect(TestBed.inject(Router).url).toBe('/transactions/new');
     });
   });
 
@@ -590,9 +345,6 @@ describe('ShellLayout', () => {
     'does not let the padding push the end of a page away, at %s px',
     async (width) => {
       await open('/', width);
-      if (width > 768) {
-        await receive([]);
-      }
 
       expect(getComputedStyle(find('mat-sidenav-content')!).boxSizing).toBe('border-box');
     },
@@ -617,7 +369,6 @@ describe('ShellLayout', () => {
         expect(find('mat-sidenav')).toBeNull();
         expect(find('app-sidebar')).toBeNull();
         expect(menuButton()).toBeNull();
-        // afterEach fails if the balances were asked for.
       },
     );
 
@@ -660,7 +411,6 @@ describe('ShellLayout', () => {
 
     it('takes an open drawer away with the window narrowed to a phone', async () => {
       await open('/', 900);
-      await receive([wallet]);
       menuButton()!.click();
       await fixture.whenStable();
 
@@ -673,9 +423,7 @@ describe('ShellLayout', () => {
       await resize(1280);
 
       expect(find('app-tabs')).toBeNull();
-      await receive([wallet]);
       expect(drawer().opened).toBe(true);
-      expect(total()).toBe('R$\u00a01.234,56');
     });
   });
 });

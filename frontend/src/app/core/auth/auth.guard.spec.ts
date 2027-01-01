@@ -57,15 +57,6 @@ describe('opening the app', () => {
       pending.flush(null, { status, statusText: 'Error' });
     }
   };
-  // Both the menu and the page of the accounts ask for them.
-  const accountRequests = async (): Promise<TestRequest[]> => {
-    const asked: TestRequest[] = [];
-    await vi.waitFor(() => {
-      asked.push(...api.match('/api/v1/accounts'));
-      expect(asked.length).toBe(2);
-    });
-    return asked;
-  };
   const restore = async (): Promise<void> => {
     (await request('/api/v1/auth/refresh')).flush(token);
     (await request('/api/v1/users/me')).flush(user);
@@ -82,7 +73,7 @@ describe('opening the app', () => {
     button('Tentar de novo').click();
   };
   const showsAccounts = async (): Promise<void> => {
-    (await accountRequests()).forEach((one) => one.flush([]));
+    (await request('/api/v1/accounts')).flush([]);
     await shows('Nenhuma conta ainda. Comece pelo banco que você mais usa.');
     expect(location.path()).toBe('/accounts');
     expect(text()).not.toContain('Não deu para carregar');
@@ -110,7 +101,6 @@ describe('opening the app', () => {
 
     await tryAgain();
     await restore();
-    (await request('/api/v1/accounts')).flush([]);
     (await request('/api/v1/accounts/a1')).flush({
       id: 'a1',
       name: 'Wallet',
@@ -133,7 +123,7 @@ describe('opening the app', () => {
 
     await tryAgain();
     await restore();
-    (await accountRequests()).forEach((one) => one.flush([]));
+    (await request('/api/v1/accounts')).flush([]);
 
     await vi.waitFor(() => expect(location.path()).toBe('/accounts?from=bookmark'));
   });
@@ -188,7 +178,6 @@ describe('opening the app', () => {
   it('keeps what was typed when the service fails while saving', async () => {
     open('/accounts/new');
     await restore();
-    (await request('/api/v1/accounts')).flush([]);
     await shows('Nome');
     const name = (): HTMLInputElement => fixture.nativeElement.querySelector('input');
     name().value = 'Wallet';
@@ -210,9 +199,6 @@ describe('opening the app', () => {
     await shows('Não foi possível falar com o serviço. Tente de novo daqui a pouco.');
     expect(location.path()).toBe('/accounts/new');
     expect(name().value).toBe('Wallet');
-    // Nobody knows if it was saved, so the menu asks for the balances again, and says it cannot.
-    await fail('/api/v1/accounts', 503);
-    await shows('Os saldos não carregaram.');
   });
 
   // Fills the login page and answers it. What the next page asks for is left to the test.
@@ -353,9 +339,7 @@ describe('opening the app', () => {
   it('comes back to the page where the session ended', async () => {
     open('/accounts');
     await restore();
-    for (const pending of await accountRequests()) {
-      pending.flush(null, { status: 401, statusText: 'Unauthorized' });
-    }
+    await fail('/api/v1/accounts', 401);
     await fail('/api/v1/auth/refresh', 401);
     await shows('Que bom te ver de novo');
     expect(location.path()).toBe('/login?returnUrl=%2Faccounts');
@@ -376,24 +360,25 @@ describe('opening the app', () => {
   });
 
   it('goes to the login once when several requests find that the session ended', async () => {
-    open('/accounts');
+    open('/transactions');
     await restore();
-    // Two in flight: the one of the menu and the one of the page.
-    for (const pending of await accountRequests()) {
-      pending.flush(null, { status: 401, statusText: 'Unauthorized' });
+    // The list asks for its transactions and for the names of what they point to.
+    for (const url of ['/api/v1/accounts', '/api/v1/categories']) {
+      await fail(url, 401);
     }
+    const list = await vi.waitFor(() => api.expectOne((r) => r.url === '/api/v1/transactions'));
+    list.flush(null, { status: 401, statusText: 'Unauthorized' });
     await fail('/api/v1/auth/refresh', 401);
 
     await shows('Que bom te ver de novo');
     // The second failure must not take the login itself for the page to come back to.
-    expect(location.path()).toBe('/login?returnUrl=%2Faccounts');
+    expect(location.path()).toBe('/login?returnUrl=%2Ftransactions');
   });
 
   it('forgets the page on signing out, without asking for a renewal', async () => {
-    open('/accounts');
+    open('/settings');
     await restore();
-    (await accountRequests()).forEach((one) => one.flush([]));
-    await shows('Nenhuma conta ainda. Comece pelo banco que você mais usa.');
+    await vi.waitFor(() => expect(button('Sair')).toBeDefined());
 
     button('Sair').click();
     (await request('/api/v1/auth/logout')).flush(null);

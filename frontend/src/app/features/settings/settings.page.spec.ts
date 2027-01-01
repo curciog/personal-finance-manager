@@ -75,11 +75,11 @@ describe('SettingsPage', () => {
     await fixture.whenStable();
   };
 
-  it('leaves the way out to the menu on a wider screen', () => {
-    expect(signOutButton()).toBeUndefined();
+  it('has the way out on a computer too, as the menu has none', () => {
+    expect(signOutButton()).toBeDefined();
   });
 
-  it('draws the way out as the menu does', async () => {
+  it('draws the way out with its icon', async () => {
     await onAPhone();
 
     expect(signOutButton()!.querySelector('app-icon')?.getAttribute('name')).toBe('signOut');

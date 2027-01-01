@@ -10,7 +10,7 @@
       [opened]="!isDrawer()"
       [disableClose]="!isDrawer()"
     >
-      <app-sidebar (signOut)="logout()" (itemChosen)="isDrawer() && drawer.close()" />
+      <app-sidebar (itemChosen)="isDrawer() && drawer.close()" />
     </mat-sidenav>
   }
 
@@ -21,7 +21,7 @@
         mat-icon-button
         class="open-menu"
         type="button"
-        aria-label="Menu e contas"
+        aria-label="Menu"
         (click)="openDrawer()"
       >
         <app-icon name="drawer" />

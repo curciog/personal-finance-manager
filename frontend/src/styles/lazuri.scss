@@ -50,6 +50,8 @@
   --receita: #8ccb9b;
   --item-aberto: #2f409f;
   --item-aberto-texto: #ffffff;
+  --item-aberto-sombra:
+    inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 10px 22px -14px rgba(66, 94, 240, 0.9);
   --aviso-botao: #2438a8;
   --acao-texto: #1b1a17;
 }
@@ -105,6 +107,7 @@
   // The open item of the menu and the button of the notice, which the kit has no variables for.
   --item-aberto: var(--folha);
   --item-aberto-texto: var(--tinta);
+  --item-aberto-sombra: var(--sombra);
   --aviso-botao: #9ccefc;
 }
 

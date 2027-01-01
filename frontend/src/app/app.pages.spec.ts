@@ -43,15 +43,6 @@ describe('identifying the pages', () => {
     open(url);
     (await request('/api/v1/auth/refresh')).flush(null, { status: 401, statusText: 'Error' });
   };
-  // Both the menu and the page of the accounts ask for them.
-  const noAccounts = async (): Promise<void> => {
-    const asked: TestRequest[] = [];
-    await vi.waitFor(() => {
-      asked.push(...api.match('/api/v1/accounts'));
-      expect(asked.length).toBe(2);
-    });
-    asked.forEach((one) => one.flush([]));
-  };
   const titled = (title: string): Promise<void> =>
     vi.waitFor(() => expect(document.title).toBe(title));
   const all = (selector: string): HTMLElement[] => [
@@ -72,24 +63,6 @@ describe('identifying the pages', () => {
     ['/transactions/t1/edit', 'Editar lançamento'],
     ['/settings', 'Ajustes'],
   ];
-
-  // The menu asks for the accounts wherever the app is opened, on top of what the page asks for.
-  it.each(pages)('shows on the menu the balances, opened at %s', async (url) => {
-    await signedIn(url);
-
-    const account = { name: 'Wallet', type: 'CASH', currentBalance: 100, active: true };
-    const archived = { name: 'Old', type: 'CASH', currentBalance: 20.5, active: false };
-    await vi.waitFor(() => {
-      api.match('/api/v1/accounts').forEach((one) =>
-        one.flush([
-          { ...account, id: 'a1' },
-          { ...archived, id: 'a2' },
-        ]),
-      );
-      // The space after "R$" does not break the line.
-      expect(all('app-sidebar .total .sum')[0]?.textContent).toBe('R$\u00a0120,50');
-    });
-  });
 
   it.each(pages)('names the tab of %s "%s"', async (url, page) => {
     await signedIn(url);
@@ -131,12 +104,12 @@ describe('identifying the pages', () => {
     expect(pages(routes)).toEqual([]);
   });
 
-  it('opens the accounts from "Ajustes", at the foot of the menu', async () => {
+  it('opens the accounts from "Ajustes", on the menu', async () => {
     await signedIn('/settings');
     await titled('Ajustes · Lazuri');
     await fixture.whenStable();
 
-    all('app-sidebar .foot a')[0].click();
+    all('app-sidebar a[href="/accounts"]')[0].click();
 
     await titled('Contas · Lazuri');
     await fixture.whenStable();
@@ -241,7 +214,7 @@ describe('identifying the pages', () => {
 
   it('changes the title with the page, and marks as main the page without the menu', async () => {
     await signedIn('/accounts');
-    await noAccounts();
+    (await request('/api/v1/accounts')).flush([]);
     await titled('Contas · Lazuri');
     await fixture.whenStable();
 

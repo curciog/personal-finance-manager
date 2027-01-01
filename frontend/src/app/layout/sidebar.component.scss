@@ -1,42 +1,63 @@
+// The .menu of the Lazuri kit.
 :host {
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 24px;
   box-sizing: border-box;
-  height: 100%;
-  padding: 16px 12px;
-  font-size: 14px;
-  line-height: 20px;
-  // The balances line up, digit under digit.
-  font-variant-numeric: tabular-nums;
+  min-height: 100%;
+  padding: 24px 16px;
+  font-size: 15px;
+  line-height: 22px;
 }
 
 app-brand {
   flex: none;
-  margin: 4px 10px 8px;
+  margin: 4px 0 8px 10px;
 }
 
+.add {
+  flex: none;
+
+  // Material spaces only its own icons from the text of a button.
+  app-icon {
+    margin-right: 8px;
+  }
+}
+
+nav {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+// The .ir of the kit.
 .item {
   display: flex;
   align-items: center;
-  // Between the drawing and what it stands for.
-  gap: 8px;
+  gap: 12px;
   box-sizing: border-box;
-  min-height: 32px;
-  padding: 6px 10px;
-  border-radius: 6px;
-  color: inherit;
+  min-height: 42px;
+  padding: 0 12px;
+  border-radius: 12px;
+  color: var(--tinta-2);
+  font-weight: 500;
   text-decoration: none;
 
   &:hover {
     background: color-mix(in srgb, var(--tinta) 5%, transparent);
+    color: var(--tinta);
   }
 
   // The screen being shown. Stays after the hover it overrides.
   &[aria-current] {
     background: var(--item-aberto);
+    box-shadow: var(--item-aberto-sombra);
     color: var(--item-aberto-texto);
     font-weight: 600;
+
+    app-icon {
+      color: var(--azul);
+    }
   }
 
   &:focus-visible {
@@ -45,129 +66,42 @@ app-brand {
   }
 }
 
-button.item {
-  width: 100%;
-  border: 0;
-  background: transparent;
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-}
+// The .pe-menu of the kit.
+.foot {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: auto;
+  padding: 0 4px 0 10px;
 
-// Takes the room left, and scrolls by itself when there are many accounts.
-.accounts {
-  flex: 1;
-  min-height: 0;
-  overflow-y: auto;
-  padding-top: 12px;
-  border-top: 1px solid var(--linha-2);
-}
-
-.total {
-  flex-direction: column;
-  gap: 0;
-  align-items: flex-start;
-}
-
-.sum {
-  font-family: var(--titulo);
-  font-size: 22px;
-  font-weight: 700;
-  line-height: 28px;
-}
-
-ul {
-  margin: 4px 0 8px;
-  padding: 0;
-  list-style: none;
-}
-
-.account {
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 8px;
-
-  // The one the list is filtered by is a clear sheet in both themes, unlike the screen being shown.
-  // Stays after the rule of .item it overrides.
-  &[aria-current] {
-    background: var(--folha);
-    color: inherit;
+  // Centered, as Material places a drawing of its own size only.
+  button {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
   }
 }
 
-// In line with the accounts, but quieter: it opens nothing.
-.archived {
+.initial {
   display: flex;
-  justify-content: space-between;
-  gap: 8px;
-  padding: 6px 10px;
-  color: var(--tinta-2);
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 12px;
+  background: var(--borracha);
+  color: var(--sobre-borracha);
+  font-weight: 700;
 }
 
-// A long name is cut short, and the balance stays whole.
+// A long name is cut short, and the button keeps its place.
 .name {
+  flex: 1;
   min-width: 0;
   overflow: hidden;
+  font-weight: 600;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-
-.value {
-  white-space: nowrap;
-}
-
-// The .barra-cinza of the first design kit, in the place of a value on the way.
-.bar {
-  display: block;
-  height: 10px;
-  border-radius: 3px;
-  background: color-mix(in srgb, var(--tinta) 7%, transparent);
-}
-
-// As tall as the line of the total, so that the menu does not jump when it arrives.
-.sum-bar {
-  width: 140px;
-  height: 18px;
-  margin: 5px 0;
-}
-
-// The same for the rows of the accounts.
-.placeholder {
-  display: flex;
-  justify-content: space-between;
-  padding: 11px 10px;
-}
-
-.name-bar {
-  width: 80px;
-}
-
-.value-bar {
-  width: 72px;
-}
-
-// Said to a screen reader, which the bars tell nothing.
-.visually-hidden {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
-}
-
-.notice {
-  margin: 4px 0 8px;
-  padding: 0 10px;
-  color: var(--tinta-2);
-
-  p {
-    margin: 0;
-  }
-
-  .item {
-    padding-left: 0;
-    color: var(--azul);
-    font-weight: 600;
-  }
 }

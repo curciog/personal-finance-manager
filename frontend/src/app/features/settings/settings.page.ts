@@ -16,8 +16,8 @@ import { MatSnackBar } from '@angular/material/snack-bar';
 import { AuthService } from '../../core/auth/auth.service';
 import { injectSignOut } from '../../core/auth/sign-out';
 import { tooManyAttemptsMessage } from '../../core/auth/too-many-attempts';
-import { chooseTheme, currentTheme, Theme } from '../../core/theme';
-import { injectSmallScreen } from '../../shared/small-screen';
+import { chooseTheme, Theme } from '../../core/theme';
+import { injectChosenTheme } from '../../shared/theme-color';
 import { IconComponent } from '../../shared/icon.component';
 import { PageHeaderComponent } from '../../shared/page-header.component';
 
@@ -67,9 +67,8 @@ export class SettingsPage {
 
   readonly user = this.auth.user;
   readonly themes = THEMES;
-  readonly themeAtOpening = currentTheme();
+  readonly theme = injectChosenTheme();
   readonly chooseTheme = chooseTheme;
-  readonly smallScreen = injectSmallScreen();
   readonly signOut = injectSignOut();
   readonly saving = signal(false);
   readonly errorMessage = signal('');

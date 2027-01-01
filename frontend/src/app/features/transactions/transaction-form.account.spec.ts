@@ -65,14 +65,8 @@ describe('creating an account from the transaction form', () => {
 
   // Waits, because the router loads the pages before they ask for anything.
   const request = (url: string): Promise<TestRequest> => vi.waitFor(() => api.expectOne(url));
-  // More than one asks for the accounts when the app opens: the menu and the page.
-  const receiveNames = async (accounts: object[], askingForAccounts = 1): Promise<void> => {
-    const asked: TestRequest[] = [];
-    await vi.waitFor(() => {
-      asked.push(...api.match('/api/v1/accounts'));
-      expect(asked.length).toBe(askingForAccounts);
-    });
-    asked.forEach((one) => one.flush(accounts));
+  const receiveNames = async (accounts: object[]): Promise<void> => {
+    (await request('/api/v1/accounts')).flush(accounts);
     (await request('/api/v1/categories')).flush([]);
     await fixture.whenStable();
   };
@@ -103,8 +97,6 @@ describe('creating an account from the transaction form', () => {
     await fixture.whenStable();
     await click('Salvar');
     (await request('/api/v1/accounts')).flush(wallet);
-    // The menu asks for the balances again.
-    api.expectOne('/api/v1/accounts').flush([wallet]);
   };
   const chosenAccount = (): string =>
     fixture.nativeElement.querySelector('[formControlName=accountId]').textContent.trim();
@@ -114,7 +106,7 @@ describe('creating an account from the transaction form', () => {
     [', with the filters of the list', '/transactions/new?type=EXPENSE&page=2'],
   ])('comes back with the new account chosen%s', async (_, url) => {
     await open(url);
-    await receiveNames([], 2);
+    await receiveNames([]);
     await click('Adicionar conta');
     await saveAccount();
     // Another one showed up meanwhile, so it is not chosen just for being the only one.
@@ -126,7 +118,7 @@ describe('creating an account from the transaction form', () => {
 
   it('puts the new account in the transaction being edited', async () => {
     await open('/transactions/t1/edit');
-    await receiveNames([oldBank], 2);
+    await receiveNames([oldBank]);
     (await request('/api/v1/transactions/t1')).flush(lunch);
     await fixture.whenStable();
 
@@ -142,7 +134,7 @@ describe('creating an account from the transaction form', () => {
 
   it('does not offer the empty account form again on "back"', async () => {
     await open('/transactions/new');
-    await receiveNames([], 2);
+    await receiveNames([]);
     await click('Adicionar conta');
     await saveAccount();
     await receiveNames([wallet]);
@@ -154,7 +146,7 @@ describe('creating an account from the transaction form', () => {
 
   it('comes back on Cancel', async () => {
     await open('/transactions/new?page=2');
-    await receiveNames([], 2);
+    await receiveNames([]);
     await click('Adicionar conta');
     await component(AccountFormPage);
     await fixture.whenStable();
@@ -167,7 +159,6 @@ describe('creating an account from the transaction form', () => {
 
   it('still comes back after the account form is reloaded', async () => {
     await open('/accounts/new?returnTo=%2Ftransactions%2Fnew');
-    (await request('/api/v1/accounts')).flush([]);
     await saveAccount();
     await receiveNames([savings, wallet]);
 
@@ -177,7 +168,6 @@ describe('creating an account from the transaction form', () => {
 
   it('goes to the accounts when asked to return anywhere else', async () => {
     await open('/accounts/new?returnTo=%2Fcategories');
-    (await request('/api/v1/accounts')).flush([]);
     await saveAccount();
     (await request('/api/v1/accounts')).flush([wallet]);
     await fixture.whenStable();
