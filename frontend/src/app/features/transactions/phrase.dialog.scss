@@ -1,6 +1,4 @@
-@use '@angular/material' as mat;
-
-// The .caixa of the Lazuri kit and the .frase inside it.
+// The .caixa of the Lazuri kit.
 :host {
   display: block;
   padding: 24px;
@@ -22,84 +20,4 @@ h2 {
   margin: 0;
   font: 700 24px/30px var(--titulo);
   letter-spacing: -0.015em;
-}
-
-input {
-  box-sizing: border-box;
-  width: 100%;
-  height: 68px;
-  padding: 0 20px;
-  border: 0;
-  border-radius: 20px;
-  outline: none;
-  background: var(--folha);
-  color: inherit;
-  box-shadow:
-    var(--sombra),
-    inset 0 0 0 1px var(--linha-2);
-  font: inherit;
-  font-size: 20px;
-
-  &:focus {
-    box-shadow:
-      0 0 0 4px var(--azul-claro),
-      inset 0 0 0 2px var(--azul);
-  }
-}
-
-.tags {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin: 16px 0 24px;
-}
-
-// The .lido of the kit.
-.tag {
-  display: inline-flex;
-  align-items: center;
-  box-sizing: border-box;
-  min-height: 36px;
-  max-width: 100%;
-  padding: 0 12px;
-  border-radius: 12px;
-  background: var(--azul-claro);
-  font-size: 14px;
-  font-weight: 600;
-  overflow-wrap: anywhere;
-
-  &.missing {
-    background: transparent;
-    box-shadow: inset 0 0 0 1px var(--linha-2);
-    color: var(--tinta-2);
-    font-weight: 500;
-  }
-}
-
-// The two that open a list, as wide as what they say.
-mat-select.tag {
-  width: auto;
-  gap: 4px;
-  @include mat.select-overrides(
-    (
-      trigger-text-size: 14px,
-      trigger-text-weight: 600,
-      placeholder-text-color: var(--tinta-2),
-    )
-  );
-
-  // Without a field around it, Material draws no sign of the focus.
-  &:focus-visible {
-    outline: 2px solid var(--azul);
-    outline-offset: 2px;
-  }
-}
-
-.notice {
-  margin: 0 0 16px;
-}
-
-.bottom {
-  display: flex;
-  justify-content: flex-end;
 }

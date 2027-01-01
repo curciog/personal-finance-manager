@@ -29,6 +29,7 @@ import { shortDay, today } from '../../shared/today';
 import { Account, AccountService } from '../accounts/account.service';
 import { Category, CategoryService, CategoryType } from '../categories/category.service';
 import { DeleteTransactionDialog } from './delete-transaction.dialog';
+import { PhraseFieldComponent } from './phrase-field.component';
 import { Transaction, TransactionService } from './transaction.service';
 import { TransactionsLoadingComponent } from './transactions-loading.component';
 
@@ -77,6 +78,7 @@ function nameById(items: { id: string; name: string }[]): Map<string, string> {
   selector: 'app-transactions-page',
   imports: [
     PageHeaderComponent,
+    PhraseFieldComponent,
     CurrencyPipe,
     DatePipe,
     NgTemplateOutlet,

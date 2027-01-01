@@ -57,11 +57,8 @@
     <div beside-title>
       <ng-container [ngTemplateOutlet]="summary" />
     </div>
-    <!-- The forms keep the address of the list, to come back to it. -->
-    <a mat-flat-button class="anota" routerLink="/transactions/new" queryParamsHandling="preserve">
-      Novo lançamento
-    </a>
   </app-page-header>
+  <app-phrase-field />
 }
 
 <!-- Always shown, so that what is looked for can be changed whatever the list says. -->

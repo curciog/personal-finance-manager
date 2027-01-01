@@ -455,9 +455,12 @@ describe('going from the transaction list to the form and back', () => {
   );
 
   it('opens "Anote numa frase" over the list, without leaving it nor asking again', async () => {
-    await openList();
+    await open(november);
+    await receiveNames();
+    await receiveList([]);
 
-    await inPage('Novo lançamento');
+    // The one of the empty month: the field above has a button of the same name.
+    fixture.nativeElement.querySelector('.content .nothing a').click();
 
     await vi.waitFor(() => expect(document.querySelector('app-phrase-dialog')).not.toBeNull());
     // Only those of the window: the list was not loaded again.

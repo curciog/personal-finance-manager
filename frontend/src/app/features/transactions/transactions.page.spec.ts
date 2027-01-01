@@ -157,13 +157,14 @@ describe('TransactionsPage', () => {
     expect(count()).toBe('1 lançamento');
   });
 
-  it('links to the new transaction form and to the edit form of each row', async () => {
+  it('links to the edit form of each row, and has no button to add above the field', async () => {
     await receiveMonth([pay, lunch]);
 
     const links = [...fixture.nativeElement.querySelectorAll('a')].map((link) =>
       (link as HTMLAnchorElement).getAttribute('href'),
     );
-    expect(links).toEqual(['/transactions/new', '/transactions/t1/edit', '/transactions/t2/edit']);
+    expect(links).toEqual(['/transactions/t1/edit', '/transactions/t2/edit']);
+    expect(fixture.nativeElement.querySelector('app-phrase-field input')).not.toBeNull();
   });
 
   // jsdom lays nothing out, so what can be checked is the rule that made the table wider than the
@@ -550,6 +551,14 @@ describe('TransactionsPage', () => {
   });
 
   describe('on a small screen', () => {
+    // It writes from the tabs, in the form.
+    it('has no field to write a phrase in', async () => {
+      screen.resize(390);
+      await receiveMonth([pay]);
+
+      expect(fixture.nativeElement.querySelector('app-phrase-field')).toBeNull();
+    });
+
     const items = (): HTMLElement[] => [...fixture.nativeElement.querySelectorAll('li')];
     const parts = (item: HTMLElement, selector: string): string[] =>
       [...item.querySelectorAll(selector)].map((part) =>
