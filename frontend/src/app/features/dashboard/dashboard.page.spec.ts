@@ -625,7 +625,7 @@ describe('DashboardPage', () => {
       create().subscribe({ error: () => undefined });
       end('POST').flush(null, { status: 400, statusText: 'Bad Request' });
 
-      // api.verify, after each test, fails on any request left.
+      expect(api.match(() => true)).toEqual([]);
     });
   });
 });
