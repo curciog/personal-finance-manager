@@ -104,6 +104,12 @@
   --fonte-mao: 'Reenie Beanie', 'Segoe Print', cursive;
   // What is written or drawn on --borracha, light in both themes. The kit writes it by hand.
   --sobre-borracha: #14172b;
+  // The stone, the same in both themes. The kit writes these by hand, in .pedra.
+  --pedra: #1b2c8f;
+  --pedra-veu: #0c1454;
+  --sobre-pedra: #ffffff;
+  --sobre-pedra-2: #d3daff;
+  --lapis-sobre-pedra: #f3cd6b;
   // The open item of the menu and the button of the notice, which the kit has no variables for.
   --item-aberto: var(--folha);
   --item-aberto-texto: var(--tinta);
