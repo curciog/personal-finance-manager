@@ -1,5 +1,5 @@
 import { HttpClient } from '@angular/common/http';
-import { inject, Injectable } from '@angular/core';
+import { inject, Injectable, signal } from '@angular/core';
 import { forkJoin, map, Observable, of, switchMap } from 'rxjs';
 import { AccountService } from '../accounts/account.service';
 import { CategoryType } from '../categories/category.service';
@@ -51,6 +51,8 @@ function requestBody(data: TransactionData): TransactionData {
 export class TransactionService {
   private readonly http = inject(HttpClient);
   private readonly accounts = inject(AccountService);
+  // The id of the one just written from a phrase, until the list shows it.
+  readonly written = signal<string | null>(null);
 
   // Newest first. The API accepts a size from 1 to 100.
   list(

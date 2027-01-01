@@ -191,21 +191,33 @@ describe('PhraseDialog', () => {
     });
     request.flush({});
     await vi.waitFor(() => expect(window()).toBeNull());
-    expect(notice).toHaveBeenCalledWith('Anotado: Mercado.', 'Fechar', { duration: 5000 });
+    expect(notice).toHaveBeenCalledWith('Anotado: Mercado, R$\u00a087,40.', 'Desfazer', {
+      duration: 10000,
+    });
   });
 
-  it('keeps the phrase when it is not saved', async () => {
+  it('stays open while it saves, and keeps the phrase of a save that fails', async () => {
     await open();
 
-    const { notice, request } = await send();
+    const { request } = await send();
+    await stable();
+    const close = window().querySelector<HTMLButtonElement>('button[aria-label=Fechar]')!;
+    expect(close.disabled).toBe(true);
+    window()
+      .querySelector('input')!
+      .dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', keyCode: 27, bubbles: true }));
+    await stable();
+    expect(window()).not.toBeNull();
+
     request.flush(null, { status: 500, statusText: 'Error' });
     await stable();
 
     expect(window().querySelector('input')!.value).toBe('mercado 87,40 ontem no itau');
+    expect(window().querySelector('[role=alert]')!.textContent).toContain(
+      'Não foi possível falar com o serviço.',
+    );
     expect(submit().disabled).toBe(false);
-    expect(notice).toHaveBeenCalledWith('“Mercado” não foi anotado. Tente de novo.', 'Fechar', {
-      duration: 5000,
-    });
+    expect(close.disabled).toBe(false);
   });
 
   it('can try to load again', async () => {

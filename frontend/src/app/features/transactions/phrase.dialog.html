@@ -1,8 +1,14 @@
 <div class="top">
   <h2 id="phrase-title">Anote numa frase</h2>
-  <button mat-icon-button mat-dialog-close type="button" aria-label="Fechar">
+  <button
+    mat-icon-button
+    mat-dialog-close
+    type="button"
+    aria-label="Fechar"
+    [disabled]="field.saving()"
+  >
     <app-icon name="close" [size]="20" />
   </button>
 </div>
 
-<app-phrase-field />
+<app-phrase-field #field />

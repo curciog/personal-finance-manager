@@ -310,3 +310,12 @@ mat-card + mat-card {
 .name-cell {
   max-width: clamp(5em, 50cqi - 260px, 12em);
 }
+
+// The row just written from a phrase. A color, and not a movement, which some ask to be spared.
+.mat-mdc-row > .mat-mdc-cell {
+  transition: background-color 0.6s;
+}
+
+.mat-mdc-row.fresh > .mat-mdc-cell {
+  background: var(--azul-claro);
+}

@@ -1,4 +1,5 @@
-import { CurrencyPipe, formatDate, NgTemplateOutlet } from '@angular/common';
+import { CurrencyPipe, formatCurrency, formatDate, NgTemplateOutlet } from '@angular/common';
+import { HttpErrorResponse } from '@angular/common/http';
 import {
   Component,
   computed,
@@ -14,15 +15,18 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatDialogRef } from '@angular/material/dialog';
 import { MatSelectModule } from '@angular/material/select';
 import { MatSnackBar } from '@angular/material/snack-bar';
-import { RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { forkJoin } from 'rxjs';
+import { HiddenValues } from '../../core/hidden-values';
 import { IconComponent } from '../../shared/icon.component';
+import { readMonth } from '../../shared/month';
 import { shortDay, today } from '../../shared/today';
 import { Account, AccountService } from '../accounts/account.service';
-import { Category, CategoryService } from '../categories/category.service';
+import { Category, CategoryService, CategoryType } from '../categories/category.service';
 import { readPhrase } from './read-phrase';
+import { saveFailure } from './save-failure';
 import { suggest } from './suggest';
-import { Transaction, TransactionService } from './transaction.service';
+import { Transaction, TransactionData, TransactionService } from './transaction.service';
 
 // What the phrase is read against.
 interface Lists {
@@ -57,13 +61,18 @@ export class PhraseFieldComponent {
   private readonly snackBar = inject(MatSnackBar);
   private readonly destroyRef = inject(DestroyRef);
   private readonly locale = inject(LOCALE_ID);
+  private readonly router = inject(Router);
+  private readonly values = inject(HiddenValues);
   private readonly box = viewChild.required<ElementRef<HTMLInputElement>>('box');
   private loading = false;
+  private gone = false;
 
   readonly text = signal('');
   readonly lists = signal<Lists | null>(null);
   readonly failed = signal(false);
   readonly saving = signal(false);
+  // Why the phrase in the field was not saved.
+  readonly failure = signal('');
   // Chosen by hand, which what is typed afterwards does not change.
   readonly pickedAccount = signal<string | null>(null);
   readonly pickedCategory = signal<string | null>(null);
@@ -136,6 +145,7 @@ export class PhraseFieldComponent {
   );
 
   constructor() {
+    this.destroyRef.onDestroy(() => (this.gone = true));
     // The page waits for the field to be used, not to ask for more of who only reads the list.
     if (this.dialogRef) {
       this.load();
@@ -164,45 +174,98 @@ export class PhraseFieldComponent {
       });
   }
 
+  write(text: string): void {
+    this.text.set(text);
+    this.failure.set('');
+  }
+
   save(event: Event): void {
     event.preventDefault();
+    // Also what keeps a second Enter from writing it twice.
     if (!this.ready()) {
       return;
     }
-    const { description, amount, date } = this.read();
-    this.saving.set(true);
+    const phrase = this.text().trim();
+    const { description, amount, date, type } = this.read();
+    const data: TransactionData = {
+      accountId: this.accountId()!,
+      categoryId: this.categoryId()!,
+      description,
+      amount: amount!,
+      transactionDate: date!,
+      notes: null,
+    };
+    this.failure.set('');
+    this.setSaving(true);
     // Also after a click on "Anotar", which is about to be disabled.
     this.box().nativeElement.focus();
     // Not cancelled when the window closes, as it was already sent.
-    this.transactionService
-      .create({
-        accountId: this.accountId()!,
-        categoryId: this.categoryId()!,
-        description,
-        amount: amount!,
-        transactionDate: date!,
-        notes: null,
-      })
-      .subscribe({
-        next: (saved) => {
-          this.notify(`Anotado: ${description}.`);
-          if (this.dialogRef) {
-            this.dialogRef.close();
-            return;
-          }
-          this.saving.set(false);
-          this.text.set('');
-          this.pickedAccount.set(null);
-          this.pickedCategory.set(null);
-          // The next one may repeat it.
-          this.lists.update((lists) => ({ ...lists!, recent: [saved, ...lists!.recent] }));
-        },
-        // The phrase stays. Told by name, for when the window was closed meanwhile.
-        error: () => {
-          this.saving.set(false);
-          this.notify(`“${description}” não foi anotado. Tente de novo.`);
-        },
-      });
+    this.transactionService.create(data).subscribe({
+      next: (saved) => {
+        this.transactionService.written.set(saved.id);
+        this.announce(saved.id, data, type);
+        if (this.dialogRef) {
+          this.dialogRef.close();
+          return;
+        }
+        this.setSaving(false);
+        this.text.set('');
+        this.pickedAccount.set(null);
+        this.pickedCategory.set(null);
+        // The next one may repeat it.
+        this.lists.update((lists) => ({ ...lists!, recent: [saved, ...lists!.recent] }));
+      },
+      error: (error: HttpErrorResponse) => {
+        const reason = saveFailure(error);
+        this.setSaving(false);
+        this.failure.set(reason);
+        // Left meanwhile, by the menu or the back button: the phrase goes in the notice, which stays.
+        if (this.gone) {
+          this.snackBar.open(`“${phrase}” não foi anotado. ${reason}`, 'Fechar');
+        }
+      },
+    });
+  }
+
+  // The window does not close while it saves, not to lose the phrase of a save that fails.
+  private setSaving(saving: boolean): void {
+    this.saving.set(saving);
+    if (this.dialogRef) {
+      this.dialogRef.disableClose = saving;
+    }
+  }
+
+  private announce(id: string, data: TransactionData, type: CategoryType): void {
+    const { description, amount, transactionDate } = data;
+    // The month on the screen: that of the list, or else the current one.
+    const shown = readMonth(this.router.parseUrl(this.router.url).queryParamMap.get('month'));
+    const said = [description];
+    if (!this.values.hidden()) {
+      const money = formatCurrency(amount, this.locale, 'R$', 'BRL');
+      said.push(type === 'INCOME' ? `+ ${money}` : money);
+    }
+    if (!transactionDate.startsWith(shown)) {
+      const sameYear = transactionDate.slice(0, 4) === shown.slice(0, 4);
+      const format = sameYear ? 'MMMM' : "MMMM 'de' y";
+      said.push(`em ${formatDate(transactionDate, format, this.locale)}`);
+    }
+    this.snackBar
+      .open(`Anotado: ${said.join(', ')}.`, 'Desfazer', { duration: 10000 })
+      .onAction()
+      .subscribe(() => this.undo(id, description));
+  }
+
+  private undo(id: string, description: string): void {
+    this.transactionService.delete(id).subscribe({
+      next: () => {
+        // Not to be repeated by the next guess.
+        this.lists.update(
+          (lists) => lists && { ...lists, recent: lists.recent.filter((item) => item.id !== id) },
+        );
+        this.notify(`Desfeito: ${description}.`);
+      },
+      error: () => this.notify(`Não deu para desfazer “${description}”. Confira em Lançamentos.`),
+    });
   }
 
   private notify(message: string): void {

@@ -131,6 +131,11 @@ mat-select.tag {
   margin: 0 0 16px;
 }
 
+.failure {
+  margin-top: 16px;
+  color: var(--mat-sys-error);
+}
+
 .bottom {
   display: flex;
   justify-content: flex-end;

@@ -232,7 +232,7 @@
       </ng-container>
 
       <tr mat-header-row *matHeaderRowDef="shown"></tr>
-      <tr mat-row *matRowDef="let row; columns: shown"></tr>
+      <tr mat-row *matRowDef="let row; columns: shown" [class.fresh]="row.id === fresh()"></tr>
     </table>
   </div>
 </ng-template>

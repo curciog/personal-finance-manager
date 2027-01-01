@@ -26,6 +26,7 @@ import type { AccountCreated } from '../accounts/account-form.page';
 import { Account, AccountService } from '../accounts/account.service';
 import { Category, CategoryService, CategoryType } from '../categories/category.service';
 import { DeleteTransactionDialog } from './delete-transaction.dialog';
+import { saveFailure } from './save-failure';
 import { Transaction, TransactionData, TransactionService } from './transaction.service';
 import { PageHeaderComponent } from '../../shared/page-header.component';
 
@@ -34,18 +35,6 @@ import { PageHeaderComponent } from '../../shared/page-header.component';
 function notBefore1900({ value }: AbstractControl<string>): ValidationErrors | null {
   return value && value < '1900-01-01' ? { before1900: true } : null;
 }
-
-// What the API can say when it refuses to save, in the words of the app. The API keeps its texts in
-// English, which is how they are told apart here.
-const API_MESSAGES: Record<string, string> = {
-  'Account not found': 'Essa conta não existe mais. Escolha outra.',
-  'Category not found': 'Essa categoria não existe mais. Escolha outra.',
-  'Transaction not found': 'Esse lançamento foi excluído. Volte para os lançamentos.',
-  'Account is inactive': 'Essa conta foi arquivada. Escolha outra.',
-  'Category is inactive': 'Essa categoria foi arquivada. Escolha outra.',
-  'The data was changed by another request':
-    'O lançamento mudou ao mesmo tempo. Recarregue a página e tente de novo.',
-};
 
 @Component({
   selector: 'app-transaction-form-page',
@@ -233,7 +222,7 @@ export class TransactionFormPage {
       error: (error: HttpErrorResponse) => {
         if (view === this.view) {
           this.saving.set(false);
-          this.errorMessage.set(this.messageFor(error));
+          this.errorMessage.set(saveFailure(error));
         }
       },
     });
@@ -307,15 +296,6 @@ export class TransactionFormPage {
 
   optionLabel({ name, active }: Account | Category): string {
     return active ? name : `${name} (arquivada)`;
-  }
-
-  private messageFor({ status, error }: HttpErrorResponse): string {
-    if (status === 0 || status >= 500) {
-      return 'Não foi possível falar com o serviço. Tente de novo daqui a pouco.';
-    }
-    return (
-      API_MESSAGES[error?.detail] ?? 'O lançamento não foi salvo. Confira os dados e tente de novo.'
-    );
   }
 
   // After a deletion, the list as it was. After a save, the month of what was saved, or it would seem

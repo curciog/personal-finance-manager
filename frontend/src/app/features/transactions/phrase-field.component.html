@@ -12,12 +12,16 @@
       [value]="text()"
       [readOnly]="saving()"
       (focus)="load()"
-      (input)="text.set(box.value)"
+      (input)="write(box.value)"
     />
     @if (!dialogRef) {
       <ng-container [ngTemplateOutlet]="send" />
     }
   </div>
+
+  @if (failure()) {
+    <p class="notice failure" role="alert">{{ failure() }}</p>
+  }
 
   @if (failed() && !quiet()) {
     <p class="notice" role="alert">

@@ -309,6 +309,28 @@ describe('TransactionsPage', () => {
     expect(cells(2)).toContain('Lunch');
   });
 
+  it('makes the row just written from a phrase stand out for a moment', async () => {
+    await receiveMonth([pay]);
+    const fresh = (): string[] =>
+      [...fixture.nativeElement.querySelectorAll('tbody tr.fresh')].map((row) => row.textContent);
+
+    TestBed.inject(TransactionService).create(lunch).subscribe();
+    api.expectOne({ method: 'POST', url: '/api/v1/transactions' }).flush(lunch);
+    // As the field does, after the reload was asked for.
+    TestBed.inject(TransactionService).written.set('t2');
+    vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] });
+    vi.setSystemTime(new Date(2026, 11, 28));
+    expectMonth().flush(pageOf([pay, lunch]));
+    fixture.detectChanges();
+
+    expect(fresh().length).toBe(1);
+    expect(fresh()[0]).toContain('Lunch');
+
+    vi.advanceTimersByTime(3000);
+    fixture.detectChanges();
+    expect(fresh()).toEqual([]);
+  });
+
   describe('totals', () => {
     const totals = (): string[] =>
       ([...fixture.nativeElement.querySelectorAll('.totals div')] as HTMLElement[]).map((total) =>

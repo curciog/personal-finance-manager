@@ -111,6 +111,9 @@ export class TransactionsPage {
   private request?: Subscription;
   // Loaded with the first month and reused by the other ones.
   private lists?: Lists;
+  // The row just written from a phrase, which stands out for a moment.
+  readonly fresh = signal<string | null>(null);
+  private freshTimer?: ReturnType<typeof setTimeout>;
   // The month of the rows, to tell a reload of it from the load of another.
   private shownMonth = '';
   readonly smallScreen = injectSmallScreen();
@@ -176,7 +179,10 @@ export class TransactionsPage {
   readonly aheadColumns = this.columns.filter((column) => column !== 'category');
 
   constructor() {
-    inject(DestroyRef).onDestroy(() => this.request?.unsubscribe());
+    inject(DestroyRef).onDestroy(() => {
+      this.request?.unsubscribe();
+      clearTimeout(this.freshTimer);
+    });
     // The list shows what the address says, also after a reload or the back button.
     this.route.queryParamMap.pipe(takeUntilDestroyed()).subscribe((params) => {
       const type = params.get('type');
@@ -231,11 +237,23 @@ export class TransactionsPage {
         );
         this.shownMonth = month;
         this.status.set('ready');
+        this.highlight(items);
       },
       // The error screen is only for a month with nothing to show: old rows are better than none.
       error: () =>
         this.status.set(month === this.shownMonth && this.rows().length > 0 ? 'ready' : 'error'),
     });
+  }
+
+  private highlight(items: Transaction[]): void {
+    const written = this.transactionService.written();
+    if (!items.some(({ id }) => id === written)) {
+      return;
+    }
+    this.transactionService.written.set(null);
+    this.fresh.set(written);
+    clearTimeout(this.freshTimer);
+    this.freshTimer = setTimeout(() => this.fresh.set(null), 3000);
   }
 
   changeMonth(by: -1 | 1): void {
