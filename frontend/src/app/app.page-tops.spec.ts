@@ -150,16 +150,80 @@ describe('the top of the pages', () => {
     await vi.waitFor(() => expect(order()).toEqual(parts));
   });
 
-  it('writes the day below the title on a computer', async () => {
-    vi.useFakeTimers({ toFake: ['Date'], shouldAdvanceTime: true });
-    vi.setSystemTime(new Date(2027, 0, 1, 12));
+  describe('on a computer, on 1 January', () => {
+    const today = 'Sexta, 1 de janeiro';
+    const dayBelowTitle = (): string | undefined => find('main header h1 + p')?.textContent!;
+
+    beforeEach(() => {
+      vi.useFakeTimers({ toFake: ['Date'], shouldAdvanceTime: true });
+      vi.setSystemTime(new Date(2027, 0, 1, 12));
+    });
+    afterEach(() => vi.useRealTimers());
+
+    it('writes the day below the title, and not on the stone, whatever the month', async () => {
+      await open('/', 1280);
+      (await request('/api/v1/dashboard')).flush(month);
+      await fixture.whenStable();
+
+      expect(dayBelowTitle()).toBe(today);
+      expect(find('main app-stone .today')).toBeNull();
+
+      find('main [aria-label="Mês anterior"]')!.click();
+      (await request('/api/v1/dashboard')).flush({ ...month, month: '2026-11' });
+      await fixture.whenStable();
+
+      expect(dayBelowTitle()).toBe(today);
+    });
+
+    it('moves the day to the stone of a phone and back, written once', async () => {
+      await open('/', 1280);
+      (await request('/api/v1/dashboard')).flush(month);
+      await fixture.whenStable();
+
+      screen.resize(375);
+      await fixture.whenStable();
+      expect(find('main header')).toBeNull();
+      expect(find('main app-stone .today')!.textContent).toBe(today);
+
+      screen.resize(1280);
+      await fixture.whenStable();
+      expect(dayBelowTitle()).toBe(today);
+      expect(find('main app-stone .today')).toBeNull();
+    });
+
+    it('keeps the day, and the latest transactions, when the first load fails', async () => {
+      await open('/', 1280);
+      (await request('/api/v1/dashboard')).flush(null, { status: 500, statusText: 'Error' });
+
+      await vi.waitFor(() =>
+        expect(order()).toEqual(['app-load-failure', 'app-recent-transactions-card']),
+      );
+      expect(dayBelowTitle()).toBe(today);
+    });
+  });
+
+  it('keeps the card of the latest transactions, in its place, when a month fails', async () => {
+    const answer = { ...month, hasTransactions: true };
     await open('/', 1280);
-    (await request('/api/v1/dashboard')).flush(month);
+    (await request('/api/v1/dashboard')).flush(answer);
+    await request('/api/v1/transactions');
+    await fixture.whenStable();
+    const card = find('main app-recent-transactions-card');
+
+    find('main [aria-label="Mês anterior"]')!.click();
+    (await request('/api/v1/dashboard')).flush(null, { status: 500, statusText: 'Error' });
 
     await vi.waitFor(() =>
-      expect(find('main header h1 + p')?.textContent).toBe('Sexta, 1 de janeiro'),
+      expect(order()).toEqual(['app-balances', 'app-load-failure', 'app-recent-transactions-card']),
     );
-    vi.useRealTimers();
+
+    find('main app-load-failure button')!.click();
+    (await request('/api/v1/dashboard')).flush({ ...answer, month: '2026-11' });
+
+    await vi.waitFor(() => expect(order()).toEqual(computerOrder));
+    // The same one, which did not ask for the transactions again.
+    expect(find('main app-recent-transactions-card')).toBe(card);
+    api.expectNone((asked) => asked.url === '/api/v1/transactions');
   });
 
   it('changes the order as the window is narrowed and widened, without losing a part', async () => {
