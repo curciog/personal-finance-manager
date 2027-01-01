@@ -49,6 +49,7 @@
   --compras: #be79cc;
   --lazer: #35ae9b;
   --receita: #8ccb9b;
+  --tile-tint: 17%;
   --item-aberto: #2f409f;
   --item-aberto-texto: #ffffff;
   --item-aberto-sombra:
@@ -100,6 +101,8 @@
   --compras: #94409f;
   --lazer: #0d7c6c;
   --receita: #0c7246;
+  // How much of its color the tile of a category takes. The kit writes it by hand, in .tile.
+  --tile-tint: 13%;
   --texto: 'Figtree Variable', 'Segoe UI', system-ui, sans-serif;
   --titulo: 'Gabarito Variable', 'Figtree Variable', 'Segoe UI', sans-serif;
   // What is written or drawn on --borracha, light in both themes. The kit writes it by hand.
