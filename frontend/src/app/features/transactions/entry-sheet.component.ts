@@ -1,4 +1,4 @@
-import { CurrencyPipe, formatDate } from '@angular/common';
+import { CurrencyPipe, formatDate, Location } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import {
   Component,
@@ -13,7 +13,8 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialog, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 import { MatSnackBar } from '@angular/material/snack-bar';
-import { RouterLink } from '@angular/router';
+import { NavigationEnd, NavigationSkipped, Router, RouterLink } from '@angular/router';
+import { filter, take, takeUntil } from 'rxjs';
 import { AuthService } from '../../core/auth/auth.service';
 import { IconComponent } from '../../shared/icon.component';
 import { plain } from '../../shared/plain';
@@ -42,7 +43,7 @@ export class EntrySheetComponent {
   private readonly snackBar = inject(MatSnackBar);
   private readonly destroyRef = inject(DestroyRef);
   private readonly locale = inject(LOCALE_ID);
-  private readonly user = inject(AuthService).user;
+  private readonly userId = inject(AuthService).user()?.id;
   private gone = false;
 
   readonly keys = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '00', '0', '⌫'];
@@ -110,12 +111,22 @@ export class EntrySheetComponent {
   );
 
   constructor() {
-    this.destroyRef.onDestroy(() => (this.gone = true));
+    // However it is closed, by ×, Esc or "back", what was filled in waits for the next time. Not while
+    // it saves: what was sent is only kept if that fails.
+    this.destroyRef.onDestroy(() => {
+      this.gone = true;
+      if (!this.saving()) {
+        this.keep();
+      }
+    });
     const draft = this.transactionService.draft();
-    if (draft && draft.userId === this.user()?.id) {
+    if (draft && draft.userId === this.userId) {
       this.cents.set(draft.cents ?? 0);
       this.income.set(draft.income ?? false);
       this.description.set(draft.description ?? '');
+      this.date.set(draft.date ?? today());
+      this.pickedCategory.set(draft.categoryId ?? null);
+      this.pickedAccount.set(draft.accountId ?? null);
     }
     this.transactionService.draft.set(null);
     this.load();
@@ -171,14 +182,9 @@ export class EntrySheetComponent {
     }
   }
 
+  // The link goes on to the account form, which takes the place of the sheet in the history.
   addAccount(): void {
-    this.transactionService.draft.set({
-      userId: this.user()?.id,
-      cents: this.cents(),
-      income: this.income(),
-      description: this.description(),
-    });
-    this.dialogRef.close();
+    this.dialogRef.close(true);
   }
 
   save(): void {
@@ -210,9 +216,23 @@ export class EntrySheetComponent {
         this.failure.set(reason);
         // Left meanwhile, by the back button: said in a notice, which stays.
         if (this.gone) {
+          this.keep();
           this.snackBar.open(`“${data.description}” não foi anotado. ${reason}`, 'Fechar');
         }
       },
+    });
+  }
+
+  private keep(): void {
+    this.transactionService.draft.set({
+      userId: this.userId,
+      cents: this.cents(),
+      income: this.income(),
+      description: this.description(),
+      // "hoje" goes on being the day it is when the sheet opens again.
+      date: this.date() === this.today ? undefined : this.date(),
+      categoryId: this.pickedCategory(),
+      accountId: this.pickedAccount(),
     });
   }
 
@@ -242,7 +262,7 @@ export function openEntrySheet(injector: Injector): void {
   if (dialog.getDialogById('entry')) {
     return;
   }
-  dialog.open(EntrySheetComponent, {
+  const sheet = dialog.open<EntrySheetComponent, unknown, boolean>(EntrySheetComponent, {
     id: 'entry',
     ariaLabelledBy: 'entry-title',
     autoFocus: 'dialog',
@@ -252,5 +272,36 @@ export function openEntrySheet(injector: Injector): void {
     height: '100dvh',
     maxHeight: '100dvh',
     panelClass: 'entry-sheet',
+  });
+  addHistoryStep(injector, sheet);
+}
+
+// Gives the sheet a step of its own in the history, so that "back" closes it and the screen underneath
+// stays. Closing it any other way takes that step away.
+function addHistoryStep(
+  injector: Injector,
+  sheet: MatDialogRef<EntrySheetComponent, boolean>,
+): void {
+  const location = injector.get(Location);
+  const router = injector.get(Router);
+  const state = () => location.getState() as { sheet?: boolean } | null;
+  const add = () => location.go(location.path(true), '', { ...state(), sheet: true });
+  // Opened by its address, the navigation is still on its way and would write over the step.
+  if (router.currentNavigation()) {
+    router.events
+      .pipe(
+        filter((event) => event instanceof NavigationEnd || event instanceof NavigationSkipped),
+        take(1),
+        takeUntil(sheet.afterClosed()),
+      )
+      .subscribe(add);
+  } else {
+    add();
+  }
+  // Closed to go to another screen, that one takes the place of the step.
+  sheet.afterClosed().subscribe((leaving) => {
+    if (!leaving && state()?.sheet) {
+      location.back();
+    }
   });
 }

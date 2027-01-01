@@ -70,6 +70,7 @@
       mat-button
       (click)="addAccount()"
       routerLink="/accounts/new"
+      [replaceUrl]="true"
       [queryParams]="{ returnTo: '/transactions/new' }"
     >
       Adicionar conta

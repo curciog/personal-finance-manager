@@ -1,3 +1,4 @@
+import { Location } from '@angular/common';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ApplicationRef, Injector } from '@angular/core';
@@ -5,6 +6,7 @@ import { TestBed } from '@angular/core/testing';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { provideRouter } from '@angular/router';
 import { openEntrySheet } from './entry-sheet.component';
+import { TransactionService } from './transaction.service';
 
 describe('EntrySheetComponent', () => {
   let api: HttpTestingController;
@@ -262,6 +264,96 @@ describe('EntrySheetComponent', () => {
     );
     expect(sentence()).toContain('R$ 0,05');
     expect(save().disabled).toBe(false);
+  });
+
+  const draft = () => TestBed.inject(TransactionService).draft();
+  const location = (): Location => TestBed.inject(Location);
+  const closed = (): Promise<void> =>
+    vi.waitFor(() => expect(document.querySelector('app-entry-sheet')).toBeNull());
+  // Each of the ways out of the sheet.
+  const leave = {
+    '×': () => sheet().querySelector<HTMLElement>('[aria-label=Fechar]')!.click(),
+    Esc: () =>
+      document.body.dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'Escape', keyCode: 27, bubbles: true }),
+      ),
+    back: () => location().back(),
+  };
+
+  it.each(['×', 'Esc', 'back'] as const)(
+    'brings back all that was filled in after "%s", and keeps the screen underneath',
+    async (way) => {
+      location().go('/before');
+      location().go('/accounts');
+      await open();
+      await digits(['8', '7']);
+      await describeIt('Padaria');
+      await part(1);
+      await tap('Alimentação', '.options');
+      await part(2);
+      await tap('Ontem', '.options');
+      await part(3);
+      await tap('Carteira', '.options');
+      const filled = sentence();
+
+      leave[way]();
+      await closed();
+
+      await vi.waitFor(() => expect(location().getState() ?? {}).not.toHaveProperty('sheet'));
+      expect(location().path()).toBe('/accounts');
+      await open();
+      expect(sentence()).toBe(filled);
+      expect(filled).toBe('Gastei R$ 0,87 com alimentação ontem na Carteira');
+      expect(what().value).toBe('Padaria');
+      // Only the step of the sheet was taken: the next "back" leaves it, and then the screen.
+      location().back();
+      await closed();
+      location().back();
+      expect(location().path()).toBe('/before');
+    },
+  );
+
+  it('opens on the new day when no other one was chosen', async () => {
+    await open();
+    leave['×']();
+    await closed();
+
+    vi.setSystemTime(new Date(2026, 11, 16));
+    await open();
+
+    expect(sentence()).toContain('hoje');
+  });
+
+  it('forgets what was filled in once it is saved', async () => {
+    await open();
+    await digits(['5']);
+    await describeIt('Padaria');
+
+    save().click();
+    expectSave().flush({ id: 't9' });
+    await closed();
+
+    expect(draft()).toBeNull();
+    await open();
+    expect(sentence()).toContain('R$ 0,00');
+    expect(what().value).toBe('');
+  });
+
+  it.each([
+    ['saved', 201, null],
+    ['not saved', 500, 5],
+  ])('after "back" while saving, keeps it only if it was %s', async (_, status, cents) => {
+    await open();
+    await digits(['5']);
+    save().click();
+    const request = expectSave();
+
+    location().back();
+    await closed();
+    expect(draft()).toBeNull();
+    request.flush({ id: 't9' }, { status, statusText: 'Answer' });
+
+    expect(draft()?.cents ?? null).toBe(cents);
   });
 
   it('offers to add an account when there is none in use', async () => {

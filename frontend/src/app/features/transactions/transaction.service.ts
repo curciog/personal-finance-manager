@@ -53,8 +53,9 @@ export class TransactionService {
   private readonly accounts = inject(AccountService);
   // The id of the one just written from a phrase, until the list shows it.
   readonly written = signal<string | null>(null);
-  // A phrase left to add the account it needs, for the window of the way back. Whose it is goes
-  // with it: signing out does not reload the app.
+  // What was left unfinished, for the next time: in the sheet of a phone, or in the window of a
+  // computer left to add an account. Gone on signing out, and whose it is goes with it, as a session
+  // may also end by itself.
   readonly draft = signal<{
     userId: string | undefined;
     // Of the window of a computer.
@@ -63,6 +64,10 @@ export class TransactionService {
     cents?: number;
     income?: boolean;
     description?: string;
+    // None for today.
+    date?: string;
+    categoryId?: string | null;
+    accountId?: string | null;
   } | null>(null);
 
   // Newest first. The API accepts a size from 1 to 100.

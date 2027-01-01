@@ -6,6 +6,7 @@ import { provideRouter, Router } from '@angular/router';
 import { AuthService } from '../../core/auth/auth.service';
 import { chooseTheme } from '../../core/theme';
 import { fakeScreen } from '../../shared/screen.fake';
+import { TransactionService } from '../transactions/transaction.service';
 import { SettingsPage } from './settings.page';
 
 describe('SettingsPage', () => {
@@ -89,10 +90,13 @@ describe('SettingsPage', () => {
   it('signs out from the page on a phone, and shows the login', async () => {
     const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
     await onAPhone();
+    const transactions = TestBed.inject(TransactionService);
+    transactions.draft.set({ userId: '1', cents: 500 });
 
     signOutButton()!.click();
     api.expectOne('/api/v1/auth/logout').flush(null);
 
+    expect(transactions.draft()).toBeNull();
     expect(navigate).toHaveBeenCalledWith(['/login'], expect.anything());
     expect(TestBed.inject(AuthService).accessToken).toBeNull();
   });

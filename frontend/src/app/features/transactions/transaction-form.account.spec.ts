@@ -111,6 +111,10 @@ describe('creating an account from the transaction form', () => {
   const answerOpened = async (accounts: object[]): Promise<void> => {
     await vi.waitFor(() => expect(document.querySelector('app-transactions-page')).not.toBeNull());
     for (const asked of api.match(() => true)) {
+      // Of a page already left.
+      if (asked.cancelled) {
+        continue;
+      }
       const { url } = asked.request;
       const page = { items: [], page: 0, size: 100, totalElements: 0, totalPages: 0 };
       asked.flush(url.endsWith('accounts') ? accounts : url.endsWith('categories') ? [] : page);
@@ -181,6 +185,25 @@ describe('creating an account from the transaction form', () => {
       expect(sentence()).toContain(button === 'Salvar' ? 'no Wallet' : 'em qual conta?');
       expect(what().value).toBe('Padaria');
       await closeDialogs();
+    },
+  );
+
+  // Opened by an address, the sheet waits for the navigation to end to take its step of the history.
+  it.each(['/accounts', '/transactions'])(
+    'closes the sheet on "back" and stays, when its address is asked from %s',
+    async (from) => {
+      await open('/categories');
+      const router = TestBed.inject(Router);
+      await vi.waitFor(() => expect(location.path()).toBe('/categories'));
+      await router.navigateByUrl(from);
+      await router.navigateByUrl('/transactions/new');
+      await vi.waitFor(() => expect(location.getState()).toHaveProperty('sheet'));
+
+      location.back();
+
+      await vi.waitFor(() => expect(dialog()).toBeNull());
+      await answerOpened([]);
+      expect(location.path()).toBe('/transactions');
     },
   );
 
