@@ -38,6 +38,21 @@
   </p>
 </div>
 
+<!-- Optional, and quiet beside the sentence. The keyboard of the phone opens only when it is tapped. -->
+<input
+  #what
+  class="what"
+  aria-label="O que foi? (opcional)"
+  placeholder="O que foi?"
+  autocomplete="off"
+  enterkeyhint="done"
+  maxlength="150"
+  [value]="description()"
+  [readOnly]="saving()"
+  (input)="describe(what.value)"
+  (keydown.enter)="what.blur()"
+/>
+
 @if (failure()) {
   <p class="notice failure" role="alert">{{ failure() }}</p>
 }

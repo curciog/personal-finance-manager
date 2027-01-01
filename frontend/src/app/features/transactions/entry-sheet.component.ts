@@ -52,6 +52,7 @@ export class EntrySheetComponent {
   readonly failure = signal('');
   readonly cents = signal(0);
   readonly income = signal(false);
+  readonly description = signal('');
   readonly date = signal(today());
   // The part whose options are above the keys.
   readonly part = signal<Part>('category');
@@ -114,6 +115,7 @@ export class EntrySheetComponent {
     if (draft && draft.userId === this.user()?.id) {
       this.cents.set(draft.cents ?? 0);
       this.income.set(draft.income ?? false);
+      this.description.set(draft.description ?? '');
     }
     this.transactionService.draft.set(null);
     this.load();
@@ -136,6 +138,11 @@ export class EntrySheetComponent {
       this.cents.set(next);
       this.failure.set('');
     }
+  }
+
+  describe(description: string): void {
+    this.description.set(description);
+    this.failure.set('');
   }
 
   swapType(): void {
@@ -169,6 +176,7 @@ export class EntrySheetComponent {
       userId: this.user()?.id,
       cents: this.cents(),
       income: this.income(),
+      description: this.description(),
     });
     this.dialogRef.close();
   }
@@ -178,11 +186,11 @@ export class EntrySheetComponent {
     if (!this.ready()) {
       return;
     }
-    // The sentence has no place for a description: the category says what it was.
     const data: TransactionData = {
       accountId: this.account()!.id,
       categoryId: this.category()!.id,
-      description: this.category()!.name,
+      // With nothing written, the category says what it was.
+      description: this.description().trim() || this.category()!.name,
       amount: this.cents() / 100,
       transactionDate: this.date(),
       notes: null,

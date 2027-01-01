@@ -62,6 +62,7 @@ export class TransactionService {
     // Of the sheet of a phone.
     cents?: number;
     income?: boolean;
+    description?: string;
   } | null>(null);
 
   // Newest first. The API accepts a size from 1 to 100.

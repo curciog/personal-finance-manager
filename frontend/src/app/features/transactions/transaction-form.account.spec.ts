@@ -163,12 +163,15 @@ describe('creating an account from the transaction form', () => {
   );
 
   it.each(['Salvar', 'Cancelar'])(
-    'comes back to the sheet, with the value, after "%s" on the account form, on a phone',
+    'comes back to the sheet, with what was typed, after "%s" on the account form, on a phone',
     async (button) => {
       await open('/transactions/new');
       await answerOpened([]);
       const sentence = (): string =>
         document.querySelector('app-entry-sheet .sentence')!.textContent!.replace(/\s+/g, ' ');
+      const what = (): HTMLInputElement => document.querySelector('app-entry-sheet .what')!;
+      what().value = 'Padaria';
+      what().dispatchEvent(new Event('input'));
       document.querySelector<HTMLButtonElement>('app-entry-sheet button[aria-label="7"]')!.click();
       await fixture.whenStable();
 
@@ -176,6 +179,7 @@ describe('creating an account from the transaction form', () => {
 
       expect(sentence()).toContain('R$\u00a00,07'.replace('\u00a0', ' '));
       expect(sentence()).toContain(button === 'Salvar' ? 'no Wallet' : 'em qual conta?');
+      expect(what().value).toBe('Padaria');
       await closeDialogs();
     },
   );

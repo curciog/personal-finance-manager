@@ -69,6 +69,27 @@ input {
   }
 }
 
+// No box, only a line under it. Letters of 16px or more, or an iPhone zooms in on it.
+.what {
+  flex: none;
+  min-height: 44px;
+  margin: 0 20px 8px;
+  padding: 0;
+  border: 0;
+  border-bottom: 1px solid var(--linha-2);
+  outline: none;
+  background: none;
+  font-size: max(16px, 1rem);
+
+  &::placeholder {
+    color: var(--tinta-2);
+  }
+
+  &:focus {
+    border-bottom: 2px solid var(--azul);
+  }
+}
+
 .notice {
   margin: 0;
   padding: 0 20px 8px;

@@ -211,6 +211,42 @@ describe('EntrySheetComponent', () => {
     expect(notice.mock.lastCall![0]).toBe('Anotado: Transporte, R$\u00a087,40.');
   });
 
+  const what = (): HTMLInputElement => sheet().querySelector('input[aria-label^="O que foi"]')!;
+  const describeIt = async (text: string): Promise<void> => {
+    what().value = text;
+    what().dispatchEvent(new Event('input'));
+    await stable();
+  };
+
+  it('has the optional "O que foi?" between the sentence and the options, without the focus', async () => {
+    await open();
+
+    const order = [...sheet().children].map((child) => child.classList[0]);
+    expect(order.indexOf('what')).toBeGreaterThan(order.indexOf('middle'));
+    expect(order.indexOf('what')).toBeLessThan(order.indexOf('options'));
+    // Or the keyboard of the phone would cover the keys on opening.
+    expect(document.activeElement).not.toBe(what());
+
+    what().focus();
+    what().dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    expect(document.activeElement).not.toBe(what());
+  });
+
+  it.each([
+    ['  Padaria da esquina ', 'Padaria da esquina'],
+    ['   ', 'Transporte'],
+  ])('saves "%s" as "%s"', async (written, description) => {
+    await open();
+    await digits(['5']);
+    await describeIt(written);
+
+    save().click();
+
+    const request = expectSave();
+    expect(request.request.body).toMatchObject({ description });
+    request.flush({ id: 't9' });
+  });
+
   it('stays open, with what was typed and the reason, when it is not saved', async () => {
     await open();
     await digits(['5']);
