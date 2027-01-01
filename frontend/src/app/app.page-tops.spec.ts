@@ -168,7 +168,8 @@ describe('the top of the pages', () => {
     const button = top.querySelector('h1 + .actions > a')!;
     expect(button.textContent!.trim()).toBe(label);
     expect(button.getAttribute('href')).toBe(href);
-    expect(back()).toBeNull();
+    // Only the lists of Ajustes have somewhere to go back to: the other is a tab.
+    expect(back() === null).toBe(url === '/transactions');
   });
 
   it.each([
@@ -184,6 +185,10 @@ describe('the top of the pages', () => {
   });
 
   it.each([
+    // The three pages of Ajustes, which a phone opens from Resumo.
+    ['/accounts', 'Contas', '/'],
+    ['/categories', 'Categorias', '/'],
+    ['/settings', 'Ajustes', '/'],
     ['/accounts/new', 'Nova conta', '/accounts'],
     ['/accounts/a1/edit', 'Editar conta', '/accounts'],
     ['/categories/new', 'Nova categoria', '/categories'],
@@ -198,7 +203,7 @@ describe('the top of the pages', () => {
     ],
     // Sent here by the form of a transaction, it goes back there, as "Cancelar" does.
     ['/accounts/new?returnTo=%2Ftransactions%2Fnew', 'Nova conta', '/transactions/new'],
-  ])('has on the form at %s an arrow back', async (url, heading, list) => {
+  ])('has on %s an arrow back', async (url, heading, list) => {
     await open(url);
 
     const top = await phoneTop(heading);
