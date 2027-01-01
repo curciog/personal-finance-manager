@@ -10,9 +10,11 @@ import { MatTableModule } from '@angular/material/table';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { forkJoin, of, Subscription } from 'rxjs';
 import { IconComponent } from '../../shared/icon.component';
+import { MoneyComponent } from '../../shared/money.component';
 import { currentMonth, monthDays, readMonth, shiftMonth } from '../../shared/month';
 import { PageHeaderComponent } from '../../shared/page-header.component';
 import { injectSmallScreen } from '../../shared/small-screen';
+import { today } from '../../shared/today';
 import { Account, AccountService } from '../accounts/account.service';
 import { Category, CategoryService } from '../categories/category.service';
 import { DeleteTransactionDialog } from './delete-transaction.dialog';
@@ -40,6 +42,7 @@ function nameById(items: { id: string; name: string }[]): Map<string, string> {
     TitleCasePipe,
     RouterLink,
     IconComponent,
+    MoneyComponent,
     MatButtonModule,
     MatProgressSpinnerModule,
     MatTableModule,
@@ -66,6 +69,26 @@ export class TransactionsPage {
   // The one of the address, like 2026-12.
   readonly month = signal('');
   readonly rows = signal<Row[]>([]);
+  // What came in, was spent and is left up to today, as Resumo counts it: of the whole month,
+  // whatever is listed. Summed in whole cents, which add up exactly.
+  readonly totals = computed(() => {
+    const until = today();
+    const cents = { INCOME: 0, EXPENSE: 0 };
+    for (const { type, amount, transactionDate } of this.rows()) {
+      if (transactionDate <= until) {
+        cents[type] += Math.round(amount * 100);
+      }
+    }
+    const left = cents.INCOME - cents.EXPENSE;
+    return {
+      income: cents.INCOME / 100,
+      expense: cents.EXPENSE / 100,
+      left: Math.abs(left) / 100,
+      over: left < 0,
+    };
+  });
+  // Whether the totals stop today, in the middle of the month.
+  readonly current = computed(() => this.month() === currentMonth());
   // The rows of each day, for the list of a small screen. The API sends the newest first, so the
   // ones of a day come together.
   readonly days = computed(() => {

@@ -130,6 +130,8 @@ describe('TransactionsPage address', () => {
     expect(location.path()).toBe('/transactions?month=2026-11');
     expect(month()).toBe('Novembro 2026');
     await flush(expectList());
+    // A month that is over does not stop today.
+    expect(text()).not.toContain('até hoje');
 
     await press('Próximo mês');
     // The current month is the clean address.

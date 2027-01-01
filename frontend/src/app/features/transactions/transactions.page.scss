@@ -20,6 +20,34 @@
   text-align: center;
 }
 
+.totals {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 32px;
+  margin: 0;
+
+  dt {
+    color: var(--tinta-2);
+    font-size: 0.8125rem;
+  }
+
+  dd {
+    margin: 0;
+    font-family: var(--titulo);
+    font-size: 1.25rem;
+    font-weight: 700;
+  }
+
+  .over dt,
+  .over dd {
+    color: var(--erro);
+  }
+
+  @media (max-width: 768px) {
+    margin-bottom: var(--app-section-gap);
+  }
+}
+
 .message {
   display: flex;
   flex-direction: column;

@@ -1,3 +1,29 @@
+<ng-template #summary>
+  <!-- Never of the month before, while another one loads. -->
+  @if (status() === 'ready') {
+    <dl class="totals">
+      <div>
+        <dt>Entrou</dt>
+        <dd class="income">
+          <app-money>{{ totals().income | currency: 'BRL' }}</app-money>
+        </dd>
+      </div>
+      <div>
+        <dt>Gastou</dt>
+        <dd>
+          <app-money>{{ totals().expense | currency: 'BRL' }}</app-money>
+        </dd>
+      </div>
+      <div [class.over]="totals().over">
+        <dt>{{ totals().over ? 'Passou' : 'Sobrou' }}{{ current() ? ' até hoje' : '' }}</dt>
+        <dd>
+          <app-money>{{ totals().left | currency: 'BRL' }}</app-money>
+        </dd>
+      </div>
+    </dl>
+  }
+</ng-template>
+
 <app-page-header heading="Lançamentos">
   <!-- Always shown, to leave a month that is empty or did not load. -->
   <div beside-title class="months">
@@ -9,11 +35,21 @@
       <app-icon name="next" [size]="16" />
     </button>
   </div>
+  <!-- On a phone they go below the top, which stays while the page scrolls. -->
+  @if (!smallScreen()) {
+    <div beside-title>
+      <ng-container *ngTemplateOutlet="summary" />
+    </div>
+  }
   <!-- The forms keep the month in their address, to come back to it. -->
   <a mat-flat-button class="anota" routerLink="/transactions/new" queryParamsHandling="preserve">
     Novo lançamento
   </a>
 </app-page-header>
+
+@if (smallScreen()) {
+  <ng-container *ngTemplateOutlet="summary" />
+}
 
 @if (status() === 'loading') {
   <div class="message">

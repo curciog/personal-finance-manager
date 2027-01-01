@@ -7,6 +7,7 @@ import {
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { provideRouter } from '@angular/router';
+import { HiddenValues } from '../../core/hidden-values';
 import { Account } from '../accounts/account.service';
 import { fakeScreen } from '../../shared/screen.fake';
 import { Category } from '../categories/category.service';
@@ -183,6 +184,7 @@ describe('TransactionsPage', () => {
     await fixture.whenStable();
     // Never half of it.
     expect(spinner()).not.toBeNull();
+    expect(fixture.nativeElement.querySelector('.totals')).toBeNull();
     expect(fixture.nativeElement.querySelector('tbody')).toBeNull();
 
     expectMonth('2026-12-01', '2026-12-31', 1).flush(pageOf([lunch], 2));
@@ -248,6 +250,79 @@ describe('TransactionsPage', () => {
     expectMonth().flush(pageOf([pay, lunch]));
     await fixture.whenStable();
     expect(cells(2)).toContain('Lunch');
+  });
+
+  describe('totals', () => {
+    const totals = (): string[] =>
+      ([...fixture.nativeElement.querySelectorAll('.totals div')] as HTMLElement[]).map((total) =>
+        // The name and the value, which only the style sets apart.
+        [...total.children].map((part) => part.textContent!.replace(/\s+/g, ' ').trim()).join(' '),
+      );
+    const on = (transactionDate: string, type: 'INCOME' | 'EXPENSE', amount: number) => ({
+      ...pay,
+      id: `${transactionDate} ${type} ${amount}`,
+      transactionDate,
+      type,
+      amount,
+    });
+
+    it('adds up what has a date up to today, today included', async () => {
+      await receiveMonth([
+        on('2026-12-16', 'INCOME', 500),
+        on('2026-12-16', 'EXPENSE', 999),
+        on('2026-12-15', 'EXPENSE', 40.5),
+        on('2026-12-01', 'INCOME', 1000),
+      ]);
+
+      expect(totals()).toEqual([
+        'Entrou R$ 1.000,00',
+        'Gastou R$ 40,50',
+        'Sobrou até hoje R$ 959,50',
+      ]);
+    });
+
+    // As floats, 0.1 and 0.2 are more than 0.3, and something would have gone over.
+    it('adds up in cents', async () => {
+      await receiveMonth([
+        on('2026-12-03', 'EXPENSE', 0.1),
+        on('2026-12-02', 'EXPENSE', 0.2),
+        on('2026-12-01', 'INCOME', 0.3),
+      ]);
+
+      expect(totals()[2]).toBe('Sobrou até hoje R$ 0,00');
+    });
+
+    // The class is what paints it with the color of an error: jsdom does not compute the color.
+    it('says how much went over, and marks it', async () => {
+      await receiveMonth([on('2026-12-02', 'EXPENSE', 30), on('2026-12-01', 'INCOME', 10)]);
+
+      expect(totals()[2]).toBe('Passou até hoje R$ 20,00');
+      expect(fixture.nativeElement.querySelector('.totals div:last-child.over')).not.toBeNull();
+    });
+
+    it('hides the values when asked to', async () => {
+      const values = TestBed.inject(HiddenValues);
+      values.toggle();
+
+      await receiveMonth([on('2026-12-01', 'INCOME', 10)]);
+
+      expect(totals()[0]).toContain('valor escondido');
+      expect(totals()[0]).not.toContain('10,00');
+      // The choice is kept on the device, for the tests after this one too.
+      values.toggle();
+    });
+
+    it('is in the top on a computer, and below it on a phone', async () => {
+      await receiveMonth([]);
+      const inTop = () => fixture.nativeElement.querySelector('header .totals');
+      expect(inTop()).not.toBeNull();
+
+      screen.resize(390);
+      await fixture.whenStable();
+
+      expect(inTop()).toBeNull();
+      expect(totals()).toHaveLength(3);
+    });
   });
 
   describe('on a small screen', () => {
