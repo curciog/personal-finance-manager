@@ -126,6 +126,13 @@ describe('TransactionsPage address', () => {
     ['/transactions', '2026-12-01 a 2026-12-31', 'Dezembro 2026'],
     ['/transactions?month=2026-02', '2026-02-01 a 2026-02-28', 'Fevereiro 2026'],
     ['/transactions?month=soon', '2026-12-01 a 2026-12-31', 'Dezembro 2026'],
+    ['/transactions?month=2026-13', '2026-12-01 a 2026-12-31', 'Dezembro 2026'],
+    // As the list wrote it before it went by months.
+    [
+      '/transactions?from=2026-01-01&to=2026-01-31&accountId=a1&page=3&size=50',
+      '2026-12-01 a 2026-12-31',
+      'Dezembro 2026',
+    ],
   ])('shows at %s the month it says', async (url, days, name) => {
     await open(url);
     receiveNames();
@@ -170,6 +177,33 @@ describe('TransactionsPage address', () => {
     await flush(expectList(), [{ ...lunch, description: 'October lunch' }]);
     expect(month()).toBe('Outubro 2026');
     expect(text()).toContain('October lunch');
+  });
+
+  it('drops a long month left before its last page arrives', async () => {
+    await openLoaded();
+    await press('Mês anterior');
+    const items = [{ ...lunch, description: 'November lunch' }];
+    expectList().flush({ items, page: 0, size: 100, totalElements: 101, totalPages: 2 });
+    const rest = expectList();
+
+    await press('Mês anterior');
+
+    expect(rest.cancelled).toBe(true);
+    await flush(expectList(), [{ ...lunch, description: 'October lunch' }]);
+    expect(text()).toContain('October lunch');
+    expect(text()).not.toContain('November lunch');
+  });
+
+  it('adds up nothing in a month that is all ahead', async () => {
+    await open('/transactions?month=2027-01');
+    receiveNames();
+    await flush(expectList(), [{ ...lunch, transactionDate: '2027-01-05' }]);
+
+    expect(element().querySelector('h2')!.textContent).toBe('Ainda a lápis');
+    const totals = [...element().querySelectorAll('.totals dd')].map((value) =>
+      value.textContent!.trim(),
+    );
+    expect(totals).toEqual(['R$\u00a00,00', 'R$\u00a00,00', 'R$\u00a00,00']);
   });
 
   it('goes back to the month of before with the back button', async () => {

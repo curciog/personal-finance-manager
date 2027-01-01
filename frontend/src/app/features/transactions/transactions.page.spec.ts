@@ -197,19 +197,27 @@ describe('TransactionsPage', () => {
   });
 
   it('shows a whole month that does not fit in one page', async () => {
+    const many = Array.from({ length: 130 }, (_, index) => ({
+      ...lunch,
+      id: `m${index}`,
+      description: `Lunch ${index}`,
+      amount: 1,
+    }));
     receiveNames();
-    expectMonth().flush(pageOf([pay], 2));
+    expectMonth().flush(pageOf(many.slice(0, 100), 2));
     await fixture.whenStable();
     // Never half of it.
     expect(spinner()).not.toBeNull();
-    expect(fixture.nativeElement.querySelector('.totals')).toBeNull();
     expect(fixture.nativeElement.querySelector('tbody')).toBeNull();
+    expect(fixture.nativeElement.querySelector('.totals')).toBeNull();
 
-    expectMonth('2026-12-01', '2026-12-31', 1).flush(pageOf([lunch], 2));
+    expectMonth('2026-12-01', '2026-12-31', 1).flush(pageOf(many.slice(100), 2));
     await fixture.whenStable();
 
-    expect(cells(1)).toContain('December pay');
-    expect(cells(2)).toContain('Lunch');
+    expect(fixture.nativeElement.querySelectorAll('tbody tr')).toHaveLength(130);
+    expect(cells(130)).toContain('Lunch 129');
+    expect(text()).toContain('130 lançamentos');
+    expect(text()).toContain('R$\u00a0130,00');
   });
 
   it('shows an error instead of the empty message when the load fails', async () => {
@@ -432,6 +440,20 @@ describe('TransactionsPage', () => {
 
       expect(shown()).toEqual(found);
     });
+
+    it.each(['itau', 'ITAÚ', 'alimentacao', 'Alimentação'.normalize('NFD')])(
+      'finds accented names of an account or a category by "%s"',
+      async (search) => {
+        api.expectOne('/api/v1/accounts').flush([{ ...wallet, name: 'Itaú' }]);
+        api.expectOne('/api/v1/categories').flush([{ ...salary, name: 'Alimentação' }]);
+        expectMonth().flush(pageOf([pay]));
+        await fixture.whenStable();
+
+        await type(search);
+
+        expect(shown()).toEqual(['December pay']);
+      },
+    );
 
     it('lists only what goes out, or comes in, and then all again', async () => {
       await receiveMonth([pay, lunch]);

@@ -230,6 +230,30 @@ describe('going from the transaction list to the form and back', () => {
     expect(location.path()).toBe(november);
   });
 
+  it.each([
+    ['a computer', 1280, true],
+    ['a phone', 390, false],
+  ])(
+    'brings back the search with the back button of the browser, on %s',
+    async (_, width, table) => {
+      screen.resize(width);
+      await openList();
+      await edit(table);
+      await receiveForm(true);
+
+      location.back();
+      await receiveNames();
+
+      expect(await receiveList()).toEqual(askedForNovember);
+      const found = (selector: string): HTMLElement =>
+        fixture.nativeElement.querySelector(selector);
+      expect((found('input[type=search]') as HTMLInputElement).value).toBe('lun');
+      expect(found('[aria-pressed=true]').textContent!.trim()).toBe('Saídas');
+      expect(found('.month').textContent!.trim()).toBe('Novembro 2026');
+      expect(location.path()).toBe(november);
+    },
+  );
+
   it('opens the current month after saving a new transaction', async () => {
     await openList();
     await inPage('Novo lançamento');
