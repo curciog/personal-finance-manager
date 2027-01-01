@@ -16,9 +16,10 @@ import { MatInputModule } from '@angular/material/input';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatSelectModule } from '@angular/material/select';
 import { MatSnackBar } from '@angular/material/snack-bar';
-import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, NavigationExtras, Router, RouterLink } from '@angular/router';
 import { forkJoin, of, Subscription, tap } from 'rxjs';
 import { toAmountText, toNumber, validPositiveAmount } from '../../shared/amount';
+import { currentMonth } from '../../shared/month';
 import { injectSmallScreen } from '../../shared/small-screen';
 import { today } from '../../shared/today';
 import type { AccountCreated } from '../accounts/account-form.page';
@@ -93,8 +94,8 @@ export class TransactionFormPage {
   // Waiting for an answer, with nothing else to be done with the transaction.
   readonly busy = computed(() => this.saving() || this.deleting());
   readonly errorMessage = signal('');
-  // The address of the form carries the month and the search of the list it was opened from. They
-  // are dropped after creating a transaction, which they could hide as if it had not been saved.
+  // The address of the form carries the month and the search of the list it was opened from. The
+  // search is dropped after creating a transaction, which it could hide as if it had not been saved.
   readonly listFilters = signal<'preserve' | ''>('preserve');
   // Where the account form comes back to.
   readonly address = signal('');
@@ -317,12 +318,29 @@ export class TransactionFormPage {
     );
   }
 
+  // After a deletion, the list as it was. After a save, the month of what was saved, or it would seem
+  // lost on the list of another one.
+  private listAddress(deleted: boolean): NavigationExtras {
+    const queryParamsHandling = this.listFilters();
+    if (deleted) {
+      return { queryParamsHandling };
+    }
+    const month = this.stored()!.transactionDate.slice(0, 7);
+    return {
+      queryParams: {
+        ...(queryParamsHandling && this.router.parseUrl(this.router.url).queryParams),
+        // The current one is left out, as the list writes it.
+        month: month === currentMonth() ? null : month,
+      },
+    };
+  }
+
   private async openList(deleted = false): Promise<void> {
     const view = this.view;
-    const queryParamsHandling = this.listFilters();
+    const address = this.listAddress(deleted);
     const opened = await this.router
       // The form of a deleted transaction is not left behind, to be found by the back button.
-      .navigate(['/transactions'], { queryParamsHandling, replaceUrl: deleted || undefined })
+      .navigate(['/transactions'], { ...address, replaceUrl: deleted || undefined })
       .catch(() => false);
     if (!opened && view === this.view) {
       if (deleted) {
@@ -333,9 +351,7 @@ export class TransactionFormPage {
       }
       // Reloading must reopen the saved transaction, not an empty form. This has to run after the
       // failed navigation, because the router restores the previous URL when one fails.
-      const form = this.router.createUrlTree(['/transactions', this.id(), 'edit'], {
-        queryParamsHandling,
-      });
+      const form = this.router.createUrlTree(['/transactions', this.id(), 'edit'], address);
       this.location.replaceState(this.router.serializeUrl(form));
       this.saving.set(false);
       this.errorMessage.set(

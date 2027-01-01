@@ -168,12 +168,32 @@ describe('going from the transaction list to the form and back', () => {
     await receiveForm(true);
 
     await inPage('Salvar');
-    (await request('/api/v1/transactions/t1')).flush(lunch);
+    (await request('/api/v1/transactions/t1')).flush({ ...lunch, transactionDate: '2026-11-10' });
     await receiveNames();
 
     expect(await receiveList()).toEqual(askedForNovember);
     expect(location.path()).toBe(november);
   });
+
+  // The current month is the one of the address without any.
+  it.each([
+    ['2026-10-05', '/transactions?month=2026-10&type=EXPENSE&q=lun', '2026-10-01', '2026-10-31'],
+    ['2026-12-05', '/transactions?type=EXPENSE&q=lun', '2026-12-01', '2026-12-31'],
+  ])(
+    'goes to the month of an edit moved to %s, keeping the search',
+    async (transactionDate, url, from, to) => {
+      await openList();
+      await inPage('Editar');
+      await receiveForm(true);
+
+      await inPage('Salvar');
+      (await request('/api/v1/transactions/t1')).flush({ ...lunch, transactionDate });
+      await receiveNames();
+
+      expect(await receiveList()).toEqual(days(from, to));
+      expect(location.path()).toBe(url);
+    },
+  );
 
   it.each(['.name', '.value', '.account'])(
     'opens the form from a touch on the %s of a row, on a phone',
@@ -257,19 +277,25 @@ describe('going from the transaction list to the form and back', () => {
     },
   );
 
-  it('opens the current month after saving a new transaction', async () => {
-    await openList();
-    await inPage('Novo lançamento');
-    await receiveForm(false);
-    fillNew();
+  it.each([
+    ['2026-11-10', '/transactions?month=2026-11', '2026-11-01', '2026-11-30'],
+    ['2026-12-24', '/transactions', '2026-12-01', '2026-12-31'],
+  ])(
+    'opens the month of a new transaction of %s, without the search',
+    async (transactionDate, url, from, to) => {
+      await openList();
+      await inPage('Novo lançamento');
+      await receiveForm(false);
+      fillNew();
 
-    await inPage('Salvar');
-    (await request('/api/v1/transactions')).flush({ ...lunch, id: 't2' });
-    await receiveNames();
+      await inPage('Salvar');
+      (await request('/api/v1/transactions')).flush({ ...lunch, id: 't2', transactionDate });
+      await receiveNames();
 
-    expect(await receiveList()).toEqual(askedForDecember);
-    expect(location.path()).toBe('/transactions');
-  });
+      expect(await receiveList()).toEqual(days(from, to));
+      expect(location.path()).toBe(url);
+    },
+  );
 
   it('still knows the list after the edit form is reloaded', async () => {
     await open(form);
