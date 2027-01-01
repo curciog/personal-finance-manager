@@ -96,6 +96,8 @@
   --titulo: 'Gabarito Variable', 'Figtree Variable', 'Segoe UI', sans-serif;
   // The handwriting of the drawings made for Lápis. The kit has none: it goes with them.
   --fonte-mao: 'Reenie Beanie', 'Segoe Print', cursive;
+  // What is written or drawn on --borracha, light in both themes. The kit writes it by hand.
+  --sobre-borracha: #14172b;
 }
 
 @media (prefers-color-scheme: dark) {

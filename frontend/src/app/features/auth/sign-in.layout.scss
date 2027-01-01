@@ -22,7 +22,11 @@
   justify-content: space-between;
   gap: 32px;
   padding: 44px 56px 52px;
-  background: var(--azul-claro);
+  background: var(--borracha);
+  color: var(--sobre-borracha);
+  // The drawings and the brand.
+  --azul: var(--sobre-borracha);
+  --marca: var(--sobre-borracha);
 }
 
 app-brand {

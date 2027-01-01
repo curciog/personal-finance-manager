@@ -50,6 +50,7 @@ import { injectSmallScreen } from './small-screen';
       position: sticky;
       top: 0;
       background: var(--fundo);
+      border-bottom: 1px solid var(--linha);
       z-index: 2;
       display: flex;
       flex-wrap: wrap;
