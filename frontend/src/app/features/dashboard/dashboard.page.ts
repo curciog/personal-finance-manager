@@ -1,5 +1,13 @@
 import { CurrencyPipe, DatePipe, TitleCasePipe } from '@angular/common';
-import { Component, DestroyRef, inject, signal } from '@angular/core';
+import {
+  afterNextRender,
+  Component,
+  DestroyRef,
+  ElementRef,
+  inject,
+  Injector,
+  signal,
+} from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
@@ -51,6 +59,8 @@ type Missing = 'account' | 'transaction' | 'nothing';
 export class DashboardPage {
   private readonly dashboardService = inject(DashboardService);
   private request?: Subscription;
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly injector = inject(Injector);
   readonly smallScreen = injectSmallScreen();
 
   // Unknown until the API answers, so that a new user does not see the zeros first. Kept while
@@ -103,6 +113,13 @@ export class DashboardPage {
   accountCreated(): void {
     this.missing.set('transaction');
     this.load();
+    // The form took the focus with it: to the next step, once it is drawn.
+    afterNextRender(
+      () => this.host.nativeElement.querySelector<HTMLElement>('.invite a')?.focus(),
+      {
+        injector: this.injector,
+      },
+    );
   }
 
   // Only the buttons call this, and they are enabled once the month is known.

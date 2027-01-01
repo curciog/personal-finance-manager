@@ -91,16 +91,21 @@ describe('DashboardPage for someone who is starting', () => {
     await fixture.whenStable();
   };
 
-  it('gives way to Resumo once the account is created', async () => {
+  it('gives way to Resumo once the account is created, at the next step', async () => {
+    // In the page, or nothing in it takes the focus.
+    document.body.append(fixture.nativeElement);
     await open(noAccount);
 
     await createAccount();
+    // Before Resumo answers.
+    expect(document.activeElement!.textContent!.trim()).toBe('Anotar o primeiro lançamento');
     await open(noTransaction);
 
     expect(find('h1')!.textContent).toBe('Resumo');
     expect(find('form')).toBeNull();
     expect(totals()).toBe(4);
     expect(linkTo('Anotar o primeiro lançamento')).toBe('/transactions/new');
+    fixture.nativeElement.remove();
   });
 
   it('does not bring the form back when Resumo fails after the account is created', async () => {

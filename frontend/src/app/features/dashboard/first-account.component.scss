@@ -50,10 +50,6 @@ app-stone {
   --tinta-2: var(--sheet-tinta-2);
 }
 
-.refusal {
-  margin-top: 0;
-}
-
 // No room for the two side by side.
 @media (max-width: 900px) {
   app-stone {

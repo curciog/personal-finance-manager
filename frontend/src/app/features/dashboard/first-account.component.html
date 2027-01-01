@@ -29,10 +29,6 @@
 
 <ng-template #sheet>
   <form class="sheet" [formGroup]="form" (ngSubmit)="save()">
-    @if (errorMessage()) {
-      <p class="refusal" role="alert">{{ errorMessage() }}</p>
-    }
-
     @let nameWrong = mistakes.has('name');
     <div class="field" [class.wrong]="nameWrong">
       <label for="name">Nome da conta</label>
@@ -80,6 +76,10 @@
         }
       </p>
     </div>
+
+    @if (errorMessage()) {
+      <p class="refusal" role="alert">{{ errorMessage() }}</p>
+    }
 
     <!-- As on the sign-in screens: a mistake that shows up must not move it before the click ends. -->
     <button

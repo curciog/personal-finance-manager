@@ -111,20 +111,35 @@ describe('FirstAccountComponent', () => {
     expect(document.activeElement).toBe(input(id));
   });
 
-  it('sends only once, and says why the account was not saved', async () => {
+  it('creates one account for two clicks in a row', async () => {
     await open();
     type('name', 'Itaú');
-    await send();
+    const button = find('button[type=submit]')!;
+    // Both before the screen is drawn again.
+    button.click();
+    button.click();
+
+    // Fails with more than one request.
+    request().flush({ id: 'a1' });
+    expect(created).toBe(1);
+  });
+
+  it('keeps the two fields as they were when it fails, with the reason below', async () => {
+    await open();
+    type('name', 'Itaú');
+    type('balance', '-1.250,5');
     await send();
 
     request().flush(null, { status: 500, statusText: 'Error' });
     await fixture.whenStable();
 
-    expect(find('[role=alert]')!.textContent).toBe(
+    const reason = find('[role=alert]')!;
+    expect(reason.textContent).toBe(
       'Não foi possível falar com o serviço. Tente de novo daqui a pouco.',
     );
+    expect(input('balance').compareDocumentPosition(reason)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    expect([input('name').value, input('balance').value]).toEqual(['Itaú', '-1.250,5']);
     expect(find('button[type=submit]')!.getAttribute('aria-disabled')).toBe('false');
-    expect(input('name').value).toBe('Itaú');
     expect(created).toBe(0);
   });
 });
