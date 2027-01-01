@@ -49,16 +49,17 @@ nav {
 // The main thing to do, filled as a button. Stays after the rules of .tab it overrides.
 .add {
   border-radius: 12px;
-  background: var(--botao);
-  color: var(--botao-texto);
+  // Gold in the dark theme, as the .anota of styles.scss.
+  background: var(--acao, var(--botao));
+  color: var(--acao-texto, var(--botao-texto));
   font-weight: 600;
 
   &:active {
-    background: color-mix(in srgb, var(--botao) 88%, #000);
+    background: var(--acao-forte, color-mix(in srgb, var(--botao) 88%, #000));
   }
 
   &[aria-current] {
-    color: var(--botao-texto);
+    color: var(--acao-texto, var(--botao-texto));
   }
 
   // Outside the button, where the line shows against the bar.

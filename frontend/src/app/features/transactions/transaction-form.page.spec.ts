@@ -161,6 +161,16 @@ describe('TransactionFormPage', () => {
     expect(fixture.nativeElement.querySelector('input[type=date]').value).toBe('2026-12-24');
   });
 
+  it.each([
+    ['a new transaction', openNew, true],
+    ['an old one', openOld, false],
+  ])('marks "Salvar" of %s as writing an entry: %s', async (_, open, writes) => {
+    await open();
+
+    const save = fixture.nativeElement.querySelector('button[type=submit]');
+    expect(save.classList.contains('anota')).toBe(writes);
+  });
+
   it('offers only active accounts, and active categories of the type', async () => {
     await openNew();
 

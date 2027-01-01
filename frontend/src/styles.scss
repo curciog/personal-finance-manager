@@ -126,6 +126,23 @@ html {
   );
 }
 
+// What writes an entry is gold in the dark theme: gold is writing, blue is going somewhere. --acao
+// only exists there, so that in the light one these keep the colors of any filled button.
+.anota {
+  @include mat.button-overrides(
+    (
+      filled-container-color: var(--acao, var(--botao)),
+      filled-label-text-color: var(--acao-texto, var(--botao-texto)),
+      filled-state-layer-color: var(--acao-texto, var(--botao-texto)),
+      filled-ripple-color: color-mix(
+          in srgb,
+          var(--acao-texto, var(--botao-texto)) 12%,
+          transparent
+        ),
+    )
+  );
+}
+
 // Material leaves an outlined field clear, and has no token for what is behind it.
 .mat-mdc-form-field .mdc-text-field--outlined {
   border-radius: 8px;

@@ -115,7 +115,7 @@
       <p class="error" role="alert">{{ errorMessage() }}</p>
     }
 
-    <button mat-flat-button type="submit" [disabled]="busy()">
+    <button mat-flat-button type="submit" [class.anota]="!editing()" [disabled]="busy()">
       {{ saving() ? 'Salvando...' : 'Salvar' }}
     </button>
     <button
