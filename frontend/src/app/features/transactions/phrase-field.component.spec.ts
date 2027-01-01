@@ -32,9 +32,9 @@ describe('PhraseFieldComponent', () => {
   };
   // What Enter in the field does, which jsdom does not do by itself.
   const enter = (): void => element().querySelector('form')!.requestSubmit();
-  const use = async (): Promise<void> => {
+  const use = async (accounts = [wallet, bank]): Promise<void> => {
     box().focus();
-    api.expectOne('/api/v1/accounts').flush([wallet, bank]);
+    api.expectOne('/api/v1/accounts').flush(accounts);
     api.expectOne('/api/v1/categories').flush([category('c1', 'Pet'), category('c2', 'Casa')]);
     api
       .expectOne('/api/v1/transactions?page=0&size=100')
@@ -165,6 +165,48 @@ describe('PhraseFieldComponent', () => {
 
     // expectOne fails with two of them.
     expectSave().flush({ id: 't9' });
+  });
+
+  it('sends nothing on an Enter after the one that saved', async () => {
+    await use();
+    await save('pet 50 no itau');
+
+    enter();
+
+    api.expectNone({ method: 'POST' });
+  });
+
+  it('takes a category chosen by hand for one phrase only', async () => {
+    await use();
+    await type('pet 50 no itau');
+    element()
+      .querySelector<HTMLElement>('mat-select[aria-label=Categoria] .mat-mdc-select-trigger')!
+      .click();
+    await fixture.whenStable();
+    [...document.querySelectorAll<HTMLElement>('mat-option')]
+      .find((option) => option.textContent!.trim() === 'Casa')!
+      .click();
+    await fixture.whenStable();
+
+    const first = await save('pet 50 no itau');
+    expect(first.request.body).toMatchObject({ categoryId: 'c2' });
+
+    await type('coisa de pet 5');
+    expect(tags()).toContain('Pet');
+    expect(tags()).not.toContain('Casa');
+  });
+
+  it('asks for an account, once something is typed, and sends nothing without one', async () => {
+    await use([]);
+    const link = (): Element | null => element().querySelector('a[href^="/accounts/new"]');
+    expect(link()).toBeNull();
+
+    await type('pet 50');
+    enter();
+
+    expect(link()!.textContent!.trim()).toBe('Adicionar conta');
+    expect(tags()).toContain('Falta a conta');
+    api.expectNone({ method: 'POST' });
   });
 
   it('keeps the phrase when it is not saved, with the reason until it changes', async () => {

@@ -73,6 +73,7 @@ describe('PhraseDialog', () => {
 
   afterEach(() => {
     vi.useRealTimers();
+    TestBed.inject(MatSnackBar).dismiss();
     try {
       api.verify();
     } finally {
@@ -218,6 +219,94 @@ describe('PhraseDialog', () => {
     );
     expect(submit().disabled).toBe(false);
     expect(close.disabled).toBe(false);
+  });
+
+  // A key, on whatever has the focus.
+  const press = async (key: 'Enter' | 'ArrowDown' | 'Escape'): Promise<void> => {
+    const keyCode = { Enter: 13, ArrowDown: 40, Escape: 27 }[key];
+    document.activeElement!.dispatchEvent(
+      new KeyboardEvent('keydown', { key, keyCode, bubbles: true }),
+    );
+    await stable();
+  };
+  const select = (label: 'Categoria' | 'Conta'): HTMLElement =>
+    window().querySelector(`mat-select[aria-label=${label}]`)!;
+
+  it('goes by Tab from the field to the lists, and then to "Anotar"', async () => {
+    await open();
+    await type('mercado 10');
+
+    const stops = [
+      ...window().querySelectorAll<HTMLElement>('button, input, a[href], [tabindex="0"]'),
+    ].map((stop) => stop.getAttribute('aria-label') ?? stop.textContent!.trim());
+
+    expect(stops).toEqual(['Fechar', 'O que foi, quanto e quando', 'Categoria', 'Conta', 'Anotar']);
+  });
+
+  it('changes the category by the keyboard alone, and saves the new one', async () => {
+    await open();
+    await type('mercado 10');
+    select('Categoria').focus();
+
+    await press('Enter');
+    // From Alimentação, the guess, to Pet.
+    await press('ArrowDown');
+    await press('Enter');
+
+    expect(tags()[2]).toBe('Pet');
+    expect(document.activeElement).toBe(select('Categoria'));
+    // The Enter of the list did not send the form.
+    api.expectNone({ method: 'POST' });
+    submit().click();
+    const request = api.expectOne({ method: 'POST', url: '/api/v1/transactions' });
+    expect(request.request.body).toMatchObject({ categoryId: 'c2' });
+    request.flush({ id: 't9' });
+  });
+
+  it('keeps a category chosen by the arrows, with the list closed', async () => {
+    await open();
+    await type('mercado 10');
+    select('Categoria').focus();
+
+    await press('ArrowDown');
+    await type('mercado 12');
+
+    expect(tags()[2]).toBe('Pet');
+  });
+
+  it('closes the list, and only then the window, with Esc', async () => {
+    await open();
+    select('Conta').focus();
+    await press('Enter');
+
+    await press('Escape');
+    await vi.waitFor(() => expect(document.querySelector('mat-option')).toBeNull());
+    expect(window()).not.toBeNull();
+
+    await press('Escape');
+    await vi.waitFor(() => expect(window()).toBeNull());
+  });
+
+  it.each([
+    [204, 'Desfeito: Mercado.'],
+    [500, 'Não deu para desfazer “Mercado”. Confira em Lançamentos.'],
+  ])('undoes after the window is gone, and says how it went on a %s', async (status, said) => {
+    await open();
+    const { notice, request } = await send();
+    request.flush({ id: 't9' });
+    await vi.waitFor(() => expect(window()).toBeNull());
+
+    const undo = await vi.waitFor(() => {
+      const button = document.querySelector<HTMLButtonElement>('mat-snack-bar-container button');
+      expect(button).not.toBeNull();
+      return button!;
+    });
+    undo.click();
+    api
+      .expectOne({ method: 'DELETE', url: '/api/v1/transactions/t9' })
+      .flush(null, { status, statusText: 'Status' });
+
+    expect(notice.mock.lastCall![0]).toBe(said);
   });
 
   it('can try to load again', async () => {
