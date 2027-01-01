@@ -22,8 +22,6 @@ function sumOfBalances(accounts: Account[]): number {
   templateUrl: './sidebar.component.html',
   styleUrl: './sidebar.component.scss',
   host: {
-    // The cover of Lápis, whose colors lapis.css keeps apart from those of the rest of the screen.
-    class: 'capa',
     '(click)': 'onClick($event)',
   },
 })

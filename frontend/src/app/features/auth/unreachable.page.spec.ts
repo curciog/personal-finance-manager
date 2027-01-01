@@ -30,7 +30,7 @@ describe('UnreachablePage', () => {
     expect(drawing.getAttribute('aria-hidden')).toBe('true');
     const lines = [...drawing.querySelectorAll('path')];
     expect(lines.length).toBeGreaterThan(0);
-    expect(lines.every((line) => line.getAttribute('style')!.includes('var(--desenho'))).toBe(true);
+    expect(lines.every((line) => line.getAttribute('style')!.includes('var(--azul'))).toBe(true);
     expect(element.querySelector('img')).toBeNull();
   });
 });

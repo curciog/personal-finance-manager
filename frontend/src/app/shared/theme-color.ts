@@ -18,7 +18,7 @@ export function injectThemeChanges(): Signal<number> {
     .observe('(prefers-color-scheme: dark)')
     .pipe(takeUntilDestroyed())
     .subscribe(changed);
-  // Or a theme was forced on the page, with data-tema on <html>, as lapis.css allows.
+  // Or a theme was forced on the page, with data-tema on <html>, as lazuri.scss allows.
   const forced = new MutationObserver(changed);
   forced.observe(document.documentElement, { attributeFilter: ['data-tema'] });
   inject(DestroyRef).onDestroy(() => forced.disconnect());

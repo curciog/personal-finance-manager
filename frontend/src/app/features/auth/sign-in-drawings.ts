@@ -2,7 +2,7 @@ import { Component } from '@angular/core';
 
 // The drawings of the sign-in screens. Each file of the kit is the template of a component, so that it
 // goes into the page as it is and not into an <img>: only so does the handwriting load, and the color
-// follow --desenho. How large they are, and which one shows, is for the layout to say.
+// follow --azul. How large they are, and which one shows, is for the layout to say.
 const styles = `
   :host {
     display: block;

@@ -106,9 +106,7 @@ export function itDoesWhatBothScreensDo(
     expect(drawings.map((svg) => svg.getAttribute('aria-hidden'))).toEqual(['true', 'true']);
     // What a drawing in an <img> could not do: take its color and its handwriting from the page.
     const parts = drawings.flatMap((svg) => [...svg.querySelectorAll<SVGElement>('path, text')]);
-    expect(parts.filter((part) => !part.getAttribute('style')!.includes('var(--desenho'))).toEqual(
-      [],
-    );
+    expect(parts.filter((part) => !part.getAttribute('style')!.includes('var(--azul'))).toEqual([]);
     const written = [...drawings[0].querySelectorAll('text')];
     expect(written.map((word) => word.textContent!.trim())).toContain('pão');
     expect(written.every((w) => w.getAttribute('style')!.includes('var(--fonte-mao'))).toBe(true);

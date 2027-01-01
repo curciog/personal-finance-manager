@@ -29,18 +29,18 @@ app-brand {
   text-decoration: none;
 
   &:hover {
-    background: var(--toque);
+    background: color-mix(in srgb, var(--tinta) 5%, transparent);
   }
 
   // The screen being shown, in full blue. Stays after the hover it overrides.
   &[aria-current] {
-    background: var(--ativo);
-    color: var(--ativo-texto);
+    background: var(--azul-claro);
+    color: var(--tinta);
     font-weight: 600;
   }
 
   &:focus-visible {
-    outline: 2px solid var(--acento);
+    outline: 2px solid var(--azul);
     outline-offset: 1px;
   }
 }
@@ -70,7 +70,7 @@ button.item {
 }
 
 .sum {
-  font-family: var(--fonte-titulo);
+  font-family: var(--titulo);
   font-size: 22px;
   font-weight: 700;
   line-height: 28px;
@@ -90,7 +90,7 @@ ul {
   // The one the list is filtered by is a clear sheet: the full blue is only for the screen being
   // shown. Stays after the rule of .item it overrides.
   &[aria-current] {
-    background: var(--aberto);
+    background: var(--folha);
     color: inherit;
   }
 }
@@ -121,7 +121,7 @@ ul {
   display: block;
   height: 10px;
   border-radius: 3px;
-  background: var(--barra-vazia);
+  background: color-mix(in srgb, var(--tinta) 7%, transparent);
 }
 
 // As tall as the line of the total, so that the menu does not jump when it arrives.
@@ -167,7 +167,7 @@ ul {
 
   .item {
     padding-left: 0;
-    color: var(--acento);
+    color: var(--azul);
     font-weight: 600;
   }
 }

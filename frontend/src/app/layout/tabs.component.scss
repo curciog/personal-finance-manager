@@ -6,7 +6,7 @@
   // Clear of the bar an iPhone draws over the bottom of the screen.
   padding: 4px 8px calc(4px + env(safe-area-inset-bottom));
   border-top: 1px solid var(--linha);
-  background: var(--folha-clara);
+  background: var(--folha);
 }
 
 nav {
@@ -32,16 +32,16 @@ nav {
   -webkit-tap-highlight-color: transparent;
 
   &:active {
-    background: var(--toque);
+    background: color-mix(in srgb, var(--tinta) 5%, transparent);
   }
 
   &[aria-current] {
-    color: var(--acento);
+    color: var(--azul);
     font-weight: 600;
   }
 
   &:focus-visible {
-    outline: 2px solid var(--acento);
+    outline: 2px solid var(--azul);
     outline-offset: -2px;
   }
 }
@@ -54,7 +54,7 @@ nav {
   font-weight: 600;
 
   &:active {
-    background: var(--botao-sobre);
+    background: color-mix(in srgb, var(--botao) 88%, #000);
   }
 
   &[aria-current] {

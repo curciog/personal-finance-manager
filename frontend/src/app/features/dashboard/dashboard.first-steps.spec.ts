@@ -79,15 +79,15 @@ describe('DashboardPage for someone who is starting', () => {
     expect(linkTo('Anotar o primeiro lançamento')).toBeUndefined();
   });
 
-  it('draws on the pink the drawing of the kit, in the page and not in an image', async () => {
+  it('draws on a sheet of color the drawing of the kit, in the page and not in an image', async () => {
     await open(noAccount);
 
-    const drawing = find('.pink app-first-account-drawing > svg')!;
+    const drawing = find('.art app-first-account-drawing > svg')!;
     expect(drawing.getAttribute('aria-hidden')).toBe('true');
     const lines = [...drawing.querySelectorAll('path')];
     expect(lines.length).toBeGreaterThan(0);
-    // What lets the pink say the color of the drawing.
-    expect(lines.every((line) => line.getAttribute('style')!.includes('var(--desenho'))).toBe(true);
+    // What lets the page say the color of the drawing.
+    expect(lines.every((line) => line.getAttribute('style')!.includes('var(--azul'))).toBe(true);
     expect(find('img')).toBeNull();
   });
 

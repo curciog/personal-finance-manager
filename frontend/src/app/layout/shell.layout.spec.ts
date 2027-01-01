@@ -302,11 +302,10 @@ describe('ShellLayout', () => {
       ]);
     });
 
-    it('draws the brand in the page, on the cover, instead of a bar at the top', async () => {
+    it('draws the brand in the page, in the menu, instead of a bar at the top', async () => {
       await open();
       await receive([]);
 
-      expect(find('app-sidebar')!.classList).toContain('capa');
       // The drawing comes before the menu, and takes its color from the style.
       const brand = find('app-sidebar > app-brand:first-child svg')!;
       expect(brand.getAttribute('aria-label')).toBe('Lápis');

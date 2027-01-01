@@ -3,8 +3,8 @@
   display: block;
   container: sign-in / inline-size;
   color: var(--tinta);
-  background: var(--papel);
-  font-family: var(--fonte);
+  background: var(--fundo);
+  font-family: var(--texto);
   font-size: 16px;
   line-height: 24px;
 }
@@ -15,19 +15,14 @@
   min-height: 100vh;
 }
 
-// Pink in both themes, so what is drawn on it keeps the blue of the light one.
 .cover {
-  --acento: #2438a8;
-  --desenho: #2438a8;
-
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
   gap: 32px;
   padding: 44px 56px 52px;
-  background: var(--rosa);
-  color: #2438a8;
+  background: var(--azul-claro);
 }
 
 app-brand {
@@ -50,7 +45,7 @@ app-phone-drawing {
 .phrase {
   max-width: 11em;
   margin: 0;
-  font-family: var(--fonte-titulo);
+  font-family: var(--titulo);
   font-size: 44px;
   font-weight: 700;
   line-height: 48px;

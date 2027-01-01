@@ -16,7 +16,7 @@ import { CategoryFormPage } from './features/categories/category-form.page';
 import { TransactionFormPage } from './features/transactions/transaction-form.page';
 import { fakeScreen } from './shared/screen.fake';
 
-// The top of each page, which on a phone is the pink one of the Lápis kit.
+// The top of each page, which on a phone stays while it scrolls.
 describe('the top of the pages', () => {
   let fixture: ComponentFixture<App>;
   let api: HttpTestingController;
@@ -45,8 +45,8 @@ describe('the top of the pages', () => {
     ...fixture.nativeElement.querySelectorAll(selector),
   ];
   const address = (): string => TestBed.inject(Router).url;
-  const pink = async (heading: string): Promise<HTMLElement> => {
-    await vi.waitFor(() => expect(find('main header.top.capa h1')?.textContent).toBe(heading));
+  const phoneTop = async (heading: string): Promise<HTMLElement> => {
+    await vi.waitFor(() => expect(find('main header.top h1')?.textContent).toBe(heading));
     expect(all('main h1').length).toBe(1);
     return find('main header')!;
   };
@@ -77,7 +77,7 @@ describe('the top of the pages', () => {
     (await request('/api/v1/dashboard')).flush(month);
     await fixture.whenStable();
 
-    const top = await pink('Resumo');
+    const top = await phoneTop('Resumo');
     expect(top.querySelector('.month')!.textContent).toBe('Dezembro 2026');
     expect(
       [...top.querySelectorAll('button')].map((button) => button.getAttribute('aria-label')),
@@ -97,7 +97,7 @@ describe('the top of the pages', () => {
     await open('/');
     (await request('/api/v1/dashboard')).flush(month);
     await fixture.whenStable();
-    const top = await pink('Resumo');
+    const top = await phoneTop('Resumo');
 
     top.querySelector<HTMLButtonElement>('[aria-label="Mês anterior"]')!.click();
 
@@ -126,7 +126,7 @@ describe('the top of the pages', () => {
     await open('/');
     (await request('/api/v1/dashboard')).flush({ ...month, hasAccounts: false });
 
-    await vi.waitFor(() => expect(find('main .first-visit > :first-child.pink')).not.toBeNull());
+    await vi.waitFor(() => expect(find('main .first-visit > :first-child.art')).not.toBeNull());
     expect(find('main header')).toBeNull();
   });
 
@@ -137,7 +137,7 @@ describe('the top of the pages', () => {
   ])('has on the list at %s the button to add', async (url, heading, label, href) => {
     await open(url);
 
-    const top = await pink(heading);
+    const top = await phoneTop(heading);
     // After the title, at whose right the style puts it.
     const button = top.querySelector('h1 + .actions > a')!;
     expect(button.textContent!.trim()).toBe(label);
@@ -152,7 +152,7 @@ describe('the top of the pages', () => {
   ])('comes on %s before the three pages of Ajustes', async (url, heading) => {
     await open(url);
 
-    const top = await pink(heading);
+    const top = await phoneTop(heading);
     expect(top.nextElementSibling!.tagName).toBe('APP-SETTINGS-TABS');
     expect(all('app-settings-tabs').length).toBe(1);
   });
@@ -175,7 +175,7 @@ describe('the top of the pages', () => {
   ])('has on the form at %s an arrow back', async (url, heading, list) => {
     await open(url);
 
-    const top = await pink(heading);
+    const top = await phoneTop(heading);
     expect(top.firstElementChild).toBe(back());
     expect(drawing(back())).toEqual(['previous', '20px', '1.5']);
     back().click();
@@ -241,12 +241,12 @@ describe('the top of the pages', () => {
     // The widest a phone is.
     screen.resize(768);
     await fixture.whenStable();
-    await pink('Nova conta');
+    await phoneTop('Nova conta');
     expect(back()).not.toBeNull();
 
     screen.resize(769);
     await fixture.whenStable();
-    expect(find('main .capa')).toBeNull();
+    expect(find('main .top')).toBeNull();
     expect(back()).toBeNull();
     expect(find('main form input')).toBe(name);
     expect(name.value).toBe('Wallet');
@@ -272,7 +272,7 @@ describe('the top of the pages', () => {
     await open(url, 769);
 
     await vi.waitFor(() => expect(find('main header h1')?.textContent).toBe(heading));
-    expect(find('main .capa')).toBeNull();
+    expect(find('main .top')).toBeNull();
     expect(find('main [aria-label="Voltar"]')).toBeNull();
     // With the space below it that a title has, also before the first field of a form.
     expect(find('main header')!.classList).toContain('page-header');

@@ -5,8 +5,8 @@
 @use '@fontsource-variable/figtree';
 @use '@fontsource-variable/gabarito';
 @use '@fontsource/reenie-beanie';
-// Colors and font names of the Lápis look. It sets color-scheme, following the system.
-@use './styles/lapis';
+// Colors and font names of the Lazuri look. It sets color-scheme, following the system.
+@use './styles/lazuri';
 
 // The height of every button of Material, the ones with only an icon included.
 @mixin button-height($height) {
@@ -30,36 +30,36 @@ html {
   height: 100%;
   @include mat.theme(
     (
-      // Blue, the color of Lápis. The theme-overrides below take over its main colors; what they
+      // Blue, the color of Lazuri. The theme-overrides below take over its main colors; what they
       // leave, such as the notice at the bottom of the screen, comes from this palette.
       color: mat.$blue-palette,
-      // The fonts of lapis.css, one for the text and one for the titles.
+      // The fonts of lazuri.scss, one for the text and one for the titles.
       typography: (
-        plain-family: string.unquote('var(--fonte)'),
-        brand-family: string.unquote('var(--fonte-titulo)'),
+        plain-family: string.unquote('var(--texto)'),
+        brand-family: string.unquote('var(--titulo)'),
       ),
       density: 0,
     )
   );
-  // The colors of the theme that Lápis takes over. Stays after mat.theme, which declares them first.
+  // The colors of the theme that Lazuri takes over. Stays after mat.theme, which declares them first.
   @include mat.theme-overrides(
     (
       // The main button.
       primary: var(--botao),
       on-primary: var(--botao-texto),
       // The selected item, as in the menu and in the list of a select.
-      secondary-container: var(--ativo),
-      on-secondary-container: var(--ativo-texto),
+      secondary-container: var(--azul-claro),
+      on-secondary-container: var(--tinta),
       // The screen.
-      background: var(--papel),
-      surface: var(--papel),
+      background: var(--fundo),
+      surface: var(--fundo),
       // Fields and what lies on the screen. Without surface-variant the fields stay lilac.
-      surface-variant: var(--folha-clara),
-      surface-container-lowest: var(--folha-clara),
-      surface-container-low: var(--folha-clara),
-      surface-container: var(--folha-clara),
-      surface-container-high: var(--folha-clara),
-      surface-container-highest: var(--folha-clara),
+      surface-variant: var(--folha),
+      surface-container-lowest: var(--folha),
+      surface-container-low: var(--folha),
+      surface-container: var(--folha),
+      surface-container-high: var(--folha),
+      surface-container-highest: var(--folha),
       // Text.
       on-background: var(--tinta),
       on-surface: var(--tinta),
@@ -71,7 +71,7 @@ html {
     )
   );
 
-  // Money in and money out, in the lists and in the chart. In Lápis, spending has the color of the
+  // Money in and money out, in the lists and in the chart. In Lazuri, spending has the color of the
   // text, never red.
   --app-income-color: var(--entra);
   --app-expense-color: var(--tinta);
@@ -113,7 +113,7 @@ html {
 // Material leaves an outlined field clear, and has no token for what is behind it.
 .mat-mdc-form-field .mdc-text-field--outlined {
   border-radius: 8px;
-  background-color: var(--folha-clara);
+  background-color: var(--folha);
 }
 
 // On a phone, room for a finger, and letters no smaller than 16px in the fields, or an iPhone zooms
@@ -175,7 +175,7 @@ html {
   }
 
   .mat-mdc-row:hover > .mat-mdc-cell {
-    background: var(--toque);
+    background: color-mix(in srgb, var(--tinta) 5%, transparent);
   }
 
   // The buttons of a row are smaller and quieter than its values. Without the room for a finger that
@@ -196,7 +196,7 @@ html {
   .mat-mdc-row .mat-mdc-button:is(:hover, :focus-visible) {
     @include mat.button-overrides(
       (
-        text-label-text-color: var(--acento),
+        text-label-text-color: var(--azul),
       )
     );
   }
@@ -263,7 +263,7 @@ body:has(app-tabs) .mat-mdc-snack-bar-container {
 // the text of the dark theme unreadable. Their background cannot be replaced, only covered, so this
 // paints over it, and gives the text a color to go with what is painted.
 input:autofill {
-  box-shadow: inset 0 0 0 100vmax var(--acento-claro);
+  box-shadow: inset 0 0 0 100vmax var(--azul-claro);
   -webkit-text-fill-color: var(--tinta);
   caret-color: var(--tinta);
 }

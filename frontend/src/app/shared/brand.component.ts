@@ -10,7 +10,7 @@ import { Component } from '@angular/core';
       display: block;
       width: 97px;
       height: 44px;
-      color: var(--acento);
+      color: var(--marca);
     }
 
     svg {

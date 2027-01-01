@@ -26,7 +26,7 @@
   text-align: center;
 }
 
-// The first visit: the drawing on the pink of the kit, and below it the way to the first account.
+// The first visit: the drawing on a sheet of color, and below it the way to the first account.
 .first-visit {
   display: flex;
   flex-direction: column;
@@ -38,7 +38,7 @@
   // The font of the titles of Lápis, as on the sign-in screens.
   h1 {
     margin: 12px 0 0;
-    font-family: var(--fonte-titulo);
+    font-family: var(--titulo);
     // The height of the body text, which it would get, piles up the lines of a title that wraps.
     line-height: 34px;
     letter-spacing: -0.01em;
@@ -46,10 +46,7 @@
   }
 }
 
-// The strong pink in both themes, so the drawing keeps the blue of the light one.
-.pink {
-  --desenho: #2438a8;
-
+.art {
   box-sizing: border-box;
   display: flex;
   justify-content: center;
@@ -57,7 +54,7 @@
   max-width: 420px;
   padding: 32px 20px;
   border-radius: 16px;
-  background: var(--rosa);
+  background: var(--azul-claro);
 }
 
 .invite {
@@ -94,7 +91,7 @@ dt,
 
 // As the total on the sidebar is written.
 .amount {
-  font-family: var(--fonte-titulo);
+  font-family: var(--titulo);
   font-size: 22px;
   font-weight: 700;
   line-height: 28px;
@@ -146,9 +143,9 @@ dt,
     min-width: 8.5em;
   }
 
-  // The pink opens the screen, from one side to the other: the margins undo the padding that the
+  // The drawing opens the screen, from one side to the other: the margins undo the padding that the
   // shell gives the page of a phone.
-  .pink {
+  .art {
     align-self: stretch;
     width: auto;
     max-width: none;

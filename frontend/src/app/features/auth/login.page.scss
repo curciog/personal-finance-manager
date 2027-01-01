@@ -10,7 +10,7 @@ p {
 }
 
 h1 {
-  font-family: var(--fonte-titulo);
+  font-family: var(--titulo);
   font-size: 32px;
   font-weight: 700;
   line-height: 38px;
@@ -56,7 +56,7 @@ button {
 }
 
 :focus-visible {
-  outline: 2px solid var(--acento);
+  outline: 2px solid var(--azul);
   outline-offset: 2px;
   border-radius: 6px;
 }
@@ -68,18 +68,18 @@ input {
   padding: 0 14px;
   border: 1px solid var(--linha-2);
   border-radius: 10px;
-  background: var(--folha-clara);
-  caret-color: var(--acento);
+  background: var(--folha);
+  caret-color: var(--azul);
 
   &::placeholder {
-    color: var(--tinta-3);
+    color: var(--tinta-2);
     opacity: 1;
   }
 
   &:focus {
-    outline: 2px solid var(--acento);
+    outline: 2px solid var(--azul);
     outline-offset: -1px;
-    border-color: var(--acento);
+    border-color: var(--azul);
     border-radius: 10px;
   }
 }
@@ -102,7 +102,7 @@ input {
   border: 0;
   border-radius: 8px;
   background: none;
-  color: var(--acento);
+  color: var(--azul);
   font-size: 14px;
   font-weight: 600;
   cursor: pointer;
@@ -131,7 +131,7 @@ input {
   cursor: pointer;
 
   &:hover {
-    background: var(--botao-sobre);
+    background: color-mix(in srgb, var(--botao) 88%, #000);
   }
 
   // Not disabled, which would drop the focus of who sent the form with the keyboard.
@@ -151,7 +151,7 @@ input {
     align-items: center;
     min-height: 44px;
     padding: 0 4px;
-    color: var(--acento);
+    color: var(--azul);
     font-weight: 600;
   }
 }

@@ -5,7 +5,7 @@ import { IconComponent } from './icon.component';
 import { SettingsTabsComponent } from './settings-tabs.component';
 import { injectSmallScreen } from './small-screen';
 
-// The name of a page and what goes with it, such as a button to add. On a phone it is the pink top
+// The name of a page and what goes with it, such as a button to add. On a phone it is the top
 // of the Lápis kit, which stays while the page scrolls.
 @Component({
   selector: 'app-page-header',
@@ -15,11 +15,7 @@ import { injectSmallScreen } from './small-screen';
     @if (settingsTabs() && !smallScreen()) {
       <app-settings-tabs />
     }
-    <header
-      [class.page-header]="!smallScreen()"
-      [class.top]="smallScreen()"
-      [class.capa]="smallScreen()"
-    >
+    <header [class.page-header]="!smallScreen()" [class.top]="smallScreen()">
       <!-- A button, to be disabled while a form saves, as its "Cancelar" is. -->
       @if (smallScreen() && back(); as address) {
         <button
@@ -53,6 +49,7 @@ import { injectSmallScreen } from './small-screen';
     .top {
       position: sticky;
       top: 0;
+      background: var(--fundo);
       z-index: 2;
       display: flex;
       flex-wrap: wrap;
@@ -68,7 +65,7 @@ import { injectSmallScreen } from './small-screen';
       h1 {
         margin: 0;
         min-width: 0;
-        font-family: var(--fonte-titulo);
+        font-family: var(--titulo);
         font-size: 22px;
         font-weight: 700;
         line-height: 28px;

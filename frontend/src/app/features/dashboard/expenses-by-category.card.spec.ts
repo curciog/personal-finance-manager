@@ -64,7 +64,7 @@ describe('ExpensesByCategoryCard', () => {
     expect(third).toBe(50);
   });
 
-  it('draws the bars thin, in the accent color, and never too short to be seen', async () => {
+  it('draws the bars thin, in the color of the data, and never too short to be seen', async () => {
     await create([food, { ...fun, total: 0.01 }]);
     const bar = all('li .bar')[1];
 
@@ -75,7 +75,7 @@ describe('ExpensesByCategoryCard', () => {
     const background = rules
       .filter((rule) => rule.selectorText && bar.matches(rule.selectorText))
       .map((rule) => rule.style.getPropertyValue('background'));
-    expect(background.filter(Boolean)).toEqual(['var(--acento)']);
+    expect(background.filter(Boolean)).toEqual(['var(--dado)']);
     expect(getComputedStyle(bar).height).toBe('4px');
     expect(getComputedStyle(bar).minWidth).toBe('4px');
   });
