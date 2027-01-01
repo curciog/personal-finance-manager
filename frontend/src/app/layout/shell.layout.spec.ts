@@ -188,6 +188,11 @@ describe('ShellLayout', () => {
     // A shape that is not of SVG is not drawn, and Material's own icons are not used on the menu.
     expect(svg.firstElementChild!.namespaceURI).toBe('http://www.w3.org/2000/svg');
     expect(svg.getAttribute('aria-hidden')).toBe('true');
+    // Round ends and corners, as on the kit.
+    expect([svg.getAttribute('stroke-linecap'), svg.getAttribute('stroke-linejoin')]).toEqual([
+      'round',
+      'round',
+    ]);
     return [icon.getAttribute('name')!, svg.style.width, svg.getAttribute('stroke-width')!];
   };
   const drawings = (selector: string): [string, ReturnType<typeof drawing>][] =>
@@ -210,7 +215,7 @@ describe('ShellLayout', () => {
     await open('/', 900);
 
     const button = find('button[aria-label="Menu"]')!;
-    expect(drawing(button)).toEqual(['drawer', '16px', '1.4']);
+    expect(drawing(button)).toEqual(['drawer', '16px', '1.7']);
     expect(all('mat-icon')).toEqual([]);
   });
 

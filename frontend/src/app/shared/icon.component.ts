@@ -1,4 +1,4 @@
-import { Component, computed, input } from '@angular/core';
+import { Component, input } from '@angular/core';
 
 export type IconName =
   | 'summary'
@@ -13,22 +13,21 @@ export type IconName =
   | 'previous'
   | 'next';
 
-// Those of the Lazuri kit, drawn on a grid of 24. The others still are of the first one, on 16.
-const LAZURI: IconName[] = ['summary', 'transactions', 'settings', 'add', 'pencil', 'sun', 'moon'];
-
-// The drawings of the menu and the arrows, from the Lazuri kit and from
-// docs/design/lapis-kit/referencia/icones.html. They take the color of the text around them, and say nothing: what they stand for is
-// written or named.
+// The drawings of the menu and the arrows, those of the prototype of the Lazuri kit. It has none for
+// the drawer and the way out: theirs are of the first kit, brought to the same grid of 24. They take
+// the color of the text around them, and say nothing: what they stand for is written or named.
 @Component({
   selector: 'app-icon',
   template: `
     <!-- A style, and not an attribute, for the size: Material sizes the drawings of its buttons. -->
     <svg
-      [attr.viewBox]="viewBox()"
+      viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"
+      stroke-width="1.7"
+      stroke-linecap="round"
+      stroke-linejoin="round"
       aria-hidden="true"
-      [attr.stroke-width]="strokeWidth()"
       [style.width.px]="size()"
       [style.height.px]="size()"
     >
@@ -59,18 +58,20 @@ const LAZURI: IconName[] = ['summary', 'transactions', 'settings', 'add', 'penci
           <svg:path d="M20 14.5A8.5 8.5 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5z" />
         }
         @case ('signOut') {
-          <svg:path d="M6.5 2.5h-3a1 1 0 0 0-1 1v9a1 1 0 0 0 1 1h3M10.5 5l3 3-3 3M13.5 8h-7" />
+          <svg:path
+            d="M9.75 3.75h-4.5a1.5 1.5 0 0 0-1.5 1.5v13.5a1.5 1.5 0 0 0 1.5 1.5h4.5M15.75 7.5l4.5 4.5-4.5 4.5M20.25 12H9.75"
+          />
         }
         @case ('drawer') {
-          <svg:rect x="2" y="3" width="12" height="10" rx="1.5" />
-          <svg:path d="M6.5 3v10" />
+          <svg:rect x="3" y="4.5" width="18" height="15" rx="2.25" />
+          <svg:path d="M9.75 4.5v15" />
         }
         <!-- Back, on a form, and the month before. -->
         @case ('previous') {
-          <svg:path d="M10 3 5 8l5 5" />
+          <svg:path d="M14.5 5.5 8 12l6.5 6.5" />
         }
         @case ('next') {
-          <svg:path d="m6 3 5 5-5 5" />
+          <svg:path d="M9.5 5.5 16 12l-6.5 6.5" />
         }
       }
     </svg>
@@ -86,17 +87,4 @@ export class IconComponent {
   readonly name = input.required<IconName>();
   // 16 on a computer, 20 on a phone and on the menu, 27 on the button of the tabs.
   readonly size = input<16 | 20 | 27>(16);
-
-  readonly viewBox = computed(() => (LAZURI.includes(this.name()) ? '0 0 24 24' : '0 0 16 16'));
-
-  // The arrows have a width of their own, at either size, and those of Lazuri one for their grid.
-  readonly strokeWidth = computed(() => {
-    if (LAZURI.includes(this.name())) {
-      return 1.7;
-    }
-    if (this.name() === 'previous' || this.name() === 'next') {
-      return 1.5;
-    }
-    return this.size() === 20 ? 1.3 : 1.4;
-  });
 }

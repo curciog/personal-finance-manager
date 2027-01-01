@@ -92,8 +92,8 @@ describe('the top of the pages', () => {
     ).toEqual(['Mês anterior', 'Próximo mês']);
     // The arrows of the kit, and not the ones of Material.
     expect([...top.querySelectorAll('button')].map(drawing)).toEqual([
-      ['previous', '20px', '1.5'],
-      ['next', '20px', '1.5'],
+      ['previous', '20px', '1.7'],
+      ['next', '20px', '1.7'],
     ]);
     expect(top.querySelector('mat-icon')).toBeNull();
     // There is no bar above it, with the name of the app and the way out.
@@ -208,7 +208,7 @@ describe('the top of the pages', () => {
 
     const top = await phoneTop(heading);
     expect(top.firstElementChild).toBe(back());
-    expect(drawing(back())).toEqual(['previous', '20px', '1.5']);
+    expect(drawing(back())).toEqual(['previous', '20px', '1.7']);
     back().click();
 
     await vi.waitFor(() => expect(address()).toBe(list));
@@ -288,8 +288,8 @@ describe('the top of the pages', () => {
     await vi.waitFor(() => expect(all('main header button').length).toBe(2));
 
     expect(all('main header button').map(drawing)).toEqual([
-      ['previous', '16px', '1.5'],
-      ['next', '16px', '1.5'],
+      ['previous', '16px', '1.7'],
+      ['next', '16px', '1.7'],
     ]);
   });
 
