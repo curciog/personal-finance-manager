@@ -127,6 +127,46 @@ describe('EntrySheetComponent', () => {
     expect(sentence()).toContain('R$ 99.999.999,99');
   });
 
+  it('has the keys of the prototype, where zeros and "Apagar" on nothing leave nothing', async () => {
+    await open();
+    const keys = [...sheet().querySelectorAll('.keys button')];
+    expect(keys.map((key) => key.textContent!.trim())).toEqual([
+      '1',
+      '2',
+      '3',
+      '4',
+      '5',
+      '6',
+      '7',
+      '8',
+      '9',
+      '00',
+      '0',
+      '⌫',
+    ]);
+
+    await digits(['0', '00', 'Apagar']);
+    expect(sentence()).toContain('R$ 0,00');
+    expect(save().disabled).toBe(true);
+
+    await digits(['5', '00']);
+    expect(sentence()).toContain('R$ 5,00');
+    await digits(['Apagar', 'Apagar', 'Apagar']);
+    expect(sentence()).toContain('R$ 0,00');
+    expect(save().disabled).toBe(true);
+  });
+
+  it('ignores a "00" that would pass the largest value, and still takes one digit', async () => {
+    await open();
+    await digits(Array(9).fill('9'));
+
+    await digits(['00']);
+    expect(sentence()).toContain('R$ 9.999.999,99');
+
+    await digits(['9']);
+    expect(sentence()).toContain('R$ 99.999.999,99');
+  });
+
   it('swaps "Gastei" and "Recebi", and the categories with it', async () => {
     await open();
 
@@ -137,6 +177,46 @@ describe('EntrySheetComponent', () => {
     await part(0);
     expect(sentence()).toContain('Gastei');
     expect(sentence()).toContain('com transporte');
+  });
+
+  it('saves what was received, with the value, date and account chosen before the swap', async () => {
+    const notice = vi.spyOn(TestBed.inject(MatSnackBar), 'open');
+    await open();
+    await digits(['5', '0', '00']);
+    await part(2);
+    await tap('Ontem', '.options');
+    await part(3);
+    await tap('Carteira', '.options');
+
+    await part(0);
+
+    expect(sentence()).toBe('Recebi R$ 50,00 de salário ontem na Carteira');
+    expect(sheet().querySelector('.sentence button')!.getAttribute('aria-label')).toBe(
+      'Recebi. Trocar para Gastei',
+    );
+    save().click();
+    const request = expectSave();
+    expect(request.request.body).toEqual({
+      accountId: 'a2',
+      categoryId: 'c5',
+      description: 'Salário',
+      amount: 50,
+      transactionDate: '2026-12-14',
+      notes: null,
+    });
+    request.flush({ id: 't9' });
+    await vi.waitFor(() => expect(sheet()).toBeNull());
+    expect(notice.mock.lastCall![0]).toBe('Anotado: Salário, + R$\u00a050,00.');
+  });
+
+  it('keeps the category picked after swapping there and back', async () => {
+    await open();
+    await tap('Lazer', '.options');
+
+    await part(0);
+    await part(0);
+
+    expect(sentence()).toContain('com lazer');
   });
 
   it.each([
@@ -249,6 +329,20 @@ describe('EntrySheetComponent', () => {
     request.flush({ id: 't9' });
   });
 
+  it('takes the category chosen in the end, when the description is written and erased', async () => {
+    await open();
+    await digits(['5']);
+    await describeIt('Padaria');
+    await describeIt('');
+    await tap('Lazer', '.options');
+
+    save().click();
+
+    const request = expectSave();
+    expect(request.request.body).toMatchObject({ categoryId: 'c2', description: 'Lazer' });
+    request.flush({ id: 't9' });
+  });
+
   it('deletes it with "Desfazer", after the sheet is gone', async () => {
     const notice = vi.spyOn(TestBed.inject(MatSnackBar), 'open');
     await open();
@@ -348,6 +442,31 @@ describe('EntrySheetComponent', () => {
     },
   );
 
+  it('brings back "Recebi", and the category picked with it', async () => {
+    await open();
+    await part(0);
+    await tap('Freelance', '.options');
+
+    leave['×']();
+    await closed();
+    await open();
+
+    expect(sentence()).toBe('Recebi R$ 0,00 de freelance hoje no Nubank');
+  });
+
+  it('does not show what another person left', async () => {
+    TestBed.inject(TransactionService).draft.set({
+      userId: 'someone else',
+      cents: 500,
+      description: 'Presente',
+    });
+
+    await open();
+
+    expect(sentence()).toContain('R$ 0,00');
+    expect(what().value).toBe('');
+  });
+
   it('opens on the new day when no other one was chosen', async () => {
     await open();
     leave['×']();
@@ -372,6 +491,22 @@ describe('EntrySheetComponent', () => {
     await open();
     expect(sentence()).toContain('R$ 0,00');
     expect(what().value).toBe('');
+  });
+
+  it('leaves no step of the history once saved: "back" then leaves the screen', async () => {
+    location().go('/before');
+    location().go('/accounts');
+    await open();
+    await digits(['5']);
+
+    save().click();
+    expectSave().flush({ id: 't9' });
+    await closed();
+
+    await vi.waitFor(() => expect(location().getState() ?? {}).not.toHaveProperty('sheet'));
+    expect(location().path()).toBe('/accounts');
+    location().back();
+    expect(location().path()).toBe('/before');
   });
 
   it.each([
