@@ -286,7 +286,7 @@ describe('the top of the pages', () => {
   });
 
   // jsdom scrolls nothing, so what can be checked is the rule that holds the top in place.
-  it.each(['/transactions', '/accounts/new'])(
+  it.each(['/accounts', '/accounts/new'])(
     'stays at the top of %s while the page scrolls',
     async (url) => {
       await open(url);
@@ -323,7 +323,6 @@ describe('the top of the pages', () => {
   it.each([
     ['/accounts', 'Contas', 'Adicionar conta', '/accounts/new'],
     ['/categories', 'Categorias', 'Nova categoria', '/categories/new'],
-    ['/transactions', 'Lançamentos', 'Novo lançamento', '/transactions/new'],
   ])('has on the list at %s the button to add', async (url, heading, label, href) => {
     await open(url);
 
@@ -332,8 +331,7 @@ describe('the top of the pages', () => {
     const button = top.querySelector('.title ~ .actions > a')!;
     expect(button.textContent!.trim()).toBe(label);
     expect(button.getAttribute('href')).toBe(href);
-    // Only the lists of Ajustes have somewhere to go back to: the other is a tab.
-    expect(back() === null).toBe(url === '/transactions');
+    expect(back()).not.toBeNull();
   });
 
   it.each([

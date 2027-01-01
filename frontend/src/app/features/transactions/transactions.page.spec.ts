@@ -347,7 +347,8 @@ describe('TransactionsPage', () => {
       await fixture.whenStable();
 
       expect(inTop()).toBeNull();
-      expect(totals()).toHaveLength(3);
+      // The card of a phone has no "Sobrou".
+      expect(totals()).toEqual(['Entrou R$ 0,00', 'Gastou R$ 0,00']);
     });
   });
 
@@ -506,32 +507,103 @@ describe('TransactionsPage', () => {
 
     beforeEach(() => screen.resize(390));
 
-    it('lists the transactions, with description and amount first', async () => {
+    it('lists the transactions, with what, where and how much', async () => {
       await receiveMonth([pay, lunch]);
 
       expect(table()).toBeNull();
       expect(items().map((item) => item.parentElement!.tagName)).toEqual(['UL', 'UL']);
-      expect(parts(items()[0], '.main > *')).toEqual(['December pay', '+R$ 1.234,50']);
-      expect(parts(items()[1], '.main > *')).toEqual(['Lunch', 'R$ 10,50']);
-      // Said to a screen reader, now that there are no column headers.
-      expect(parts(items()[1], '.details > *')).toEqual(['Categoria: Food', 'Conta: Old bank']);
-      expect(items()[1].querySelector('.main .expense')).not.toBeNull();
+      expect(parts(items()[0], '.name, .value')).toEqual(['December pay', '+ 1.234,50']);
+      expect(parts(items()[1], '.name, .value')).toEqual(['Lunch', '10,50']);
+      // The drawing and the place of each say these only to who sees them.
+      expect(parts(items()[1], '.what-and-where > :not(.name)')).toEqual([
+        'Categoria: Food',
+        'Conta: Old bank',
+      ]);
+      expect(items()[1].querySelector('.value .expense')).not.toBeNull();
     });
 
     // Each day heading, with the names of what is listed under it.
     const days = () =>
-      ([...fixture.nativeElement.querySelectorAll('h2.day')] as HTMLElement[]).map((day) => [
+      ([...fixture.nativeElement.querySelectorAll('h3.day')] as HTMLElement[]).map((day) => [
         day.textContent!.trim(),
         parts(day.nextElementSibling as HTMLElement, '.name'),
       ]);
     const coffee: Transaction = { ...lunch, id: 't3', description: 'Coffee' };
+    const heading = (): string => fixture.nativeElement.querySelector('h1').textContent.trim();
 
     it('writes each day once, above its transactions', async () => {
-      await receiveMonth([pay, lunch, coffee]);
+      await receiveMonth([
+        { ...pay, transactionDate: '2026-12-28' },
+        { ...pay, id: 't4', transactionDate: '2026-12-27' },
+        lunch,
+        coffee,
+      ]);
 
       expect(days()).toEqual([
-        ['24/12/2026', ['December pay']],
-        ['01/01/2026', ['Lunch', 'Coffee']],
+        ['Hoje', ['December pay']],
+        ['Ontem', ['December pay']],
+        ['qui, 1 jan', ['Lunch', 'Coffee']],
+      ]);
+    });
+
+    it('lists what is still to come above, the nearest first, in pencil', async () => {
+      await receiveMonth([
+        { ...coffee, transactionDate: '2026-12-31' },
+        { ...lunch, transactionDate: '2026-12-29' },
+        pay,
+      ]);
+
+      expect(
+        [...fixture.nativeElement.querySelectorAll('h2')].map((part) => part.textContent),
+      ).toEqual(['Ainda a lápis', 'Já aconteceu']);
+      expect(days().map(([, names]) => names)).toEqual([['Lunch'], ['Coffee'], ['December pay']]);
+      expect(
+        [...fixture.nativeElement.querySelectorAll('app-category-icon')].map((icon) =>
+          (icon as HTMLElement).classList.contains('pencil'),
+        ),
+      ).toEqual([true, true, false]);
+    });
+
+    it('names "Já aconteceu" only to a screen reader when nothing is ahead', async () => {
+      await receiveMonth([pay]);
+
+      expect(fixture.nativeElement.querySelector('h2').className).toBe('visually-hidden');
+    });
+
+    it('has the month as the title, without the current year, and no button to add', async () => {
+      await receiveMonth([pay]);
+
+      expect(heading()).toBe('Dezembro');
+      // The tabs have the button that adds.
+      expect(fixture.nativeElement.querySelector('a[href="/transactions/new"]')).toBeNull();
+    });
+
+    it('names the year of another one in the title', async () => {
+      await receiveMonth([]);
+
+      fixture.nativeElement.querySelector('button[aria-label="Próximo mês"]').click();
+      await fixture.whenStable();
+
+      expect(heading()).toBe('Janeiro 2027');
+      expectMonth('2027-01-01', '2027-01-31').flush(pageOf([]));
+    });
+
+    it('says to add with the pencil when the month is empty', async () => {
+      await receiveMonth([]);
+
+      expect(text()).toContain('Nenhum lançamento neste mês. Para anotar, toque no lápis.');
+    });
+
+    it('has the buttons and the search below the card', async () => {
+      await receiveMonth([pay, lunch]);
+
+      const order = [...fixture.nativeElement.querySelectorAll('h1, .totals, .filters, .items')];
+      expect(order.map((part) => (part as HTMLElement).classList[0] ?? part.tagName)).toEqual([
+        'H1',
+        'totals',
+        'filters',
+        'items',
+        'items',
       ]);
     });
 
@@ -544,7 +616,7 @@ describe('TransactionsPage', () => {
 
       screen.resize(390);
       await fixture.whenStable();
-      expect(days()).toEqual([['01/01/2026', ['Lunch', 'Coffee']]]);
+      expect(days()).toEqual([['qui, 1 jan', ['Lunch', 'Coffee']]]);
     });
 
     it('opens the edit form from anywhere on the row, which has no buttons', async () => {

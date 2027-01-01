@@ -14,41 +14,54 @@
           <app-money>{{ totals().expense | currency: 'BRL' }}</app-money>
         </dd>
       </div>
-      <div [class.over]="totals().over">
-        <dt>{{ totals().over ? 'Passou' : 'Sobrou' }}{{ current() ? ' até hoje' : '' }}</dt>
-        <dd>
-          <app-money>{{ totals().left | currency: 'BRL' }}</app-money>
-        </dd>
-      </div>
+      <!-- The card of a phone, as drawn, has only the two above. -->
+      @if (!smallScreen()) {
+        <div [class.over]="totals().over">
+          <dt>{{ totals().over ? 'Passou' : 'Sobrou' }}{{ current() ? ' até hoje' : '' }}</dt>
+          <dd>
+            <app-money>{{ totals().left | currency: 'BRL' }}</app-money>
+          </dd>
+        </div>
+      }
     </dl>
   }
 </ng-template>
 
-<app-page-header heading="Lançamentos">
-  <!-- Always shown, to leave a month that is empty or did not load. -->
-  <div beside-title class="months">
-    <button mat-icon-button type="button" aria-label="Mês anterior" (click)="changeMonth(-1)">
-      <app-icon name="previous" [size]="16" />
-    </button>
-    <span class="month" aria-live="polite">{{ month() | date: 'MMMM yyyy' | titlecase }}</span>
-    <button mat-icon-button type="button" aria-label="Próximo mês" (click)="changeMonth(1)">
-      <app-icon name="next" [size]="16" />
-    </button>
-  </div>
-  <!-- On a phone they go below the top, which stays while the page scrolls. -->
-  @if (!smallScreen()) {
-    <div beside-title>
-      <ng-container *ngTemplateOutlet="summary" />
-    </div>
-  }
-  <!-- The forms keep the address of the list, to come back to it. -->
-  <a mat-flat-button class="anota" routerLink="/transactions/new" queryParamsHandling="preserve">
-    Novo lançamento
-  </a>
-</app-page-header>
+<ng-template #previous>
+  <button mat-icon-button type="button" aria-label="Mês anterior" (click)="changeMonth(-1)">
+    <app-icon name="previous" [size]="smallScreen() ? 20 : 16" />
+  </button>
+</ng-template>
+<ng-template #next>
+  <button mat-icon-button type="button" aria-label="Próximo mês" (click)="changeMonth(1)">
+    <app-icon name="next" [size]="smallScreen() ? 20 : 16" />
+  </button>
+</ng-template>
 
+<!-- The arrows are always shown, to leave a month that is empty or did not load. -->
 @if (smallScreen()) {
-  <ng-container *ngTemplateOutlet="summary" />
+  <!-- The month is the title. Adding is on the tabs. -->
+  <header class="month-top">
+    <h1 aria-live="polite">{{ month() | date: monthTitle() | titlecase }}</h1>
+    <ng-container [ngTemplateOutlet]="previous" />
+    <ng-container [ngTemplateOutlet]="next" />
+  </header>
+  <ng-container [ngTemplateOutlet]="summary" />
+} @else {
+  <app-page-header heading="Lançamentos">
+    <div beside-title class="months">
+      <ng-container [ngTemplateOutlet]="previous" />
+      <span class="month" aria-live="polite">{{ month() | date: 'MMMM yyyy' | titlecase }}</span>
+      <ng-container [ngTemplateOutlet]="next" />
+    </div>
+    <div beside-title>
+      <ng-container [ngTemplateOutlet]="summary" />
+    </div>
+    <!-- The forms keep the address of the list, to come back to it. -->
+    <a mat-flat-button class="anota" routerLink="/transactions/new" queryParamsHandling="preserve">
+      Novo lançamento
+    </a>
+  </app-page-header>
 }
 
 <!-- Always shown, so that what is looked for can be changed whatever the list says. -->
@@ -90,7 +103,10 @@
   </div>
 } @else if (rows().length === 0) {
   <div class="message">
-    <p>Nenhum lançamento neste mês. Anote em Novo lançamento.</p>
+    <p>
+      Nenhum lançamento neste mês.
+      {{ smallScreen() ? 'Para anotar, toque no lápis.' : 'Anote em Novo lançamento.' }}
+    </p>
   </div>
 } @else if (listed().length === 0) {
   <div class="message" role="status">
@@ -99,37 +115,17 @@
     <button mat-button type="button" (click)="clearSearch(); box.focus()">Limpar busca</button>
   </div>
 } @else if (smallScreen()) {
-  <!-- The day is written once, above what happened in it. -->
-  @for (day of days(); track day.date) {
-    <h2 class="day">{{ day.date | date }}</h2>
-    <!-- role: Safari stops calling it a list once the bullets are gone. -->
-    <ul class="items" role="list">
-      @for (row of day.rows; track row.id) {
-        <li>
-          <!-- The whole row opens the form, which is where a phone deletes. -->
-          <a
-            class="row"
-            [routerLink]="['/transactions', row.id, 'edit']"
-            queryParamsHandling="preserve"
-          >
-            <div class="main">
-              <span class="name">{{ row.description }}</span>
-              <span class="value">
-                <!-- Only what comes in stands out, as spending is the usual. Its sign says the
-                     same as its color, for who cannot tell the colors apart. -->
-                <span [class]="row.type === 'INCOME' ? 'income' : 'expense'">
-                  {{ row.type === 'INCOME' ? '+' : '' }}{{ row.amount | currency: 'BRL' }}
-                </span>
-              </span>
-            </div>
-            <div class="details">
-              <span><span class="visually-hidden">Categoria:</span> {{ row.categoryName }}</span>
-              <span><span class="visually-hidden">Conta:</span> {{ row.accountName }}</span>
-            </div>
-          </a>
-        </li>
-      }
-    </ul>
+  @if (upcoming().length > 0) {
+    <h2 class="part">Ainda a lápis</h2>
+    <ng-container
+      [ngTemplateOutlet]="cards"
+      [ngTemplateOutletContext]="{ $implicit: daysAhead() }"
+    />
+  }
+  @if (happened().length > 0) {
+    <!-- Said only to a screen reader when there is nothing to tell it apart from. -->
+    <h2 [class]="upcoming().length > 0 ? 'part' : 'visually-hidden'">Já aconteceu</h2>
+    <ng-container [ngTemplateOutlet]="cards" [ngTemplateOutletContext]="{ $implicit: days() }" />
   }
 } @else {
   @if (upcoming().length > 0) {
@@ -204,10 +200,10 @@
       <ng-container matColumnDef="amount">
         <th mat-header-cell *matHeaderCellDef class="number">Valor</th>
         <td mat-cell *matCellDef="let row" class="number">
-          <!-- As on a phone: only what comes in stands out, with its sign. -->
-          <span [class]="row.type === 'INCOME' ? 'income' : 'expense'">
-            {{ row.type === 'INCOME' ? '+ ' : '' }}{{ row.amount | number: '1.2-2' }}
-          </span>
+          <ng-container
+            [ngTemplateOutlet]="amount"
+            [ngTemplateOutletContext]="{ $implicit: row }"
+          />
         </td>
       </ng-container>
 
@@ -238,4 +234,48 @@
       <tr mat-row *matRowDef="let row; columns: shown"></tr>
     </table>
   </div>
+</ng-template>
+
+<!-- The days of a phone, each with a card of its own. The whole row opens the form, which is where a
+     phone deletes. -->
+<ng-template #cards let-days>
+  @for (day of days; track day.date) {
+    <h3 class="day">{{ day.label }}</h3>
+    <!-- role: Safari stops calling it a list once the bullets are gone. -->
+    <ul class="items" role="list">
+      @for (row of day.rows; track row.id) {
+        <li>
+          <a
+            class="row"
+            [routerLink]="['/transactions', row.id, 'edit']"
+            queryParamsHandling="preserve"
+          >
+            <app-category-icon [category]="row.look" [pencil]="row.ahead" />
+            <span class="what-and-where">
+              <span class="name">{{ row.description }}</span>
+              <!-- The drawing says the category only to who sees it. -->
+              <span class="visually-hidden">Categoria: {{ row.categoryName }}</span>
+              <span class="account">
+                <span class="visually-hidden">Conta:</span> {{ row.accountName }}
+              </span>
+            </span>
+            <span class="value">
+              <ng-container
+                [ngTemplateOutlet]="amount"
+                [ngTemplateOutletContext]="{ $implicit: row }"
+              />
+            </span>
+          </a>
+        </li>
+      }
+    </ul>
+  }
+</ng-template>
+
+<!-- Only what comes in stands out, as spending is the usual. Its sign says the same as its color,
+     for who cannot tell the colors apart. -->
+<ng-template #amount let-row>
+  <span [class]="row.type === 'INCOME' ? 'income' : 'expense'">
+    {{ row.type === 'INCOME' ? '+ ' : '' }}{{ row.amount | number: '1.2-2' }}
+  </span>
 </ng-template>

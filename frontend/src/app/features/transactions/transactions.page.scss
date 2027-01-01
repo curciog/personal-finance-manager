@@ -1,16 +1,33 @@
 @use '@angular/material' as mat;
-@use '../../shared/item-list';
 
-// Beside the title, leaving the button to add at the other end. A row of their own on a phone,
-// where they do not fit there.
+// Beside the title, leaving the button to add at the other end.
 .months {
   display: flex;
   align-items: center;
   margin-right: auto;
+}
 
-  @media (max-width: 768px) {
-    order: 1;
-    width: 100%;
+// The top of a phone, as drawn: the month, and the arrows at the other end.
+.month-top {
+  display: flex;
+  align-items: center;
+  padding: calc(16px + env(safe-area-inset-top)) 0 12px;
+  --mat-icon-button-icon-color: var(--tinta);
+
+  h1 {
+    flex: 1;
+    margin: 0;
+    font-family: var(--titulo);
+    font-size: 1.875rem;
+    font-weight: 700;
+    line-height: 1.2;
+    letter-spacing: -0.015em;
+  }
+
+  button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
   }
 }
 
@@ -75,6 +92,10 @@
   app-icon {
     margin: 0 8px 0 12px;
   }
+
+  @media (max-width: 768px) {
+    flex-basis: 100%;
+  }
 }
 
 .totals {
@@ -100,8 +121,18 @@
     color: var(--erro);
   }
 
+  // A sheet with the two side by side, one below the other when large values do not fit.
   @media (max-width: 768px) {
-    margin-bottom: var(--app-section-gap);
+    gap: 12px;
+    margin-bottom: 16px;
+    padding: 18px;
+    border-radius: var(--app-card-radius);
+    background: var(--folha);
+    box-shadow: var(--sombra);
+
+    > div {
+      flex: 1;
+    }
   }
 }
 
@@ -114,16 +145,30 @@
   text-align: center;
 }
 
-// The link takes the whole row, from one side of the screen to the other, to be an easy target.
-.items > li {
-  padding: 0;
+// A sheet for each day.
+.items {
+  margin: 0 0 18px;
+  padding: 4px 16px;
+  list-style: none;
+  border-radius: var(--app-card-radius);
+  background: var(--folha);
+  box-shadow: var(--sombra);
+}
+
+// The link takes the whole row, from one side of the sheet to the other, to be an easy target.
+.items > li + li {
+  border-top: 1px solid var(--linha);
 }
 
 .row {
-  display: block;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 58px;
   margin: 0 -16px;
   padding: 8px 16px;
   color: inherit;
+  font-size: 1rem;
   text-decoration: none;
 
   &:active {
@@ -133,18 +178,50 @@
   &:focus-visible {
     outline: 2px solid var(--azul);
     outline-offset: -2px;
+    border-radius: 12px;
   }
 }
 
-// Above the rows of a day on a small screen, smaller than what it gathers.
-.day {
-  margin: 0;
-  padding: 16px 0 6px;
-  border-bottom: 1px solid var(--mat-sys-outline-variant);
-  color: var(--tinta-2);
-  font-size: 0.8125rem;
+// The description and, below it, the account.
+.what-and-where {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  overflow-wrap: anywhere;
+
+  .name {
+    font-weight: 600;
+  }
+
+  .account {
+    color: var(--tinta-2);
+    font-size: 0.8125rem;
+    line-height: 18px;
+  }
+}
+
+.value {
   font-weight: 600;
-  line-height: 18px;
+  white-space: nowrap;
+}
+
+// Above the cards of a day.
+.day {
+  margin: 0 4px 8px;
+  color: var(--tinta-2);
+  font-size: 0.875rem;
+  font-weight: 600;
+  line-height: 20px;
+}
+
+// Tells apart, on a phone, what is still to come from what happened.
+.part {
+  margin: 0 4px 12px;
+  font-family: var(--titulo);
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 24px;
 }
 
 // The table is as wide as the room for it, so that Edit and Delete are always in sight. Only an amount

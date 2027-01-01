@@ -55,6 +55,20 @@ function plain(text: string): string {
     .toLowerCase();
 }
 
+// The rows of each day, for the cards of a small screen. Those of a day come together.
+function byDay(rows: Row[]) {
+  const days: { date: string; label: string; rows: Row[] }[] = [];
+  for (const row of rows) {
+    const last = days.at(-1);
+    if (last?.date === row.transactionDate) {
+      last.rows.push(row);
+    } else {
+      days.push({ date: row.transactionDate, label: row.day, rows: [row] });
+    }
+  }
+  return days;
+}
+
 // For the names in the table.
 interface Lists {
   accounts: Account[];
@@ -130,6 +144,12 @@ export class TransactionsPage {
       .filter((row) => row.ahead)
       .reverse(),
   );
+  readonly days = computed(() => byDay(this.happened()));
+  readonly daysAhead = computed(() => byDay(this.upcoming()));
+  // The title of a small screen, which names the year only when it is another one.
+  readonly monthTitle = computed(() =>
+    this.month().slice(0, 4) === currentMonth().slice(0, 4) ? 'MMMM' : 'MMMM yyyy',
+  );
   readonly monthEnd = computed(() => monthDays(this.month()).to);
   // What came in, was spent and is left up to today, as Resumo counts it: of the whole month,
   // whatever is listed. Summed in whole cents, which add up exactly.
@@ -150,20 +170,6 @@ export class TransactionsPage {
   });
   // Whether the totals stop today, in the middle of the month.
   readonly current = computed(() => this.month() === currentMonth());
-  // The rows of each day, for the list of a small screen. The API sends the newest first, so the
-  // ones of a day come together.
-  readonly days = computed(() => {
-    const days: { date: string; rows: Row[] }[] = [];
-    for (const row of this.listed()) {
-      const last = days.at(-1);
-      if (last?.date === row.transactionDate) {
-        last.rows.push(row);
-      } else {
-        days.push({ date: row.transactionDate, rows: [row] });
-      }
-    }
-    return days;
-  });
   // Ids of the transactions being deleted, so only their buttons are disabled.
   readonly deleting = signal<ReadonlySet<string>>(new Set());
 

@@ -175,7 +175,7 @@ describe('going from the transaction list to the form and back', () => {
     expect(location.path()).toBe(november);
   });
 
-  it.each(['.name', '.value', '.details span'])(
+  it.each(['.name', '.value', '.account'])(
     'opens the form from a touch on the %s of a row, on a phone',
     async (part) => {
       screen.resize(390);
@@ -249,7 +249,10 @@ describe('going from the transaction list to the form and back', () => {
         fixture.nativeElement.querySelector(selector);
       expect((found('input[type=search]') as HTMLInputElement).value).toBe('lun');
       expect(found('[aria-pressed=true]').textContent!.trim()).toBe('Saídas');
-      expect(found('.month').textContent!.trim()).toBe('Novembro 2026');
+      // The title of a phone leaves the current year out.
+      expect(found(table ? '.month' : 'h1').textContent!.trim()).toBe(
+        table ? 'Novembro 2026' : 'Novembro',
+      );
       expect(location.path()).toBe(november);
     },
   );
