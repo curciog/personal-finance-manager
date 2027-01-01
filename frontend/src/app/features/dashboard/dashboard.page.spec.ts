@@ -148,15 +148,35 @@ describe('DashboardPage', () => {
     expect(amount('Sobrou').classList).not.toContain('negative');
   });
 
-  it('shows a spinner while loading', async () => {
+  const find = (selector: string): HTMLElement | null =>
+    fixture.nativeElement.querySelector(selector);
+
+  it('shows on the first load the stone with the pencil, and gray bars for the cards', async () => {
     fixture.detectChanges();
 
-    expect(fixture.nativeElement.querySelector('mat-spinner')).not.toBeNull();
+    expect(find('[role=status]')!.getAttribute('aria-label')).toBe('Carregando suas contas');
+    expect(find('app-stone .scribble .passeia')).not.toBeNull();
+    expect(find('app-stone .words')!.getAttribute('aria-label')).toBe('Só um instante');
+    expect(find('.cards[aria-hidden=true] .bone')).not.toBeNull();
+    expect(find('h1')!.textContent).toBe('Resumo');
+    expect(text()).toContain('Buscando suas contas');
+    expect(find('mat-spinner')).toBeNull();
     expect(totals()).toEqual([]);
 
     await receive();
 
-    expect(fixture.nativeElement.querySelector('mat-spinner')).toBeNull();
+    expect(find('app-dashboard-loading')).toBeNull();
+  });
+
+  it('shows only a spinner, with the page in place, while another month loads', async () => {
+    await receive();
+
+    click('Mês anterior');
+
+    expect(find('mat-spinner')).not.toBeNull();
+    expect(find('app-stone')).toBeNull();
+    expect(monthName()).toBe('Novembro 2026');
+    await receiveMonth('2026-11');
   });
 
   it('shows an error, without totals, and loads again on Try again', async () => {
@@ -423,19 +443,21 @@ describe('DashboardPage', () => {
       expect(monthButton('Próximo mês').disabled).toBe(false);
     });
 
-    it('keeps the buttons on screen, disabled, while no month is known', async () => {
+    it('keeps the buttons on screen, disabled, after a first load that failed', async () => {
       const buttons = (): (boolean | undefined)[] => [
         monthButton('Mês anterior')?.disabled,
         monthButton('Próximo mês')?.disabled,
       ];
-      fixture.detectChanges();
+      await failFirst();
       expect(buttons()).toEqual([true, true]);
       expect(monthName()).toBe('');
 
-      await failFirst();
-      expect(buttons()).toEqual([true, true]);
-
       fixture.nativeElement.querySelector('[role=alert] button').click();
+      fixture.detectChanges();
+      // Trying again is not a first load: the page stays.
+      expect(find('app-dashboard-loading')).toBeNull();
+      expect(find('mat-spinner')).not.toBeNull();
+
       await receive();
       expect(buttons()).toEqual([false, true]);
       expect(monthName()).toBe('Dezembro 2026');

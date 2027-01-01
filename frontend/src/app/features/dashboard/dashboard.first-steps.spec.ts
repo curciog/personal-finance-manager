@@ -120,7 +120,7 @@ describe('DashboardPage for someone who is starting', () => {
   });
 
   it('shows neither zeros nor a welcome before the answer', () => {
-    expect(find('mat-spinner')).not.toBeNull();
+    expect(find('app-dashboard-loading')).not.toBeNull();
     expect(text()).not.toContain('R$');
     expect(text()).not.toContain(welcome);
     expect(find('app-recent-transactions-card')).toBeNull();

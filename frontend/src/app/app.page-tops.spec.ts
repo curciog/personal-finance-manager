@@ -141,12 +141,26 @@ describe('the top of the pages', () => {
     'stays at the top of %s while the page scrolls',
     async (url) => {
       await open(url);
+      // Resumo has its top once it arrives.
+      if (url === '/') {
+        (await request('/api/v1/dashboard')).flush(month);
+      }
       await vi.waitFor(() => expect(find('main header.top')).not.toBeNull());
 
       const style = getComputedStyle(find('main header')!);
       expect([style.position, style.top]).toEqual(['sticky', '0px']);
     },
   );
+
+  it('has while Resumo loads the stone on top of the screen, and the way to Ajustes', async () => {
+    await open('/');
+
+    await vi.waitFor(() =>
+      expect(find('main app-dashboard-loading > [role=status]:first-child')).not.toBeNull(),
+    );
+    expect(find('main header')).toBeNull();
+    expect(find('main a[aria-label="Ajustes"]')!.textContent!.trim()).toBe('A');
+  });
 
   it('gives way on the first visit to the stone, which opens the screen', async () => {
     await open('/');
@@ -290,6 +304,7 @@ describe('the top of the pages', () => {
 
   it('draws on a wider screen the arrows of the month at the size of its other icons', async () => {
     await open('/', 769);
+    (await request('/api/v1/dashboard')).flush(month);
     await vi.waitFor(() => expect(all('main header button').length).toBe(2));
 
     expect(all('main header button').map(drawing)).toEqual([

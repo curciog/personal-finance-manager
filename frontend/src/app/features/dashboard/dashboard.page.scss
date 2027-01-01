@@ -118,7 +118,8 @@ dt,
     grid-template-columns: 1fr;
   }
 
-  // Over the stone of the first visit, where the focus in blue would not be seen.
+  // Over the stone of the loading and of the first visit, where the focus in blue would not be seen.
+  app-dashboard-loading .settings,
   app-first-account .settings {
     position: absolute;
     top: calc(env(safe-area-inset-top) + 4px);

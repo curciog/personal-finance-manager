@@ -1,9 +1,18 @@
-@if (missing() === 'account') {
+<!-- On a phone, the way to Ajustes, which the tabs do not have. -->
+<ng-template #settings>
+  @if (smallScreen()) {
+    <a class="settings" routerLink="/accounts" aria-label="Ajustes"><app-initial /></a>
+  }
+</ng-template>
+
+<!-- Only on the first load: on another month, and on trying again, the page stays, with a spinner. -->
+@if (missing() === 'unknown') {
+  <app-dashboard-loading>
+    <ng-container *ngTemplateOutlet="settings" />
+  </app-dashboard-loading>
+} @else if (missing() === 'account') {
   <app-first-account (created)="accountCreated()">
-    <!-- On a phone, the way to Ajustes, which the tabs do not have. -->
-    @if (smallScreen()) {
-      <a class="settings" routerLink="/accounts" aria-label="Ajustes"><app-initial /></a>
-    }
+    <ng-container *ngTemplateOutlet="settings" />
   </app-first-account>
 } @else {
   <app-page-header heading="Resumo">
@@ -30,10 +39,7 @@
         <app-icon name="next" [size]="smallScreen() ? 20 : 16" />
       </button>
     </div>
-    <!-- On a phone, the way to Ajustes, which the tabs do not have. -->
-    @if (smallScreen()) {
-      <a class="settings" routerLink="/accounts" aria-label="Ajustes"><app-initial /></a>
-    }
+    <ng-container *ngTemplateOutlet="settings" />
   </app-page-header>
 
   <!-- Before the totals: on a phone they would push it out of the screen, leaving only zeros. -->

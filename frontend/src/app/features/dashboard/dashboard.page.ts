@@ -1,4 +1,4 @@
-import { CurrencyPipe, DatePipe, TitleCasePipe } from '@angular/common';
+import { CurrencyPipe, DatePipe, NgTemplateOutlet, TitleCasePipe } from '@angular/common';
 import {
   afterNextRender,
   Component,
@@ -13,6 +13,7 @@ import { MatCardModule } from '@angular/material/card';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { RouterLink } from '@angular/router';
 import { Subscription } from 'rxjs';
+import { DashboardLoadingComponent } from './dashboard-loading.component';
 import { Dashboard, DashboardService } from './dashboard.service';
 import { ExpensesByCategoryCard } from './expenses-by-category.card';
 import { FirstAccountComponent } from './first-account.component';
@@ -39,6 +40,8 @@ type Missing = 'account' | 'transaction' | 'nothing';
   selector: 'app-dashboard-page',
   imports: [
     PageHeaderComponent,
+    DashboardLoadingComponent,
+    NgTemplateOutlet,
     CurrencyPipe,
     DatePipe,
     TitleCasePipe,

@@ -12,6 +12,7 @@
   --tinta-2: #b3ac9f;
   --linha: #35322d;
   --linha-2: #504b43;
+  --osso: #47423b;
   --azul: #9ccefc;
   --azul-forte: #bfe0ff;
   --azul-claro: #2a3678;
@@ -66,6 +67,7 @@
   --tinta-2: #585c70;
   --linha: #e8e6de;
   --linha-2: #d5d2c7;
+  --osso: color-mix(in srgb, var(--tinta) 9%, transparent);
   --azul: #2438a8;
   --azul-forte: #1a2a85;
   --azul-claro: #e6eafc;
