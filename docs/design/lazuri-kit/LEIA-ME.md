@@ -113,4 +113,3 @@ Fontes: **Gabarito** nos títulos e valores grandes, **Figtree** no resto, as du
 ## A conferir no código
 - Se os valores de cor e ícone que a API guarda nas categorias servem para o conjunto novo, e o que fazer com as categorias que já existem.
 - Se a busca por texto em Lançamentos já tem suporte no servidor. O guia previa para depois.
-
