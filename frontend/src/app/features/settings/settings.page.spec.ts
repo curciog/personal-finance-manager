@@ -4,6 +4,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { provideRouter, Router } from '@angular/router';
 import { AuthService } from '../../core/auth/auth.service';
+import { chooseTheme } from '../../core/theme';
 import { fakeScreen } from '../../shared/screen.fake';
 import { SettingsPage } from './settings.page';
 
@@ -296,6 +297,16 @@ describe('SettingsPage', () => {
       const checked = again.nativeElement.querySelector('[type=radio]:checked') as HTMLInputElement;
 
       expect(checked.value).toBe('escuro');
+    });
+
+    it('moves the check when the theme is changed elsewhere, as by the button of the menu', async () => {
+      const checked = (): boolean[] => radios().map((radio) => radio.checked);
+
+      chooseTheme('escuro');
+      await vi.waitFor(() => expect(checked()).toEqual([false, false, true]));
+
+      chooseTheme('claro');
+      await vi.waitFor(() => expect(checked()).toEqual([false, true, false]));
     });
   });
 
