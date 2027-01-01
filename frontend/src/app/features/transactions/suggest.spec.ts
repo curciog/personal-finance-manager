@@ -62,6 +62,7 @@ describe('suggest', () => {
     ['2 lanches', 'food'],
     ['Combustível', 'ride'],
     ['Uber', 'ride'],
+    ['99 corrida', 'ride'],
     ['Conta de luz', 'home'],
     ['Presente da Luzia', null],
     ['Gastei à toa', null],
