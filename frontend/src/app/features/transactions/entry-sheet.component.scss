@@ -37,15 +37,20 @@ input {
   }
 }
 
+// What is left over the keys. Only the sentence scrolls when it does not fit, to keep them and
+// "Anotar" in place.
 .middle {
   display: flex;
-  flex: 1 0 auto;
-  align-items: center;
+  flex: 1 1 0;
+  flex-direction: column;
+  min-height: 88px;
+  overflow-y: auto;
   padding: 0 20px;
 }
 
+// In the middle by its margins, which unlike align-items never cut its top off.
 .sentence {
-  margin: 0;
+  margin: auto 0;
   color: var(--tinta-2);
   font: 600 31px/56px var(--titulo);
   letter-spacing: -0.02em;
@@ -173,5 +178,58 @@ input {
     height: 54px;
     border-radius: 18px;
     font-size: 17px;
+  }
+}
+
+// A short phone, such as 360 x 640: less air, smaller letters and keys.
+@media (max-height: 699px) {
+  .top {
+    padding-top: 4px;
+  }
+
+  .sentence {
+    font-size: 26px;
+    line-height: 44px;
+
+    .amount {
+      font-size: 36px;
+    }
+  }
+
+  .what {
+    margin-bottom: 4px;
+  }
+
+  .options {
+    padding-bottom: 8px;
+  }
+
+  .keys button {
+    height: 48px;
+  }
+
+  .bottom {
+    padding-top: 8px;
+    padding-bottom: calc(10px + env(safe-area-inset-bottom));
+
+    button {
+      height: 48px;
+    }
+  }
+}
+
+// Shorter still, such as 320 x 568. Nothing tapped goes under 44px.
+@media (max-height: 599px) {
+  .sentence {
+    font-size: 23px;
+    line-height: 38px;
+
+    .amount {
+      font-size: 30px;
+    }
+  }
+
+  .keys button {
+    height: 44px;
   }
 }
