@@ -21,8 +21,6 @@
     "@angular/router": "^22.3.0",
     "@fontsource-variable/figtree": "^6.0.0",
     "@fontsource-variable/gabarito": "^6.0.0",
-    "@fontsource/reenie-beanie": "^6.0.0",
-    "chart.js": "^4.6.4",
     "rxjs": "~7.8.0",
     "tslib": "^2.3.0"
   },

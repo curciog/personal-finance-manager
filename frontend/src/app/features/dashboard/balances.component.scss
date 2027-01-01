@@ -1,0 +1,120 @@
+// The .heroi of the kit: the balances on the left, and what comes inside on the right.
+:host {
+  display: block;
+}
+
+app-stone {
+  display: grid;
+  grid-template-columns: minmax(300px, 4fr) minmax(0, 7fr);
+  align-items: center;
+  gap: 24px 48px;
+  padding: 32px;
+}
+
+h2,
+p {
+  margin: 0;
+}
+
+h2 {
+  font-size: 16px;
+  font-weight: 600;
+}
+
+// One line, as large as in the kit or as small as the column asks for. The paragraph is what cqi
+// measures, and the value inside it takes the size.
+.total {
+  margin-top: 6px;
+  container-type: inline-size;
+
+  app-money {
+    display: block;
+    font-family: var(--titulo);
+    // Without --ems, the dots of the hidden value, which are about 3 letter sizes wide.
+    font-size: min(var(--largest, 64px), 100cqi / var(--ems, 3));
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    line-height: 1.1;
+    letter-spacing: -0.03em;
+    white-space: nowrap;
+  }
+
+  small {
+    font-size: 0.48em;
+    letter-spacing: -0.01em;
+  }
+}
+
+// Narrow, so that each balance stays close to its name.
+dl,
+.failure {
+  max-width: 383px;
+  margin: 20px 0 0;
+  padding-top: 16px;
+  border-top: 1px solid color-mix(in srgb, var(--sobre-pedra) 22%, transparent);
+}
+
+dl {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 7px 16px;
+
+  &:empty {
+    display: none;
+  }
+}
+
+dt {
+  color: var(--tinta-2);
+  overflow-wrap: anywhere;
+}
+
+dd {
+  margin: 0;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+a,
+button {
+  display: inline-flex;
+  align-items: center;
+  // Room for a finger.
+  min-height: 44px;
+  color: var(--sobre-pedra);
+  font: inherit;
+  font-weight: 600;
+}
+
+a {
+  margin-bottom: -12px;
+}
+
+button {
+  padding: 0;
+  border: 0;
+  background: none;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+// No room for the two side by side.
+@media (max-width: 900px) {
+  app-stone {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+// The stone opens the screen, from one side to the other: the margins undo the padding that the
+// shell gives the page of a phone.
+@media (max-width: 768px) {
+  app-stone {
+    margin: 0 -16px;
+    padding: calc(12px + env(safe-area-inset-top)) 20px 24px;
+    border-radius: 0 0 32px 32px;
+  }
+
+  .total {
+    --largest: 54px;
+  }
+}

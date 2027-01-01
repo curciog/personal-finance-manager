@@ -1,0 +1,2 @@
+Código das telas, para consulta de medidas, textos, desenhos em SVG e contas. Não roda sozinho: as telas clicáveis estão no link do LEIA-ME principal.
+Main = computador, Celular = celular, Entrar = entrada e senha, dados.js = dados de exemplo e as contas do Livre, da fatura e do orçamento.

@@ -1,0 +1,90 @@
+// The .heroi of the kit: the words beside the form, on the stone. Stays after login.page.scss.
+:host {
+  display: block;
+  position: relative;
+  // The colors of a sheet, kept from before the stone changes them.
+  --sheet-azul: var(--azul);
+  --sheet-tinta-2: var(--tinta-2);
+}
+
+app-stone {
+  display: grid;
+  grid-template-columns: minmax(300px, 4fr) minmax(0, 7fr);
+  align-items: center;
+  gap: 24px;
+  box-sizing: border-box;
+  min-height: 420px;
+  padding: 48px;
+}
+
+.slogan {
+  margin: 0;
+  font-family: var(--titulo);
+  font-size: 44px;
+  font-weight: 700;
+  line-height: 48px;
+  letter-spacing: -0.03em;
+  text-wrap: balance;
+}
+
+.words p {
+  max-width: 360px;
+  margin-top: 14px;
+  color: var(--tinta-2);
+  font-size: 17px;
+  line-height: 26px;
+}
+
+.sheet {
+  box-sizing: border-box;
+  // As on the sign-in screens. Smaller than 16px, an iPhone zooms in on the field with the focus.
+  font-size: max(16px, 1rem);
+  justify-self: center;
+  max-width: 420px;
+  padding: 28px 28px 24px;
+  border-radius: var(--app-card-radius);
+  background: var(--folha);
+  box-shadow: var(--sombra);
+  color: var(--tinta);
+  --azul: var(--sheet-azul);
+  --tinta-2: var(--sheet-tinta-2);
+}
+
+// No room for the two side by side.
+@media (max-width: 900px) {
+  app-stone {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 32px;
+  }
+}
+
+// The stone opens the screen, from one side to the other: the margins undo the padding that the
+// shell gives the page of a phone. The form is on the screen itself, without a sheet.
+@media (max-width: 768px) {
+  app-stone {
+    margin: 0 -16px;
+    // Clear of the initial of the name, at the top right.
+    padding: calc(56px + env(safe-area-inset-top)) 20px 32px;
+    min-height: 0;
+    border-radius: 0 0 32px 32px;
+  }
+
+  .slogan {
+    font-size: 36px;
+    line-height: 40px;
+  }
+
+  .words p {
+    margin-top: 12px;
+    font-size: inherit;
+    line-height: 24px;
+  }
+
+  .sheet {
+    max-width: none;
+    padding: 24px 4px 0;
+    border-radius: 0;
+    background: none;
+    box-shadow: none;
+  }
+}

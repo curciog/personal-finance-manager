@@ -1,94 +1,137 @@
-@if (missing() === 'account') {
-  <!-- Without an account there would only be zeros. -->
-  <div class="first-visit">
-    <div class="pink">
-      <app-first-account-drawing />
-    </div>
-    <h1>Tudo começa por uma conta</h1>
-    <p>Ela pode ser o banco que você mais usa ou o dinheiro da carteira.</p>
-    <a mat-flat-button routerLink="/accounts/new">Adicionar conta</a>
-  </div>
-} @else {
-  <app-page-header heading="Resumo">
-    <!-- Always on screen. Until the API names the current month there is none to move from. -->
-    <div class="months">
-      <button
-        mat-icon-button
-        type="button"
-        aria-label="Mês anterior"
-        [disabled]="!month()"
-        (click)="changeMonth(-1)"
-      >
-        <app-icon name="previous" [size]="smallScreen() ? 20 : 16" />
-      </button>
-      <span class="month" aria-live="polite">{{ month() | date: 'MMMM yyyy' | titlecase }}</span>
-      <!-- The months ahead would come with zeros. -->
-      <button
-        mat-icon-button
-        type="button"
-        aria-label="Próximo mês"
-        [disabled]="month() === currentMonth()"
-        (click)="changeMonth(1)"
-      >
-        <app-icon name="next" [size]="smallScreen() ? 20 : 16" />
-      </button>
-    </div>
-  </app-page-header>
+<!-- On a phone, the way to Ajustes, which the tabs do not have. -->
+<ng-template #settings>
+  @if (smallScreen()) {
+    <a class="settings" routerLink="/accounts" aria-label="Ajustes"><app-initial /></a>
+  }
+</ng-template>
 
-  <!-- Before the totals: on a phone they would push it out of the screen, leaving only zeros. -->
+<ng-template #invite>
   @if (missing() === 'transaction') {
-    <mat-card appearance="outlined" class="invite">
+    <mat-card class="invite">
       <mat-card-content>
         <p>
           Nenhum lançamento ainda. Anote o que entra e o que sai para ver para onde o dinheiro vai.
         </p>
-        <a mat-flat-button routerLink="/transactions/new">Anotar o primeiro lançamento</a>
+        <a mat-flat-button class="anota" routerLink="/transactions/new"
+          >Anotar o primeiro lançamento</a
+        >
       </mat-card-content>
     </mat-card>
   }
+</ng-template>
 
-  @if (status() === 'loading') {
+<!-- Only on the first load: on another month, and on trying again, the page stays. -->
+@if (missing() === 'unknown') {
+  <app-dashboard-loading>
+    <ng-container *ngTemplateOutlet="settings" />
+  </app-dashboard-loading>
+} @else if (missing() === 'account') {
+  <app-first-account (created)="accountCreated()">
+    <ng-container *ngTemplateOutlet="settings" />
+  </app-first-account>
+} @else {
+  <!-- On a phone the stone opens the screen, and only a screen reader needs the title. Without a
+       stone, as when the first load fails, the top of the page stays. -->
+  @if (smallScreen() && dashboard()?.hasAccounts) {
+    <h1 class="visually-hidden">Resumo</h1>
+  } @else {
+    <app-page-header heading="Resumo" [subtitle]="smallScreen() ? '' : today">
+      <app-hide-values-button />
+      <ng-container *ngTemplateOutlet="settings" />
+    </app-page-header>
+  }
+
+  <!-- Before the stone on a computer. On a phone the stone opens the screen. -->
+  @if (!smallScreen()) {
+    <ng-container *ngTemplateOutlet="invite" />
+  }
+
+  <!-- The balance is of today, whatever the month. Not with an answer from before the first
+       account, which says zero. -->
+  @if (dashboard()?.hasAccounts) {
+    <app-balances [total]="dashboard()!.totalBalance">
+      @if (smallScreen()) {
+        <div class="top-row">
+          <span class="today">{{ today }}</span>
+          <app-hide-values-button />
+          <ng-container *ngTemplateOutlet="settings" />
+        </div>
+      }
+
+      <div class="month-side">
+        <div class="months">
+          <button mat-icon-button type="button" aria-label="Mês anterior" (click)="changeMonth(-1)">
+            <app-icon name="previous" [size]="smallScreen() ? 20 : 16" />
+          </button>
+          <span class="month" aria-live="polite">{{
+            month() | date: 'MMMM yyyy' | titlecase
+          }}</span>
+          <!-- The months ahead would come with zeros. -->
+          <button
+            mat-icon-button
+            type="button"
+            aria-label="Próximo mês"
+            [disabled]="month() === currentMonth()"
+            (click)="changeMonth(1)"
+          >
+            <app-icon name="next" [size]="smallScreen() ? 20 : 16" />
+          </button>
+        </div>
+
+        <!-- While another month loads, those of the last one stay, faded, under their own name.
+             When it fails they go, not to pass for those of the month asked for. -->
+        @if (status() !== 'error') {
+          <app-month-bars
+            [class.stale]="status() === 'loading'"
+            [attr.aria-busy]="status() === 'loading'"
+            [totals]="dashboard()!"
+            [current]="dashboard()!.month === currentMonth()"
+          />
+        }
+      </div>
+    </app-balances>
+  }
+
+  @if (smallScreen()) {
+    <ng-container *ngTemplateOutlet="invite" />
+  }
+
+  @if (status() === 'loading' && !dashboard()?.hasAccounts) {
     <div class="message">
       <mat-spinner diameter="40" aria-label="Carregando o resumo" />
     </div>
   } @else if (status() === 'error') {
-    <div class="message" role="alert">
-      <p>O resumo não carregou.</p>
-      <button mat-flat-button type="button" (click)="load()">Tentar de novo</button>
-    </div>
-  } @else if (dashboard(); as data) {
-    <dl class="totals">
-      <div>
-        <dt>Saldo hoje</dt>
-        <dd class="amount">{{ data.totalBalance | currency: 'BRL' }}</dd>
-        <!-- The API gives the balance of today, whatever the month of the other totals. -->
-        <dd class="hint">Somando as contas</dd>
-      </div>
-      <div>
-        <dt>Entrou</dt>
-        <dd class="amount income">{{ data.income | currency: 'BRL' }}</dd>
-      </div>
-      <div>
-        <dt>Gastou</dt>
-        <dd class="amount">{{ data.expense | currency: 'BRL' }}</dd>
-      </div>
-      <div>
-        <dt>Sobrou</dt>
-        <dd class="amount" [class.negative]="data.result < 0">
-          {{ data.result | currency: 'BRL' }}
-        </dd>
-      </div>
-    </dl>
-
-    @if (missing() === 'nothing') {
-      <div class="charts">
-        <app-expenses-by-category-card [expenses]="data.expensesByCategory" />
-        <app-monthly-totals-card [totals]="data.monthlyTotals" />
-      </div>
-    }
+    <app-load-failure (retry)="load()" />
   }
 
   @if (missing() === 'nothing') {
-    <app-recent-transactions-card />
+    <!-- On a phone, what is looked for the most comes first. -->
+    @if (smallScreen()) {
+      <app-recent-transactions-card />
+    }
+    @let data = status() === 'error' ? null : dashboard();
+    <!-- On a computer, where the money went beside the latest transactions. -->
+    <div class="pair">
+      @if (data) {
+        <app-expenses-by-category-card
+          [class.stale]="status() === 'loading'"
+          [attr.aria-busy]="status() === 'loading'"
+          [expenses]="data.expensesByCategory"
+          [month]="data.month"
+          [current]="data.month === currentMonth()"
+        />
+      }
+      @if (!smallScreen()) {
+        <app-recent-transactions-card />
+      }
+    </div>
+    @if (data) {
+      <app-monthly-totals-card
+        [class.stale]="status() === 'loading'"
+        [attr.aria-busy]="status() === 'loading'"
+        [totals]="data.monthlyTotals"
+        [month]="data.month"
+      />
+    }
   }
 }

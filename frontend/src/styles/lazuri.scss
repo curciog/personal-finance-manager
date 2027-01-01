@@ -1,0 +1,148 @@
+// Lazuri: the color and font variables, with the names and values of lazuri.css of the kit.
+// The theme follows the system. data-tema="claro" or "escuro" on <html> forces one of them.
+
+// The values of the dark theme, written once for the dark of the system and the chosen one.
+@mixin escuro {
+  color-scheme: dark;
+
+  --fundo: #1a1817;
+  --folha: #272422;
+  --folha-2: #302c29;
+  --tinta: #f5f0e6;
+  --tinta-2: #b3ac9f;
+  --linha: #35322d;
+  --linha-2: #504b43;
+  --osso: #47423b;
+  --azul: #9ccefc;
+  --azul-forte: #bfe0ff;
+  --azul-claro: #2a3678;
+  --borracha: #9ccefc;
+  --acao: #f3cd6b;
+  --acao-forte: #f9dd95;
+  --lapis-logo: #f3cd6b;
+  --lapis-pedra: #f8dc92;
+  --forma-1: #d5ebff;
+  --forma-2: #7dbbf2;
+  --roda: #f3cd6b;
+  --faisca: #f5f0e6;
+  --entra: #8ccb9b;
+  --alerta: #ff9f5a;
+  --erro: #ff5750;
+  --marca: #f5f0e6;
+  --dado: #5470f1;
+  --dado-outro: #4a463f;
+  --aviso: #f5f0e6;
+  --aviso-texto: #1b1a17;
+  --veu: rgba(10, 9, 8, 0.62);
+  --botao: #3c55db;
+  --botao-texto: #ffffff;
+  --neutro: #b3ac9f;
+  --sombra:
+    inset 0 1px 0 rgba(255, 244, 224, 0.05), 0 1px 2px rgba(0, 0, 0, 0.35),
+    0 14px 30px -18px rgba(0, 0, 0, 0.7);
+  --luz-pedra: 0 30px 70px -34px rgba(66, 94, 240, 0.5);
+  --moradia: #7189f7;
+  --alimentacao: #e8784a;
+  --casa: #b9a58a;
+  --saude: #e3628f;
+  --educacao: #3fa6c6;
+  --transporte: #86b34c;
+  --compras: #be79cc;
+  --lazer: #35ae9b;
+  --receita: #8ccb9b;
+  --tile-tint: 17%;
+  --item-aberto: #2f409f;
+  --item-aberto-texto: #ffffff;
+  --item-aberto-sombra:
+    inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 10px 22px -14px rgba(66, 94, 240, 0.9);
+  --aviso-botao: #2438a8;
+  --acao-texto: #1b1a17;
+}
+
+:root {
+  color-scheme: light;
+
+  --fundo: #f4f3ef;
+  --folha: #ffffff;
+  --folha-2: #faf9f6;
+  --tinta: #14172b;
+  --tinta-2: #585c70;
+  --linha: #e8e6de;
+  --linha-2: #d5d2c7;
+  --osso: color-mix(in srgb, var(--tinta) 9%, transparent);
+  --azul: #2438a8;
+  --azul-forte: #1a2a85;
+  --azul-claro: #e6eafc;
+  --entra: #0c7246;
+  --alerta: #8a4b00;
+  --erro: #b3261e;
+  --borracha: #b4d8fa;
+  --lapis-logo: #e2ae3e;
+  --lapis-pedra: #f8dc92;
+  --forma-1: #d5ebff;
+  --forma-2: #7dbbf2;
+  --roda: #d9a02c;
+  --faisca: #d9a02c;
+  --marca: #2438a8;
+  --dado: #2438a8;
+  // The bars of the other months. The kit writes it by hand, in .col.
+  --dado-outro: color-mix(in srgb, var(--dado) 30%, var(--folha));
+  --aviso: #14172b;
+  --aviso-texto: #ffffff;
+  --veu: rgba(14, 18, 60, 0.42);
+  --luz-pedra: 0 14px 28px -20px rgba(20, 32, 120, 0.55);
+  --botao: #2438a8;
+  --botao-texto: #ffffff;
+  --sombra: 0 1px 2px rgba(20, 23, 43, 0.04), 0 8px 24px -12px rgba(20, 23, 43, 0.12);
+  --neutro: #5e6278;
+  --moradia: #2f48c9;
+  --alimentacao: #c2491d;
+  --casa: #8f6500;
+  --saude: #c02a66;
+  --educacao: #0b6f92;
+  --transporte: #44751f;
+  --compras: #94409f;
+  --lazer: #0d7c6c;
+  --receita: #0c7246;
+  // How much of its color the tile of a category takes. The kit writes it by hand, in .tile.
+  --tile-tint: 13%;
+  --texto: 'Figtree Variable', 'Segoe UI', system-ui, sans-serif;
+  --titulo: 'Gabarito Variable', 'Figtree Variable', 'Segoe UI', sans-serif;
+  // What is written or drawn on --borracha, light in both themes. The kit writes it by hand.
+  --sobre-borracha: #14172b;
+  // The stone, the same in both themes. The kit writes these by hand, in .pedra.
+  --pedra: #1b2c8f;
+  --pedra-veu: #0c1454;
+  --sobre-pedra: #ffffff;
+  // What went past, on the stone, where --erro would not be read.
+  --erro-pedra: #ffb3ae;
+  --sobre-pedra-2: #d3daff;
+  --lapis-sobre-pedra: #f3cd6b;
+  // The open item of the menu and the button of the notice, which the kit has no variables for.
+  --item-aberto: var(--folha);
+  --item-aberto-texto: var(--tinta);
+  --item-aberto-sombra: var(--sombra);
+  --aviso-botao: #9ccefc;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-tema='claro']) {
+    @include escuro;
+  }
+}
+
+:root[data-tema='escuro'] {
+  @include escuro;
+}
+
+body {
+  background: var(--fundo);
+  color: var(--tinta);
+  font-family: var(--texto);
+  font-variant-numeric: tabular-nums;
+}
+
+:where(*) {
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--tinta-2) 70%, transparent) transparent;
+}

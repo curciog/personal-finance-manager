@@ -19,6 +19,56 @@ dd {
   font: var(--mat-sys-body-large);
 }
 
+.appearance {
+  min-width: 0;
+  margin: 0 0 var(--app-section-gap);
+  padding: 0;
+  border: 0;
+
+  legend {
+    padding: 0;
+  }
+}
+
+.options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+// The .opc of the Lazuri kit. The radio covers it without being seen: it keeps the click, the arrows
+// of the keyboard and what a screen reader says.
+.options label {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  height: 44px;
+  padding: 0 14px;
+  border-radius: var(--app-radius);
+  box-shadow: inset 0 0 0 1px var(--linha-2);
+  font-size: 15px;
+  font-weight: 500;
+
+  &:has(:checked) {
+    background: var(--azul-claro);
+    box-shadow: inset 0 0 0 2px var(--azul);
+    font-weight: 600;
+  }
+
+  &:has(:focus-visible) {
+    outline: 2px solid var(--azul);
+    outline-offset: 2px;
+  }
+
+  input {
+    position: absolute;
+    inset: 0;
+    margin: 0;
+    opacity: 0;
+    cursor: pointer;
+  }
+}
+
 .sign-out {
   margin-top: var(--app-section-gap);
 }

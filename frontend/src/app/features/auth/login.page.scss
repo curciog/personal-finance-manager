@@ -1,7 +1,7 @@
-// The form of the two sign-in screens, inside their layout. Sizes of referencia/entrar.css.
+// The form of the two sign-in screens, inside their layout. Sizes of the prototype of the Lazuri kit.
 form {
   width: 100%;
-  max-width: 368px;
+  max-width: 376px;
 }
 
 h1,
@@ -10,7 +10,7 @@ p {
 }
 
 h1 {
-  font-family: var(--fonte-titulo);
+  font-family: var(--titulo);
   font-size: 32px;
   font-weight: 700;
   line-height: 38px;
@@ -18,7 +18,7 @@ h1 {
 }
 
 .lead {
-  margin: 6px 0 28px;
+  margin: 4px 0 18px;
   color: var(--tinta-2);
 }
 
@@ -56,7 +56,7 @@ button {
 }
 
 :focus-visible {
-  outline: 2px solid var(--acento);
+  outline: 2px solid var(--azul);
   outline-offset: 2px;
   border-radius: 6px;
 }
@@ -64,23 +64,23 @@ button {
 input {
   box-sizing: border-box;
   width: 100%;
-  height: 48px;
-  padding: 0 14px;
+  height: 52px;
+  padding: 0 16px;
   border: 1px solid var(--linha-2);
-  border-radius: 10px;
-  background: var(--folha-clara);
-  caret-color: var(--acento);
+  border-radius: var(--app-radius);
+  background: var(--folha);
+  caret-color: var(--azul);
 
   &::placeholder {
-    color: var(--tinta-3);
+    color: var(--tinta-2);
     opacity: 1;
   }
 
   &:focus {
-    outline: 2px solid var(--acento);
+    outline: 2px solid var(--azul);
     outline-offset: -1px;
-    border-color: var(--acento);
-    border-radius: 10px;
+    border-color: var(--azul);
+    border-radius: var(--app-radius);
   }
 }
 
@@ -95,14 +95,14 @@ input {
 
 .reveal {
   position: absolute;
-  top: 2px;
-  right: 2px;
+  top: 4px;
+  right: 4px;
   height: 44px;
   padding: 0 12px;
   border: 0;
-  border-radius: 8px;
+  border-radius: var(--app-radius);
   background: none;
-  color: var(--acento);
+  color: var(--azul);
   font-size: 14px;
   font-weight: 600;
   cursor: pointer;
@@ -121,17 +121,18 @@ input {
 
 .submit {
   width: 100%;
-  height: 50px;
-  margin-top: 8px;
+  height: 54px;
   border: 0;
-  border-radius: 12px;
+  // Taller than the other buttons, and with rounder corners.
+  border-radius: 16px;
   background: var(--botao);
+  box-shadow: 0 6px 16px -6px color-mix(in srgb, var(--botao) 55%, transparent);
   color: var(--botao-texto);
   font-weight: 600;
   cursor: pointer;
 
   &:hover {
-    background: var(--botao-sobre);
+    background: color-mix(in srgb, var(--botao) 88%, #000);
   }
 
   // Not disabled, which would drop the focus of who sent the form with the keyboard.
@@ -145,28 +146,20 @@ input {
 .other {
   margin-top: 18px;
   color: var(--tinta-2);
+  text-align: center;
 
   a {
     display: inline-flex;
     align-items: center;
     min-height: 44px;
     padding: 0 4px;
-    color: var(--acento);
+    color: var(--azul);
     font-weight: 600;
-  }
-}
+    text-decoration: none;
 
-@container sign-in (max-width: 820px) {
-  form {
-    max-width: 420px;
-  }
-
-  h1 {
-    font-size: 28px;
-    line-height: 34px;
-  }
-
-  .lead {
-    margin-bottom: 20px;
+    &:hover {
+      text-decoration: underline;
+      text-underline-offset: 3px;
+    }
   }
 }

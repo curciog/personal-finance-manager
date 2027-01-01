@@ -1,0 +1,61 @@
+// The right side of the .heroi of the kit.
+:host {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+p {
+  margin: 0;
+}
+
+.label {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0 12px;
+
+  b {
+    font-family: var(--titulo);
+    font-size: 24px;
+    line-height: 30px;
+  }
+}
+
+.line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 14px;
+  min-height: 44px;
+}
+
+.bar {
+  flex: none;
+  // In the middle of a line of 44px, and as far from the label when what is left goes below: centered,
+  // it would then be against the text.
+  align-self: flex-start;
+  margin-top: 15px;
+  height: 14px;
+  border-radius: 7px;
+  background: var(--sobre-pedra);
+
+  &.spent {
+    background: var(--lapis-pedra);
+  }
+}
+
+.rest {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.over {
+  gap: 6px;
+
+  b {
+    color: var(--erro-pedra);
+  }
+}

@@ -8,15 +8,19 @@ import { Component } from '@angular/core';
   styles: `
     :host {
       display: block;
-      width: 97px;
-      height: 44px;
-      color: var(--acento);
+      width: 106px;
+      height: 37px;
+      color: var(--marca);
     }
 
     svg {
       display: block;
       width: 100%;
       height: 100%;
+    }
+
+    .pencil {
+      fill: var(--lapis-logo);
     }
   `,
 })

@@ -1,40 +1,30 @@
-<mat-card appearance="outlined">
+<mat-card>
   <mat-card-content>
-    <h2>Receita e gasto por mês</h2>
+    <h2>Gasto por mês</h2>
 
-    @if (empty()) {
-      <p class="empty">Nenhuma receita ou gasto nesses seis meses.</p>
+    @if (largest() === 0) {
+      <p class="empty">Nenhum gasto nesses seis meses.</p>
     } @else {
-      <app-chart
-        class="chart"
-        [data]="chartData()"
-        [options]="chartOptions()"
-        description="Gráfico de barras de receita e gasto por mês. A tabela a seguir traz os valores."
-      />
-      <!-- The numbers of the chart, for screen readers, which cannot read a canvas. -->
-      <div class="screen-reader-only">
-        <table>
-          <caption>
-            Receita e gasto por mês
-          </caption>
-          <thead>
-            <tr>
-              <th scope="col">Mês</th>
-              <th scope="col">Receita</th>
-              <th scope="col">Gasto</th>
-            </tr>
-          </thead>
-          <tbody>
-            @for (month of months(); track month.month) {
-              <tr>
-                <th scope="row">{{ month.name }}</th>
-                <td>{{ month.income | currency: 'BRL' }}</td>
-                <td>{{ month.expense | currency: 'BRL' }}</td>
-              </tr>
-            }
-          </tbody>
-        </table>
-      </div>
+      <!-- role: Safari stops calling it a list once the bullets are gone. -->
+      <!-- From 10.000,00 on, six values do not fit side by side on a narrow phone. -->
+      <ul role="list" [class.long]="largest() >= 10000">
+        @for (bar of bars(); track bar.month) {
+          <li [attr.aria-current]="bar.month === month() ? 'true' : null">
+            <!-- What a screen reader reads, whole. The rest is the drawing of it. -->
+            <span class="visually-hidden">
+              {{ bar.month | date: "MMMM 'de' y" }}:
+              <app-money>{{ bar.expense | currency: 'BRL' }}</app-money>
+            </span>
+            <div class="track" aria-hidden="true">
+              <span class="value"
+                ><app-money>{{ bar.expense | number: '1.2-2' }}</app-money></span
+              >
+              <i [style.--share]="bar.share"></i>
+            </div>
+            <span class="name" aria-hidden="true">{{ bar.name | titlecase }}</span>
+          </li>
+        }
+      </ul>
     }
   </mat-card-content>
 </mat-card>

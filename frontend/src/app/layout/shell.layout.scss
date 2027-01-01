@@ -13,12 +13,11 @@
 
 // The sidebar goes from the top to the bottom, with square corners.
 mat-sidenav {
-  width: 248px;
+  width: 236px;
   border-radius: 0;
 
-  // Over the page it is a little wider, with the shadow of the Lápis kit.
+  // Over the page it has the shadow of the first design kit.
   &.overlaid {
-    width: 264px;
     box-shadow: 4px 0 12px rgba(27, 26, 31, 0.05);
   }
 }
@@ -42,7 +41,9 @@ mat-sidenav {
 // which stays there while it scrolls. Stays after the rule it overrides.
 @media (max-width: 768px) {
   .content {
-    padding: 0 16px 24px;
+    // The end of a page, and what gets the focus, stay clear of the button over the tabs.
+    padding: 0 16px calc(var(--app-tabs-overhang) + 16px);
+    scroll-padding-bottom: var(--app-tabs-overhang);
     // What gets the focus is scrolled to below the top, and not behind it.
     scroll-padding-top: 76px;
   }

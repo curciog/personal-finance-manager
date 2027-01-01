@@ -5,8 +5,8 @@ import { IconComponent } from './icon.component';
 import { SettingsTabsComponent } from './settings-tabs.component';
 import { injectSmallScreen } from './small-screen';
 
-// The name of a page and what goes with it, such as a button to add. On a phone it is the pink top
-// of the Lápis kit, which stays while the page scrolls.
+// The name of a page and what goes with it, such as a button to add. On a phone it is the top
+// of the first design kit, which stays while the page scrolls.
 @Component({
   selector: 'app-page-header',
   imports: [IconComponent, MatButtonModule, RouterLink, SettingsTabsComponent],
@@ -15,11 +15,7 @@ import { injectSmallScreen } from './small-screen';
     @if (settingsTabs() && !smallScreen()) {
       <app-settings-tabs />
     }
-    <header
-      [class.page-header]="!smallScreen()"
-      [class.top]="smallScreen()"
-      [class.capa]="smallScreen()"
-    >
+    <header [class.page-header]="!smallScreen()" [class.top]="smallScreen()">
       <!-- A button, to be disabled while a form saves, as its "Cancelar" is. -->
       @if (smallScreen() && back(); as address) {
         <button
@@ -34,7 +30,12 @@ import { injectSmallScreen } from './small-screen';
           <app-icon name="previous" [size]="20" />
         </button>
       }
-      <h1>{{ heading() }}</h1>
+      <div class="title">
+        <h1>{{ heading() }}</h1>
+        @if (subtitle()) {
+          <p>{{ subtitle() }}</p>
+        }
+      </div>
       <div class="actions">
         <ng-content />
       </div>
@@ -50,9 +51,17 @@ import { injectSmallScreen } from './small-screen';
       display: contents;
     }
 
+    // Close to the title, as a part of it.
+    p {
+      margin: 0;
+      color: var(--tinta-2);
+    }
+
     .top {
       position: sticky;
       top: 0;
+      background: var(--fundo);
+      border-bottom: 1px solid var(--linha);
       z-index: 2;
       display: flex;
       flex-wrap: wrap;
@@ -65,10 +74,13 @@ import { injectSmallScreen } from './small-screen';
       padding: calc(12px + env(safe-area-inset-top)) 16px 12px;
       --mat-icon-button-icon-color: var(--tinta);
 
+      .title {
+        min-width: 0;
+      }
+
       h1 {
         margin: 0;
-        min-width: 0;
-        font-family: var(--fonte-titulo);
+        font-family: var(--titulo);
         font-size: 22px;
         font-weight: 700;
         line-height: 28px;
@@ -95,6 +107,8 @@ import { injectSmallScreen } from './small-screen';
 export class PageHeaderComponent {
   // Not "title", which the browser would show over the whole header.
   readonly heading = input.required<string>();
+  // A line below the title.
+  readonly subtitle = input('');
   // The list a form goes back to, and what it takes of the address along.
   readonly back = input<string | UrlTree>();
   readonly backParams = input<QueryParamsHandling>('');

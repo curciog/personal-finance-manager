@@ -10,10 +10,21 @@
   gap: 8px;
 }
 
+// Beside another card on a computer: as tall as the title, so that the button, which is taller,
+// does not push it below the title of the neighbor.
+@media (min-width: 769px) {
+  .header {
+    height: 24px;
+    margin-bottom: 8px;
+  }
+}
+
 h2 {
   margin: 0;
-  color: var(--mat-sys-on-surface-variant);
-  font: var(--mat-sys-title-medium);
+  font-family: var(--titulo);
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 24px;
 }
 
 .message {
@@ -31,33 +42,100 @@ h2 {
 }
 
 ul {
+  // What the columns of each row are chosen by.
+  container-type: inline-size;
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
+// The account below the description, and the date and the value in columns of their own.
 li {
-  display: flex;
-  align-items: baseline;
-  gap: 12px;
-  padding: 12px 0;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto minmax(92px, auto);
+  grid-template-areas:
+    'icon description date amount'
+    'icon account date amount';
+  align-content: center;
+  align-items: center;
+  column-gap: 12px;
+  min-height: 58px;
+  padding: 8px 0;
 
   & + li {
-    border-top: 1px solid var(--mat-sys-outline-variant);
+    border-top: 1px solid var(--linha);
   }
 }
 
-// The same width in every row, so the descriptions line up.
-.date {
-  flex: 0 0 7.5em;
+app-category-icon {
+  grid-area: icon;
 }
 
 .description {
-  flex: 1;
-  min-width: 0;
+  grid-area: description;
+  overflow-wrap: anywhere;
+  font-weight: 600;
+}
+
+.account,
+.date {
+  color: var(--tinta-2);
+  font: var(--mat-sys-body-small);
+}
+
+.account {
+  grid-area: account;
   overflow-wrap: anywhere;
 }
 
+.date {
+  grid-area: date;
+}
+
 .amount {
+  grid-area: amount;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
   white-space: nowrap;
+}
+
+// The date below the description too, before the account.
+@mixin date-below {
+  li {
+    grid-template-columns: auto auto minmax(0, 1fr) auto;
+    grid-template-areas:
+      'icon description description amount'
+      'icon date account amount';
+  }
+
+  .with-account .date {
+    // The space that the gap of the columns would give is too wide after a comma.
+    margin-right: -8px;
+
+    &::after {
+      content: ',';
+    }
+  }
+}
+
+@media (max-width: 768px) {
+  @include date-below;
+}
+
+// On a computer too, where the card is beside another and a column of dates would crush the rest.
+@media (min-width: 769px) {
+  @container (max-width: 400px) {
+    @include date-below;
+  }
+}
+
+// On the narrowest phones, a large value leaves no room for the account beside the date: the second
+// line takes the width of the value too.
+@media (max-width: 359px) {
+  li {
+    grid-template-areas:
+      'icon description description amount'
+      'icon date account account';
+  }
 }

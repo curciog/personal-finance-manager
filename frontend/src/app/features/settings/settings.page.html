@@ -1,4 +1,4 @@
-<app-page-header heading="Ajustes" [settingsTabs]="true" />
+<app-page-header heading="Ajustes" back="/" [settingsTabs]="true" />
 
 <dl>
   <dt>Nome</dt>
@@ -6,6 +6,24 @@
   <dt>E-mail</dt>
   <dd>{{ user()?.email }}</dd>
 </dl>
+
+<fieldset class="appearance">
+  <legend><h2>Aparência</h2></legend>
+  <div class="options">
+    @for (option of themes; track option.value) {
+      <label>
+        <input
+          type="radio"
+          name="theme"
+          [value]="option.value"
+          [checked]="option.value === theme()"
+          (change)="chooseTheme(option.value)"
+        />
+        {{ option.label }}
+      </label>
+    }
+  </div>
+</fieldset>
 
 <h2>Trocar senha</h2>
 
@@ -74,10 +92,7 @@
   </button>
 </form>
 
-<!-- On a wider screen it is on the menu. -->
-@if (smallScreen()) {
-  <button mat-stroked-button class="sign-out" type="button" (click)="signOut()">
-    <app-icon matButtonIcon name="signOut" [size]="20" />
-    Sair
-  </button>
-}
+<button mat-stroked-button class="sign-out" type="button" (click)="signOut()">
+  <app-icon matButtonIcon name="signOut" [size]="20" />
+  Sair
+</button>

@@ -1,12 +1,72 @@
+@use '@angular/material' as mat;
+
+// The month and what it changes, beside the balance.
+.month-side {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+// What is left of the month before, while the next one loads.
+.stale {
+  opacity: 0.5;
+}
+
+// The date, the eye and the initial, at the top of the stone of a phone.
+.top-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+
+  .today {
+    flex: 1;
+    font: var(--mat-sys-title-medium);
+  }
+}
+
+// On the stone, where the colors of the theme would not be seen.
+.months,
+.top-row {
+  @include mat.icon-button-overrides(
+    (
+      icon-color: var(--sobre-pedra),
+      state-layer-color: var(--sobre-pedra),
+      ripple-color: color-mix(in srgb, var(--sobre-pedra) 12%, transparent),
+      disabled-icon-color: color-mix(in srgb, var(--sobre-pedra) 40%, transparent),
+    )
+  );
+}
+
 .months {
   display: flex;
   align-items: center;
+  // The drawing of the first arrow in line with what is below it.
+  margin-left: -12px;
+
+  button:focus-visible {
+    outline: 2px solid var(--sobre-pedra);
+  }
 
   // Centered, as Material places a drawing of its own size only.
   button {
     display: inline-flex;
     align-items: center;
     justify-content: center;
+  }
+}
+
+// The initial of the name, with room for a finger around it.
+.settings {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 14px;
+  text-decoration: none;
+
+  &:focus-visible {
+    outline: 2px solid var(--azul);
   }
 }
 
@@ -26,38 +86,8 @@
   text-align: center;
 }
 
-// The first visit: the drawing on the pink of the kit, and below it the way to the first account.
-.first-visit {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 12px;
-  padding-top: 32px;
-  text-align: center;
-
-  // The font of the titles of Lápis, as on the sign-in screens.
-  h1 {
-    margin: 12px 0 0;
-    font-family: var(--fonte-titulo);
-    // The height of the body text, which it would get, piles up the lines of a title that wraps.
-    line-height: 34px;
-    letter-spacing: -0.01em;
-    text-wrap: balance;
-  }
-}
-
-// The strong pink in both themes, so the drawing keeps the blue of the light one.
-.pink {
-  --desenho: #2438a8;
-
-  box-sizing: border-box;
-  display: flex;
-  justify-content: center;
-  width: 100%;
-  max-width: 420px;
-  padding: 32px 20px;
-  border-radius: 16px;
-  background: var(--rosa);
+app-balances {
+  margin-bottom: 16px;
 }
 
 .invite {
@@ -69,92 +99,50 @@
   }
 }
 
-// The totals on one line, without boxes, closed by a thin rule.
-.totals {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 16px 48px;
-  margin: 0;
-  padding-bottom: 16px;
-  border-bottom: 1px solid var(--linha);
-
-  dd {
-    margin: 0;
-  }
-}
-
-dt,
-.hint {
-  color: var(--tinta-2);
-}
-
-.hint {
-  font: var(--mat-sys-body-small);
-}
-
-// As the total on the sidebar is written.
-.amount {
-  font-family: var(--fonte-titulo);
-  font-size: 22px;
-  font-weight: 700;
-  line-height: 28px;
-  // A very large amount wraps instead of running into the next one.
-  overflow-wrap: anywhere;
-}
-
-.negative {
-  color: var(--erro);
-}
-
-// Side by side where each one can have 340px, as on a computer, and stacked on a phone.
-.charts {
+// The .duas of the kit.
+.pair {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(340px, 100%), 1fr));
+  grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
   gap: 16px;
   margin-top: 16px;
 
-  // A canvas would otherwise keep its column from getting narrower.
-  > * {
-    min-width: 0;
+  // Alone, as when the month did not load, it takes the width.
+  > :only-child {
+    grid-column: 1 / -1;
+  }
+
+  // As tall as the one beside it, without the space it keeps when it comes below another.
+  app-recent-transactions-card {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    margin-top: 0;
+  }
+}
+
+app-monthly-totals-card {
+  margin-top: 16px;
+}
+
+// Where the kit stacks them.
+@media (max-width: 1080px) {
+  .pair {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 
 // One below the other on a small screen: the same width at which the shell hides the menu. Stays
 // after the rules it overrides.
 @media (max-width: 768px) {
-  .totals {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 16px;
-  }
+  // Over the stone of the loading and of the first visit, where the focus in blue would not be seen.
+  app-dashboard-loading .settings,
+  app-first-account .settings {
+    position: absolute;
+    top: calc(env(safe-area-inset-top) + 4px);
+    right: -8px;
 
-  // Smaller where the screen is narrow, so that an amount does not break in half a column.
-  .amount {
-    font-size: clamp(16px, 5.5vw, 22px);
-  }
-
-  .charts {
-    grid-template-columns: 1fr;
-  }
-
-  .first-visit {
-    padding-top: 0;
-  }
-
-  // Narrower, to fit beside the title of the page on most phones.
-  .month {
-    min-width: 8.5em;
-  }
-
-  // The pink opens the screen, from one side to the other: the margins undo the padding that the
-  // shell gives the page of a phone.
-  .pink {
-    align-self: stretch;
-    width: auto;
-    max-width: none;
-    margin: 0 -16px;
-    padding: calc(28px + env(safe-area-inset-top)) 20px 14px;
-    border-radius: 0;
+    &:focus-visible {
+      outline-color: var(--sobre-pedra);
+    }
   }
 }
 

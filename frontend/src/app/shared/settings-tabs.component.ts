@@ -15,7 +15,7 @@ import { SETTINGS_PAGES } from './settings-pages';
       }
     </nav>
   `,
-  // The .parte of the Lápis kit.
+  // The .parte of the first design kit.
   styles: `
     :host {
       display: block;
@@ -44,13 +44,13 @@ import { SETTINGS_PAGES } from './settings-pages';
       }
 
       &[aria-current] {
-        border-bottom-color: var(--acento);
+        border-bottom-color: var(--azul);
         color: var(--tinta);
         font-weight: 600;
       }
 
       &:focus-visible {
-        outline: 2px solid var(--acento);
+        outline: 2px solid var(--azul);
         outline-offset: -2px;
       }
     }

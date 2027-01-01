@@ -10,7 +10,15 @@ import { MatSelectModule } from '@angular/material/select';
 import { ActivatedRoute, Router, RouterLink, UrlTree } from '@angular/router';
 import { Subscription } from 'rxjs';
 import { toAmountText, toNumber, validAmount } from '../../shared/amount';
-import { ACCOUNT_TYPE_LABELS, AccountData, AccountService, AccountType } from './account.service';
+import {
+  ACCOUNT_MESSAGES,
+  ACCOUNT_NAME_RULES,
+  ACCOUNT_TYPE_LABELS,
+  AccountData,
+  accountSaveError,
+  AccountService,
+  AccountType,
+} from './account.service';
 import { PageHeaderComponent } from '../../shared/page-header.component';
 
 // Goes with the navigation back to the page that asked for a new account.
@@ -50,8 +58,7 @@ export class AccountFormPage {
   readonly errorMessage = signal('');
 
   readonly form = inject(NonNullableFormBuilder).group({
-    // The pattern rejects a name made only of spaces, as the API does.
-    name: ['', [Validators.required, Validators.pattern(/\S/), Validators.maxLength(100)]],
+    name: ['', ACCOUNT_NAME_RULES],
     description: ['', Validators.maxLength(255)],
     type: ['' as AccountType | '', Validators.required],
     initialBalance: ['0,00', [Validators.required, validAmount]],
@@ -63,6 +70,7 @@ export class AccountFormPage {
 
   readonly types = Object.keys(ACCOUNT_TYPE_LABELS) as AccountType[];
   readonly typeLabels = ACCOUNT_TYPE_LABELS;
+  readonly messages = ACCOUNT_MESSAGES;
 
   constructor() {
     const returnTo = this.route.snapshot.queryParamMap.get('returnTo');
@@ -140,11 +148,7 @@ export class AccountFormPage {
       error: (error: HttpErrorResponse) => {
         if (view === this.view) {
           this.saving.set(false);
-          this.errorMessage.set(
-            error.status === 0 || error.status >= 500
-              ? 'Não foi possível falar com o serviço. Tente de novo daqui a pouco.'
-              : 'A conta não foi salva. Confira os dados e tente de novo.',
-          );
+          this.errorMessage.set(accountSaveError(error));
         }
       },
     });

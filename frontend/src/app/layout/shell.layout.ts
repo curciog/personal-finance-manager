@@ -3,7 +3,6 @@ import { MatButtonModule } from '@angular/material/button';
 import { MAT_FORM_FIELD_DEFAULT_OPTIONS } from '@angular/material/form-field';
 import { MatSidenav, MatSidenavModule } from '@angular/material/sidenav';
 import { RouterOutlet } from '@angular/router';
-import { injectSignOut } from '../core/auth/sign-out';
 import { injectDrawerScreen, injectSmallScreen } from '../shared/small-screen';
 import { SidebarComponent } from './sidebar.component';
 import { TabsComponent } from './tabs.component';
@@ -28,7 +27,6 @@ import { IconComponent } from '../shared/icon.component';
 export class ShellLayout {
   private readonly drawer = viewChild(MatSidenav);
 
-  readonly logout = injectSignOut();
   readonly isMobile = injectSmallScreen();
   // The menu lies over the page, on a phone too, instead of staying beside it.
   readonly isDrawer = injectDrawerScreen();

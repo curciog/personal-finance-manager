@@ -1,19 +1,39 @@
-<mat-card appearance="outlined">
+<mat-card>
   <mat-card-content>
-    <h2>Gasto por categoria</h2>
+    <h2>Para onde foi em {{ month() | date: 'MMMM' }}</h2>
 
     @if (expenses().length === 0) {
       <p class="empty">Nenhum gasto neste mês.</p>
     } @else {
+      <p class="spent">
+        <span class="total"
+          ><app-money>{{ total() | currency: 'BRL' }}</app-money></span
+        >
+        <span class="until">
+          {{ current() ? 'gastos até hoje' : 'gastos em ' + (month() | date: 'MMMM') }}
+        </span>
+      </p>
+
+      <!-- Draws what the list says, so there is nothing in it to be read. -->
+      <div class="band" aria-hidden="true">
+        @for (slice of slices(); track slice.categoryId) {
+          <span
+            [title]="slice.name"
+            [style.flex-grow]="slice.share * 100"
+            [style.--c]="slice.paint"
+          ></span>
+        }
+      </div>
+
       <!-- role: Safari stops calling it a list once the bullets are gone. -->
       <ul role="list">
         @for (row of rows(); track row.categoryId) {
           <li>
+            <app-category-icon [category]="row.category" />
             <span class="name">{{ row.name }}</span>
-            <span class="value">{{ row.total | currency: 'BRL' }}</span>
-            <span class="share">{{ row.share | percent: '1.0-1' }}</span>
-            <!-- Draws what the numbers say, so there is nothing in it to be read. -->
-            <span class="bar" aria-hidden="true" [style.width.%]="row.size * 100"></span>
+            <span class="value"
+              ><app-money>{{ row.total | number: '1.2-2' }}</app-money></span
+            >
           </li>
         }
       </ul>

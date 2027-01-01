@@ -1,16 +1,33 @@
-import { CurrencyPipe, DatePipe, TitleCasePipe } from '@angular/common';
-import { Component, DestroyRef, inject, signal } from '@angular/core';
+import { DatePipe, formatDate, NgTemplateOutlet, TitleCasePipe } from '@angular/common';
+import {
+  afterNextRender,
+  Component,
+  DestroyRef,
+  ElementRef,
+  inject,
+  Injector,
+  LOCALE_ID,
+  signal,
+} from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { RouterLink } from '@angular/router';
 import { Subscription } from 'rxjs';
+import { AccountService } from '../accounts/account.service';
+import { BalancesComponent } from './balances.component';
+import { DashboardLoadingComponent } from './dashboard-loading.component';
 import { Dashboard, DashboardService } from './dashboard.service';
 import { ExpensesByCategoryCard } from './expenses-by-category.card';
-import { FirstAccountDrawing } from './first-account.drawing';
+import { FirstAccountComponent } from './first-account.component';
+import { MonthBarsComponent } from './month-bars.component';
 import { MonthlyTotalsCard } from './monthly-totals.card';
 import { RecentTransactionsCard } from './recent-transactions.card';
+import { HideValuesButtonComponent } from '../../shared/hide-values-button.component';
 import { IconComponent } from '../../shared/icon.component';
+import { InitialComponent } from '../../shared/initial.component';
+import { LoadFailureComponent } from '../../shared/load-failure.component';
 import { PageHeaderComponent } from '../../shared/page-header.component';
 import { injectSmallScreen } from '../../shared/small-screen';
 
@@ -23,6 +40,12 @@ function shiftMonth(month: string, by: number): string {
   return `${Math.floor(count / 12)}-${shifted}`;
 }
 
+// Like "Sexta, 15 de janeiro", the day the device is on.
+function writtenDay(date: Date, locale: string): string {
+  const day = formatDate(date, "EEEE, d 'de' MMMM", locale).replace('-feira', '');
+  return day.charAt(0).toUpperCase() + day.slice(1);
+}
+
 // What a new user still lacks, without which the dashboard has only zeros to show.
 type Missing = 'account' | 'transaction' | 'nothing';
 
@@ -30,16 +53,22 @@ type Missing = 'account' | 'transaction' | 'nothing';
   selector: 'app-dashboard-page',
   imports: [
     PageHeaderComponent,
-    CurrencyPipe,
+    BalancesComponent,
+    DashboardLoadingComponent,
+    NgTemplateOutlet,
     DatePipe,
     TitleCasePipe,
     RouterLink,
     MatButtonModule,
     MatCardModule,
+    HideValuesButtonComponent,
     IconComponent,
+    InitialComponent,
+    LoadFailureComponent,
     MatProgressSpinnerModule,
     ExpensesByCategoryCard,
-    FirstAccountDrawing,
+    FirstAccountComponent,
+    MonthBarsComponent,
     MonthlyTotalsCard,
     RecentTransactionsCard,
   ],
@@ -49,7 +78,10 @@ type Missing = 'account' | 'transaction' | 'nothing';
 export class DashboardPage {
   private readonly dashboardService = inject(DashboardService);
   private request?: Subscription;
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly injector = inject(Injector);
   readonly smallScreen = injectSmallScreen();
+  readonly today = writtenDay(new Date(), inject(LOCALE_ID));
 
   // Unknown until the API answers, so that a new user does not see the zeros first. Kept while
   // another month loads.
@@ -64,6 +96,10 @@ export class DashboardPage {
 
   constructor() {
     inject(DestroyRef).onDestroy(() => this.request?.unsubscribe());
+    // The total and the month come from what was saved, which can still be on the way.
+    inject(AccountService)
+      .balancesChanged.pipe(takeUntilDestroyed())
+      .subscribe(() => this.load());
     this.load();
   }
 
@@ -96,7 +132,21 @@ export class DashboardPage {
     });
   }
 
-  // Only the buttons call this, and they are enabled once the month is known.
+  // An account that was just created has no transactions. Said before the answer, so that a load
+  // that fails does not bring the form back and lead to a second account. The creation itself
+  // already asked for the dashboard again.
+  accountCreated(): void {
+    this.missing.set('transaction');
+    // The form took the focus with it: to the next step, once it is drawn.
+    afterNextRender(
+      () => this.host.nativeElement.querySelector<HTMLElement>('.invite a')?.focus(),
+      {
+        injector: this.injector,
+      },
+    );
+  }
+
+  // Only the buttons call this, and they are there once the month is known.
   changeMonth(by: -1 | 1): void {
     this.month.set(shiftMonth(this.month()!, by));
     this.load();

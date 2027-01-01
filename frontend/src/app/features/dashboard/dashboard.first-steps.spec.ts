@@ -5,8 +5,6 @@ import { provideRouter } from '@angular/router';
 import { DashboardPage } from './dashboard.page';
 import { Dashboard } from './dashboard.service';
 
-vi.mock('chart.js', () => import('../../shared/chart-js.fake'));
-
 describe('DashboardPage for someone who is starting', () => {
   let fixture: ComponentFixture<DashboardPage>;
   let api: HttpTestingController;
@@ -26,12 +24,11 @@ describe('DashboardPage for someone who is starting', () => {
   const noTransaction = { ...zeros, hasAccounts: true };
   const started = { ...zeros, hasAccounts: true, hasTransactions: true };
   const failure = { status: 500, statusText: 'Server Error' };
-  const welcome = 'Tudo começa por uma conta';
+  const welcome = 'Boas-vindas';
 
   const find = (selector: string): HTMLElement | null =>
     fixture.nativeElement.querySelector(selector);
   const text = (): string => fixture.nativeElement.textContent;
-  const totals = (): number => fixture.nativeElement.querySelectorAll('.totals > div').length;
   // Where a link leads, found by what is written on it.
   const linkTo = (label: string): string | null | undefined =>
     [...fixture.nativeElement.querySelectorAll('a')]
@@ -41,9 +38,25 @@ describe('DashboardPage for someone who is starting', () => {
   const dashboard = () => api.expectOne((r) => r.url === '/api/v1/dashboard');
   const recent = () => api.expectOne((r) => r.url === '/api/v1/transactions');
 
+  // The accounts and the categories, asked for by the cards. Those of the recent transactions are
+  // cancelled when they fail.
+  const answerLists = async (): Promise<void> => {
+    for (const url of ['/api/v1/accounts', '/api/v1/categories']) {
+      for (const request of api.match((r) => r.url === url)) {
+        if (!request.cancelled) {
+          request.flush([]);
+        }
+      }
+    }
+    await fixture.whenStable();
+  };
   const open = async (answer: Dashboard): Promise<void> => {
     dashboard().flush(answer);
     await fixture.whenStable();
+    // Only with an account is there a card that asks for them.
+    if (answer.hasAccounts) {
+      await answerLists();
+    }
   };
 
   beforeEach(() => {
@@ -64,14 +77,17 @@ describe('DashboardPage for someone who is starting', () => {
     }
   });
 
-  it('shows only a welcome and the way to the first account, without any account', async () => {
+  it('shows only a welcome and the form of the first account, without any account', async () => {
     await open(noAccount);
 
     expect(find('h1')!.textContent).toBe(welcome);
-    expect(find('.first-visit p')!.textContent).toBe(
-      'Ela pode ser o banco que você mais usa ou o dinheiro da carteira.',
+    expect(find('app-stone p')!.textContent!.trim()).toBe(
+      'Com o saldo de hoje, o Lazuri já mostra quanto você tem. As outras contas você põe depois.',
     );
-    expect(linkTo('Adicionar conta')).toBe('/accounts/new');
+    expect([...fixture.nativeElement.querySelectorAll('label')].map((l) => l.textContent)).toEqual([
+      'Nome da conta',
+      'Saldo de hoje',
+    ]);
     expect(text()).not.toContain('R$');
     expect(find('mat-card')).toBeNull();
     expect(find('.months')).toBeNull();
@@ -79,20 +95,45 @@ describe('DashboardPage for someone who is starting', () => {
     expect(linkTo('Anotar o primeiro lançamento')).toBeUndefined();
   });
 
-  it('draws on the pink the drawing of the kit, in the page and not in an image', async () => {
+  const createAccount = async (): Promise<void> => {
+    const name = find('#name') as HTMLInputElement;
+    name.value = 'Carteira';
+    name.dispatchEvent(new Event('input'));
+    find('button[type=submit]')!.click();
+    api.expectOne((r) => r.url === '/api/v1/accounts').flush({ id: 'a1' });
+    await fixture.whenStable();
+  };
+
+  it('gives way to Resumo once the account is created, at the next step', async () => {
+    // In the page, or nothing in it takes the focus.
+    document.body.append(fixture.nativeElement);
     await open(noAccount);
 
-    const drawing = find('.pink app-first-account-drawing > svg')!;
-    expect(drawing.getAttribute('aria-hidden')).toBe('true');
-    const lines = [...drawing.querySelectorAll('path')];
-    expect(lines.length).toBeGreaterThan(0);
-    // What lets the pink say the color of the drawing.
-    expect(lines.every((line) => line.getAttribute('style')!.includes('var(--desenho'))).toBe(true);
-    expect(find('img')).toBeNull();
+    await createAccount();
+    // Before Resumo answers.
+    expect(document.activeElement!.textContent!.trim()).toBe('Anotar o primeiro lançamento');
+    await open(noTransaction);
+
+    expect(find('h1')!.textContent).toBe('Resumo');
+    expect(find('form')).toBeNull();
+    expect(find('app-month-bars')).not.toBeNull();
+    expect(linkTo('Anotar o primeiro lançamento')).toBe('/transactions/new');
+    fixture.nativeElement.remove();
+  });
+
+  it('does not bring the form back when Resumo fails after the account is created', async () => {
+    await open(noAccount);
+
+    await createAccount();
+    dashboard().flush(null, failure);
+    await fixture.whenStable();
+
+    expect(find('form')).toBeNull();
+    expect(text()).toContain('Não deu para carregar suas contas.');
   });
 
   it('shows neither zeros nor a welcome before the answer', () => {
-    expect(find('mat-spinner')).not.toBeNull();
+    expect(find('app-dashboard-loading')).not.toBeNull();
     expect(text()).not.toContain('R$');
     expect(text()).not.toContain(welcome);
     expect(find('app-recent-transactions-card')).toBeNull();
@@ -100,14 +141,14 @@ describe('DashboardPage for someone who is starting', () => {
     dashboard();
   });
 
-  it('shows the totals and an invitation, with an account and no transactions', async () => {
+  it('shows the stone and an invitation, with an account and no transactions', async () => {
     await open(noTransaction);
 
-    expect(totals()).toBe(4);
+    expect(find('app-month-bars')).not.toBeNull();
     expect(linkTo('Anotar o primeiro lançamento')).toBe('/transactions/new');
-    // Before the totals, so that a phone does not leave it out of the screen.
-    expect(find('.invite')!.nextElementSibling).toBe(find('.totals'));
-    expect(find('.charts')).toBeNull();
+    // Before the stone, so that a phone does not leave it out of the screen.
+    expect(find('.invite')!.nextElementSibling).toBe(find('app-balances'));
+    expect(find('app-monthly-totals-card')).toBeNull();
     expect(find('app-recent-transactions-card')).toBeNull();
     expect(text()).not.toContain(welcome);
   });
@@ -121,7 +162,7 @@ describe('DashboardPage for someone who is starting', () => {
 
     dashboard().flush(null, failure);
     await fixture.whenStable();
-    expect(text()).toContain('O resumo não carregou.');
+    expect(text()).toContain('Não deu para carregar suas contas.');
     expect(linkTo('Anotar o primeiro lançamento')).toBe('/transactions/new');
   });
 
@@ -129,8 +170,8 @@ describe('DashboardPage for someone who is starting', () => {
     await open(started);
     recent().flush({ items: [] });
 
-    expect(totals()).toBe(4);
-    expect(find('.charts')).not.toBeNull();
+    expect(find('app-month-bars')).not.toBeNull();
+    expect(find('app-monthly-totals-card')).not.toBeNull();
     expect(linkTo('Anotar o primeiro lançamento')).toBeUndefined();
     expect(text()).not.toContain(welcome);
   });
@@ -139,11 +180,11 @@ describe('DashboardPage for someone who is starting', () => {
     dashboard().flush(null, failure);
     await fixture.whenStable();
     recent().flush(null, failure);
-    await fixture.whenStable();
+    await answerLists();
 
-    expect(text()).toContain('O resumo não carregou.');
+    expect(text()).toContain('Não deu para carregar suas contas.');
     expect(text()).not.toContain(welcome);
-    expect(linkTo('Adicionar conta')).toBeUndefined();
+    expect(find('app-first-account')).toBeNull();
     expect(linkTo('Anotar o primeiro lançamento')).toBeUndefined();
   });
 
@@ -151,6 +192,7 @@ describe('DashboardPage for someone who is starting', () => {
     dashboard().flush(null, failure);
     await fixture.whenStable();
     recent().flush({ items: [] });
+    await answerLists();
 
     find('[role=alert] button')!.click();
     await open(noAccount);

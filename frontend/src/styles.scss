@@ -4,62 +4,44 @@
 @use '@angular/material' as mat;
 @use '@fontsource-variable/figtree';
 @use '@fontsource-variable/gabarito';
-@use '@fontsource/reenie-beanie';
-// Colors and font names of the Lápis look. It sets color-scheme, following the system.
-@use './styles/lapis';
-
-// The height of every button of Material, the ones with only an icon included.
-@mixin button-height($height) {
-  @include mat.button-overrides(
-    (
-      filled-container-height: $height,
-      outlined-container-height: $height,
-      protected-container-height: $height,
-      text-container-height: $height,
-      tonal-container-height: $height,
-    )
-  );
-  @include mat.icon-button-overrides(
-    (
-      state-layer-size: $height,
-    )
-  );
-}
+// Colors and font names of the Lazuri look. It sets color-scheme, following the system.
+@use './styles/lazuri';
 
 html {
   height: 100%;
   @include mat.theme(
     (
-      // Blue, the color of Lápis. The theme-overrides below take over its main colors; what they
+      // Blue, the color of Lazuri. The theme-overrides below take over its main colors; what they
       // leave, such as the notice at the bottom of the screen, comes from this palette.
       color: mat.$blue-palette,
-      // The fonts of lapis.css, one for the text and one for the titles.
+      // The fonts of lazuri.scss, one for the text and one for the titles.
       typography: (
-        plain-family: string.unquote('var(--fonte)'),
-        brand-family: string.unquote('var(--fonte-titulo)'),
+        plain-family: string.unquote('var(--texto)'),
+        brand-family: string.unquote('var(--titulo)'),
       ),
       density: 0,
     )
   );
-  // The colors of the theme that Lápis takes over. Stays after mat.theme, which declares them first.
+  // The colors of the theme that Lazuri takes over. Stays after mat.theme, which declares them first.
   @include mat.theme-overrides(
     (
-      // The main button.
-      primary: var(--botao),
-      on-primary: var(--botao-texto),
-      // The selected item, as in the menu and in the list of a select.
-      secondary-container: var(--ativo),
-      on-secondary-container: var(--ativo-texto),
+      // Text buttons, the focus and what is chosen. --botao is too dark to be read as text in the
+      // dark theme: it only fills the filled button, below.
+      primary: var(--azul),
+      on-primary: var(--folha),
+      // The selected option in the list of a select.
+      secondary-container: var(--azul-claro),
+      on-secondary-container: var(--tinta),
       // The screen.
-      background: var(--papel),
-      surface: var(--papel),
+      background: var(--fundo),
+      surface: var(--fundo),
       // Fields and what lies on the screen. Without surface-variant the fields stay lilac.
-      surface-variant: var(--folha-clara),
-      surface-container-lowest: var(--folha-clara),
-      surface-container-low: var(--folha-clara),
-      surface-container: var(--folha-clara),
-      surface-container-high: var(--folha-clara),
-      surface-container-highest: var(--folha-clara),
+      surface-variant: var(--folha),
+      surface-container-lowest: var(--folha),
+      surface-container-low: var(--folha),
+      surface-container: var(--folha),
+      surface-container-high: var(--folha),
+      surface-container-highest: var(--folha),
       // Text.
       on-background: var(--tinta),
       on-surface: var(--tinta),
@@ -71,13 +53,18 @@ html {
     )
   );
 
-  // Money in and money out, in the lists and in the chart. In Lápis, spending has the color of the
+  // Money in and money out, in the lists. In Lazuri, spending has the color of the
   // text, never red.
   --app-income-color: var(--entra);
   --app-expense-color: var(--tinta);
+  // The corners of buttons and fields, and of the cards, which are larger.
+  --app-radius: 14px;
+  --app-card-radius: 20px;
   // The tabs at the bottom of a phone: 48px of tab, 4px around and the border, plus what an iPhone
   // keeps to itself.
   --app-tabs-height: calc(57px + env(safe-area-inset-bottom));
+  // How far the button in the middle of the tabs goes above them, over the page.
+  --app-tabs-overhang: 12px;
   // Between the title of a page, its filters and its list.
   --app-section-gap: 32px;
   // How far a list of Ajustes and a form go across a wide screen. A phone is narrower than both.
@@ -85,42 +72,87 @@ html {
   --app-form-width: 420px;
 }
 
-// The buttons and fields of Material. That the fields have an outline is set in shell.layout.ts, as
-// no style can choose it.
+// The buttons, fields and cards of Material. That the fields have an outline is set in
+// shell.layout.ts, as no style can choose it.
 html {
-  @include button-height(36px);
   @include mat.button-overrides(
     (
-      filled-container-shape: 6px,
-      outlined-container-shape: 6px,
-      protected-container-shape: 6px,
-      text-container-shape: 6px,
-      tonal-container-shape: 6px,
+      filled-container-color: var(--botao),
+      filled-label-text-color: var(--botao-texto),
+      filled-state-layer-color: var(--botao-texto),
+      filled-ripple-color: color-mix(in srgb, var(--botao-texto) 12%, transparent),
+      // 44px: room for a finger, on every screen.
+      filled-container-height: 44px,
+      outlined-container-height: 44px,
+      protected-container-height: 44px,
+      text-container-height: 44px,
+      tonal-container-height: 44px,
+      filled-container-shape: var(--app-radius),
+      outlined-container-shape: var(--app-radius),
+      protected-container-shape: var(--app-radius),
+      text-container-shape: var(--app-radius),
+      tonal-container-shape: var(--app-radius),
     )
   );
   @include mat.icon-button-overrides(
     (
-      container-shape: 6px,
+      state-layer-size: 44px,
+      container-shape: var(--app-radius),
     )
   );
   @include mat.form-field-overrides(
     (
-      outlined-container-shape: 8px,
+      outlined-container-shape: var(--app-radius),
+    )
+  );
+  // A card is a sheet over the screen: a shadow, and no border. Its color is --folha, from the
+  // theme-overrides above.
+  @include mat.card-overrides(
+    (
+      elevated-container-shape: var(--app-card-radius),
+      elevated-container-elevation: var(--sombra),
+    )
+  );
+}
+
+// The notice at the bottom of the screen.
+html {
+  @include mat.snack-bar-overrides(
+    (
+      container-color: var(--aviso),
+      supporting-text-color: var(--aviso-texto),
+      button-color: var(--aviso-botao),
+    )
+  );
+}
+
+// What writes an entry is gold in the dark theme: gold is writing, blue is going somewhere. --acao
+// only exists there, so that in the light one these keep the colors of any filled button.
+.anota {
+  @include mat.button-overrides(
+    (
+      filled-container-color: var(--acao, var(--botao)),
+      filled-label-text-color: var(--acao-texto, var(--botao-texto)),
+      filled-state-layer-color: var(--acao-texto, var(--botao-texto)),
+      filled-ripple-color: color-mix(
+          in srgb,
+          var(--acao-texto, var(--botao-texto)) 12%,
+          transparent
+        ),
     )
   );
 }
 
 // Material leaves an outlined field clear, and has no token for what is behind it.
 .mat-mdc-form-field .mdc-text-field--outlined {
-  border-radius: 8px;
-  background-color: var(--folha-clara);
+  border-radius: var(--app-radius);
+  background-color: var(--folha);
 }
 
-// On a phone, room for a finger, and letters no smaller than 16px in the fields, or an iPhone zooms
-// in on the one that gets the focus. Larger if the user asked the browser for larger text.
+// On a phone, letters no smaller than 16px in the fields, or an iPhone zooms in on the one that gets
+// the focus. Larger if the user asked the browser for larger text.
 @media (max-width: 768px) {
   html {
-    @include button-height(44px);
     @include mat.form-field-overrides(
       (
         container-text-size: max(16px, 1rem),
@@ -141,7 +173,7 @@ html {
   }
 }
 
-// The tables of the wider screens, with the measures of planilha.css of the Lápis kit: more rows
+// The tables of the wider screens, with the measures of planilha.css of the first design kit: more rows
 // fit on the screen.
 html {
   @include mat.table-overrides(
@@ -175,7 +207,7 @@ html {
   }
 
   .mat-mdc-row:hover > .mat-mdc-cell {
-    background: var(--toque);
+    background: color-mix(in srgb, var(--tinta) 5%, transparent);
   }
 
   // The buttons of a row are smaller and quieter than its values. Without the room for a finger that
@@ -184,6 +216,7 @@ html {
     @include mat.button-overrides(
       (
         text-container-height: 28px,
+        text-container-shape: 6px,
         text-horizontal-padding: 8px,
         text-label-text-size: 13px,
         text-label-text-weight: 500,
@@ -196,7 +229,7 @@ html {
   .mat-mdc-row .mat-mdc-button:is(:hover, :focus-visible) {
     @include mat.button-overrides(
       (
-        text-label-text-color: var(--acento),
+        text-label-text-color: var(--azul),
       )
     );
   }
@@ -254,18 +287,45 @@ body {
   height: 100%;
 }
 
-// The notices of Material are held to the bottom of the window: above the tabs, when there are some.
+// The notices of Material are held to the bottom of the window: above the tabs and their button, when
+// there are some.
 body:has(app-tabs) .mat-mdc-snack-bar-container {
-  margin-bottom: calc(var(--app-tabs-height) + 8px);
+  margin-bottom: calc(var(--app-tabs-height) + var(--app-tabs-overhang) + 8px);
 }
 
 // A field that the browser filled in. Each browser paints it with a color of its own, which may leave
 // the text of the dark theme unreadable. Their background cannot be replaced, only covered, so this
 // paints over it, and gives the text a color to go with what is painted.
 input:autofill {
-  box-shadow: inset 0 0 0 100vmax var(--acento-claro);
+  box-shadow: inset 0 0 0 100vmax var(--azul-claro);
   -webkit-text-fill-color: var(--tinta);
   caret-color: var(--tinta);
+}
+
+// Who asks the device for less motion sees none, of the drawings or of anything else. The chart, which
+// is drawn on a canvas, is told so by its component.
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+
+  // Material only slows its spinner down. Still, it is a whole ring.
+  .mdc-circular-progress__indeterminate-container circle {
+    stroke-dasharray: 0 !important;
+  }
+}
+
+// Read aloud only.
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
 .income {
@@ -286,7 +346,15 @@ input:autofill {
   gap: 16px 8px;
   margin-bottom: var(--app-section-gap);
 
+  // The .topo of the kit. In rem, to grow with the text size chosen in the browser: 30px by default.
   h1 {
     margin: 0;
+    font-family: var(--titulo);
+    font-size: 1.875rem;
+    font-weight: 700;
+    line-height: 1.2;
+    letter-spacing: -0.015em;
+    // A name of one very long word, as in the welcome, wraps instead of widening the page.
+    overflow-wrap: anywhere;
   }
 }

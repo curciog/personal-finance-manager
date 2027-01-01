@@ -2,7 +2,7 @@ import { inject, Injectable } from '@angular/core';
 import { Title } from '@angular/platform-browser';
 import { RouterStateSnapshot, TitleStrategy } from '@angular/router';
 
-const APP_NAME = 'Lápis';
+const APP_NAME = 'Lazuri';
 
 // Names the tab after the page, from the title of its route, so that several tabs can be told apart.
 @Injectable({ providedIn: 'root' })

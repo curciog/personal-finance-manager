@@ -1,0 +1,48 @@
+@let month = totals().month | date: 'MMMM';
+
+<div>
+  <p class="label">
+    <span>Entrou em {{ month }}</span>
+    <b
+      ><app-money>{{ totals().income | currency: 'BRL' }}</app-money></b
+    >
+  </p>
+  <div class="line">
+    <!-- The bars only repeat the values. -->
+    <i class="bar" aria-hidden="true" [style.width.%]="(100 * totals().income) / largest()"></i>
+  </div>
+</div>
+
+<div>
+  <p class="label">
+    <span>{{ current() ? 'Gastou até hoje' : 'Gastou em ' + month }}</span>
+    <b
+      ><app-money>{{ totals().expense | currency: 'BRL' }}</app-money></b
+    >
+  </p>
+  <!-- What is left goes below the bar when it does not fit beside it. -->
+  <div class="line">
+    <i
+      class="bar spent"
+      aria-hidden="true"
+      [style.width.%]="(100 * totals().expense) / largest()"
+    ></i>
+    @if (totals().result > 0) {
+      <p class="rest">
+        <app-left-over-drawing />
+        <span class="visually-hidden">Sobrou</span>
+        <b
+          ><app-money>{{ totals().result | currency: 'BRL' }}</app-money></b
+        >
+      </p>
+    } @else if (totals().result < 0) {
+      <!-- Without handwriting, which the kit has not drawn for this. -->
+      <p class="rest over">
+        <span>Passou</span>
+        <b
+          ><app-money>{{ -totals().result | currency: 'BRL' }}</app-money></b
+        >
+      </p>
+    }
+  </div>
+</div>
