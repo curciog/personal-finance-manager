@@ -25,7 +25,10 @@ describe('MoneyComponent, with its button', () => {
     await fixture.whenStable();
   };
 
-  afterEach(() => localStorage.clear());
+  afterEach(() => {
+    vi.restoreAllMocks();
+    localStorage.clear();
+  });
 
   it('gives way to dots, read as a hidden value, and comes back', async () => {
     await open(1280);
@@ -41,6 +44,22 @@ describe('MoneyComponent, with its button', () => {
 
     await press();
 
+    expect(find('p')!.textContent).toBe('R$ 12,50');
+  });
+
+  it('hides and shows with the storage of the device blocked', async () => {
+    const blocked = (): never => {
+      throw new DOMException('Blocked', 'SecurityError');
+    };
+    for (const method of ['getItem', 'setItem', 'removeItem'] as const) {
+      vi.spyOn(Storage.prototype, method).mockImplementation(blocked);
+    }
+    await open(1280);
+
+    await press();
+    expect(find('p b')).toBeNull();
+
+    await press();
     expect(find('p')!.textContent).toBe('R$ 12,50');
   });
 

@@ -229,6 +229,31 @@ describe('DashboardPage', () => {
     expect(text()).toMatch(money);
   });
 
+  it('hides and shows at the button, and keeps hidden what another month brings', async () => {
+    const press = async (): Promise<void> => {
+      fixture.nativeElement.querySelector('app-hide-values-button button').click();
+      await fixture.whenStable();
+    };
+    await receive();
+    expect(bars()!.textContent).toContain('R$\u00a0500,00');
+
+    await press();
+
+    expect(text()).not.toMatch(/\d,\d\d/);
+    expect(localStorage.getItem('esconder-valores')).not.toBeNull();
+
+    click('Mês anterior');
+    await receiveMonth('2026-11', 300);
+    expect(bars()!.textContent).toContain('Gastou em novembro');
+    expect(text()).not.toMatch(/\d,\d\d/);
+
+    await press();
+
+    expect(bars()!.textContent).toContain('R$\u00a0300,00');
+    expect(balance()).toBe('R$\u00a01.234,56');
+    expect(localStorage.getItem('esconder-valores')).toBeNull();
+  });
+
   it('has the month and its arrows on the stone, before the bars', async () => {
     await receive();
 

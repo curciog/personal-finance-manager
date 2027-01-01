@@ -124,30 +124,46 @@ describe('the top of the pages', () => {
     vi.useRealTimers();
   });
 
+  // 768 is the widest a phone is.
+  const phoneOrder = [
+    'app-balances',
+    'app-recent-transactions-card',
+    'app-expenses-by-category-card',
+    'app-monthly-totals-card',
+  ];
+  const computerOrder = [
+    'app-balances',
+    'app-expenses-by-category-card',
+    'app-monthly-totals-card',
+    'app-recent-transactions-card',
+  ];
+
   it.each([
-    [
-      375,
-      [
-        'app-balances',
-        'app-recent-transactions-card',
-        'app-expenses-by-category-card',
-        'app-monthly-totals-card',
-      ],
-    ],
-    [
-      1280,
-      [
-        'app-balances',
-        'app-expenses-by-category-card',
-        'app-monthly-totals-card',
-        'app-recent-transactions-card',
-      ],
-    ],
+    [320, phoneOrder],
+    [768, phoneOrder],
+    [769, computerOrder],
+    [1280, computerOrder],
   ])('orders the parts of Resumo for a screen %i wide', async (width, parts) => {
     await open('/', width);
     (await request('/api/v1/dashboard')).flush({ ...month, hasTransactions: true });
 
     await vi.waitFor(() => expect(order()).toEqual(parts));
+  });
+
+  it('changes the order as the window is narrowed and widened, without losing a part', async () => {
+    await open('/', 1280);
+    (await request('/api/v1/dashboard')).flush({ ...month, hasTransactions: true });
+    await vi.waitFor(() => expect(order()).toEqual(computerOrder));
+
+    screen.resize(375);
+    await fixture.whenStable();
+    expect(order()).toEqual(phoneOrder);
+    expect(find('main h1.visually-hidden')!.textContent).toBe('Resumo');
+
+    screen.resize(1280);
+    await fixture.whenStable();
+    expect(order()).toEqual(computerOrder);
+    expect(find('main header h1')!.textContent).toBe('Resumo');
   });
 
   it.each([
