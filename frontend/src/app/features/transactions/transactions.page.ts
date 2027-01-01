@@ -2,21 +2,34 @@ import {
   CurrencyPipe,
   DatePipe,
   DecimalPipe,
+  formatDate,
   NgTemplateOutlet,
   TitleCasePipe,
 } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, computed, DestroyRef, inject, LOCALE_ID, signal } from '@angular/core';
+import {
+  afterNextRender,
+  Component,
+  computed,
+  DestroyRef,
+  ElementRef,
+  inject,
+  Injector,
+  LOCALE_ID,
+  signal,
+} from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
 import { MatDialog } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
+import { MatSelectModule } from '@angular/material/select';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { MatTableModule } from '@angular/material/table';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { forkJoin, of, Subscription } from 'rxjs';
+import { toAmountText } from '../../shared/amount';
 import { CategoryIconComponent, categoryLook } from '../../shared/category-icon.component';
 import { IconComponent } from '../../shared/icon.component';
 import { LoadFailureComponent } from '../../shared/load-failure.component';
@@ -42,6 +55,27 @@ type Row = Transaction & {
   // Dated after today: still in pencil, and out of the totals.
   ahead: boolean;
 };
+
+// The columns corrected in the table itself, as the button of each cell says them.
+type CellField = 'description' | 'date' | 'account' | 'category' | 'amount';
+
+const CELL_NAMES: Record<CellField, string> = {
+  description: 'descrição',
+  date: 'data',
+  account: 'conta',
+  category: 'categoria',
+  amount: 'valor',
+};
+
+// The one open to be corrected.
+interface OpenCell {
+  id: string;
+  field: CellField;
+  // As written in its field, or the id chosen in its list.
+  value: string;
+  // Of the account and of the category.
+  options?: { id: string; name: string }[];
+}
 
 // The buttons above the list. '' lists both types.
 const TYPES: { type: CategoryType | ''; label: string }[] = [
@@ -92,12 +126,14 @@ function nameById(items: { id: string; name: string }[]): Map<string, string> {
     MatButtonModule,
     MatFormFieldModule,
     MatInputModule,
+    MatSelectModule,
     LoadFailureComponent,
     TransactionsLoadingComponent,
     MatTableModule,
   ],
   templateUrl: './transactions.page.html',
-  styleUrl: './transactions.page.scss',
+  // The cells apart, to keep each file within the budget of the build.
+  styleUrls: ['./transactions.page.scss', './transactions-cells.scss'],
 })
 export class TransactionsPage {
   private readonly transactionService = inject(TransactionService);
@@ -108,6 +144,8 @@ export class TransactionsPage {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly locale = inject(LOCALE_ID);
+  private readonly host: ElementRef<HTMLElement> = inject(ElementRef);
+  private readonly injector = inject(Injector);
   private request?: Subscription;
   // Loaded with the first month and reused by the other ones.
   private lists?: Lists;
@@ -173,6 +211,8 @@ export class TransactionsPage {
   // Ids of the transactions being deleted, so only their buttons are disabled.
   readonly deleting = signal<ReadonlySet<string>>(new Set());
 
+  readonly cell = signal<OpenCell | null>(null);
+
   readonly types = TYPES;
   readonly columns = ['description', 'date', 'account', 'category', 'amount', 'actions'];
   // As on the screens of the kit, what is ahead is listed without its category.
@@ -236,6 +276,8 @@ export class TransactionsPage {
           }),
         );
         this.shownMonth = month;
+        // The rows are drawn again.
+        this.cell.set(null);
         this.status.set('ready');
         this.highlight(items);
       },
@@ -288,6 +330,70 @@ export class TransactionsPage {
         q: this.search() || null,
       },
     });
+  }
+
+  cellName(field: CellField): string {
+    return CELL_NAMES[field];
+  }
+
+  isOpen(id: string, field: CellField): boolean {
+    const cell = this.cell();
+    return cell?.id === id && cell.field === field;
+  }
+
+  openCell(row: Row, field: CellField): void {
+    const value = {
+      description: row.description,
+      date: formatDate(row.transactionDate, 'dd/MM/yyyy', this.locale),
+      account: row.accountId,
+      category: row.categoryId,
+      amount: toAmountText(row.amount),
+    }[field];
+    this.cell.set({ id: row.id, field, value, options: this.cellOptions(row, field) });
+    this.afterRender(() => {
+      const editor = this.host.nativeElement.querySelector<HTMLElement>('.edita');
+      editor?.focus();
+      if (editor instanceof HTMLInputElement) {
+        editor.select();
+      }
+    });
+  }
+
+  // Only its own: a cell that gives its place to another one also loses the focus as it goes away.
+  leaveCell(id: string, field: CellField): void {
+    if (this.isOpen(id, field)) {
+      this.cell.set(null);
+    }
+  }
+
+  // By Esc, which leaves the focus on the button it was opened from.
+  cancelCell(): void {
+    const { id, field } = this.cell()!;
+    this.cell.set(null);
+    this.afterRender(() =>
+      this.host.nativeElement.querySelector<HTMLElement>(`[data-cell="${id} ${field}"]`)?.focus(),
+    );
+  }
+
+  private afterRender(run: () => void): void {
+    afterNextRender(run, { injector: this.injector });
+  }
+
+  // Those in use, and the one it already has, even if archived.
+  private cellOptions(row: Row, field: CellField): OpenCell['options'] {
+    const { accounts, categories } = this.lists!;
+    const options =
+      field === 'account'
+        ? accounts.filter(({ id, active }) => active || id === row.accountId)
+        : field === 'category'
+          ? categories.filter(
+              ({ id, type, active }) => type === row.type && (active || id === row.categoryId),
+            )
+          : undefined;
+    return options?.map(({ id, name, active }) => ({
+      id,
+      name: active ? name : `${name} (arquivada)`,
+    }));
   }
 
   confirmDelete(transaction: Transaction): void {

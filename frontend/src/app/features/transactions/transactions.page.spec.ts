@@ -135,6 +135,119 @@ describe('TransactionsPage', () => {
     expect(cells(2).slice(0, 5)).toEqual(['Lunch', 'qui, 1 jan', 'Old bank', 'Food', '10,50']);
   });
 
+  describe('cells', () => {
+    const button = (label: string): HTMLButtonElement =>
+      fixture.nativeElement.querySelector(`button[aria-label="${label}"]`);
+    const editors = (): HTMLElement[] => [...fixture.nativeElement.querySelectorAll('.edita')];
+    const open = async (label: string): Promise<HTMLInputElement> => {
+      button(label).click();
+      await fixture.whenStable();
+      return editors()[0] as HTMLInputElement;
+    };
+    const escape = async (target: Element): Promise<void> => {
+      target.dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'Escape', keyCode: 27, bubbles: true }),
+      );
+      await fixture.whenStable();
+    };
+    const optionsOf = async (label: string): Promise<string[]> => {
+      const select = await open(label);
+      select.querySelector<HTMLElement>('.mat-mdc-select-trigger')!.click();
+      await fixture.whenStable();
+      const names = [...document.querySelectorAll('mat-option')].map((option) =>
+        option.textContent!.trim(),
+      );
+      await escape(select);
+      return names;
+    };
+
+    beforeEach(() => receiveMonth([pay, lunch]));
+
+    it('has a button in each, which says what it edits and still reads its value', () => {
+      const buttons = [...fixture.nativeElement.querySelectorAll('tbody tr:nth-child(1) .celula')];
+
+      expect(buttons.map((item) => (item as HTMLElement).getAttribute('aria-label'))).toEqual([
+        'Editar descrição de December pay',
+        'Editar data de December pay',
+        'Editar conta de December pay',
+        'Editar categoria de December pay',
+        'Editar valor de December pay',
+      ]);
+      const value = button('Editar valor de Lunch').getAttribute('aria-describedby')!;
+      expect(document.getElementById(value)!.textContent!.trim()).toBe('10,50');
+      expect(editors()).toEqual([]);
+    });
+
+    it.each([
+      ['descrição', 'Descrição de Lunch', 'Lunch'],
+      ['data', 'Data de Lunch', '01/01/2026'],
+      ['valor', 'Valor de Lunch', '10,50'],
+    ])('opens the %s with the focus and its text selected', async (name, label, written) => {
+      const field = await open(`Editar ${name} de Lunch`);
+
+      expect(document.activeElement).toBe(field);
+      expect(field.getAttribute('aria-label')).toBe(label);
+      expect([field.value, field.selectionStart, field.selectionEnd]).toEqual([
+        written,
+        0,
+        written.length,
+      ]);
+    });
+
+    it('opens the account and the category as lists, with the ones it already has', async () => {
+      const account = await open('Editar conta de Lunch');
+      expect(account.tagName).toBe('MAT-SELECT');
+      expect(document.activeElement).toBe(account);
+      expect(account.textContent!.trim()).toBe('Old bank (arquivada)');
+
+      expect(await optionsOf('Editar conta de Lunch')).toEqual(['Wallet', 'Old bank (arquivada)']);
+      expect(await optionsOf('Editar conta de December pay')).toEqual(['Wallet']);
+      // Only the categories of its type.
+      expect(await optionsOf('Editar categoria de Lunch')).toEqual(['Food (arquivada)', 'Other']);
+    });
+
+    it('keeps only one open', async () => {
+      await open('Editar valor de Lunch');
+      const other = await open('Editar data de December pay');
+
+      expect(editors()).toEqual([other]);
+      expect(document.activeElement).toBe(other);
+    });
+
+    it('closes the list on the first Esc, and the cell on the second', async () => {
+      const select = await open('Editar categoria de Lunch');
+      select.querySelector<HTMLElement>('.mat-mdc-select-trigger')!.click();
+      await fixture.whenStable();
+
+      await escape(select);
+      expect(editors()).toEqual([select]);
+      expect(document.activeElement).toBe(select);
+
+      await escape(select);
+      expect(editors()).toEqual([]);
+      expect(document.activeElement).toBe(button('Editar categoria de Lunch'));
+    });
+
+    it('closes on Esc, with the focus back on its button', async () => {
+      const field = await open('Editar valor de Lunch');
+
+      await escape(field);
+
+      expect(editors()).toEqual([]);
+      expect(document.activeElement).toBe(button('Editar valor de Lunch'));
+    });
+
+    it('closes when the focus leaves, without taking it back', async () => {
+      await open('Editar descrição de Lunch');
+
+      button('Editar data de Lunch').focus();
+      await fixture.whenStable();
+
+      expect(editors()).toEqual([]);
+      expect(document.activeElement).toBe(button('Editar data de Lunch'));
+    });
+  });
+
   it('writes the days close to today by their names', async () => {
     await receiveMonth([
       { ...pay, transactionDate: '2026-12-28' },
@@ -180,9 +293,9 @@ describe('TransactionsPage', () => {
   it('colors income and expense differently', async () => {
     await receiveMonth([pay, lunch]);
 
-    const classes = [...fixture.nativeElement.querySelectorAll('tbody td:nth-child(5) span')].map(
-      (span) => (span as HTMLElement).className,
-    );
+    const classes = [
+      ...fixture.nativeElement.querySelectorAll('tbody td:nth-child(5) :is(.income, .expense)'),
+    ].map((span) => (span as HTMLElement).className);
     expect(classes).toEqual(['income', 'expense']);
   });
 
@@ -751,7 +864,7 @@ describe('TransactionsPage', () => {
 
   describe('delete', () => {
     const deleteButtons = (): HTMLButtonElement[] => [
-      ...fixture.nativeElement.querySelectorAll('tbody button'),
+      ...fixture.nativeElement.querySelectorAll('tbody .actions button'),
     ];
     const dialog = (): HTMLElement | null => document.querySelector('mat-dialog-container');
     const askToDelete = async (row: number): Promise<void> => {

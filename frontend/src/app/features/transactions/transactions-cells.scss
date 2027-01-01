@@ -1,0 +1,89 @@
+// A cell corrected where it is: the whole of it is a button. .celula and .edita of the Lazuri kit.
+.cell {
+  position: relative;
+  min-width: 0;
+}
+
+.celula {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-height: 38px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+
+  > span {
+    min-width: 0;
+  }
+
+  &:hover {
+    background: var(--folha);
+    box-shadow: inset 0 0 0 1px var(--linha-2);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--azul);
+    outline-offset: -2px;
+  }
+}
+
+// Out of sight, and of the keyboard, but still there.
+.under {
+  visibility: hidden;
+}
+
+.edita {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 1;
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 9em;
+  height: 38px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 10px;
+  outline: none;
+  background: var(--folha);
+  color: var(--tinta);
+  box-shadow:
+    inset 0 0 0 2px var(--azul),
+    0 0 0 4px var(--azul-claro);
+  font: inherit;
+}
+
+mat-select.edita {
+  display: flex;
+  align-items: center;
+}
+
+// The text of a cell, not the button around it, lines up with its heading.
+.mat-mdc-cell:has(.celula) {
+  padding-inline: 4px;
+  // What opens may be wider than its column.
+  overflow: visible;
+}
+
+.mat-mdc-header-cell {
+  padding-inline: 12px;
+}
+
+.number {
+  .celula {
+    justify-content: flex-end;
+  }
+
+  // Wider than its column, it grows to the side that has room.
+  .edita {
+    right: 0;
+    left: auto;
+    text-align: right;
+  }
+}
