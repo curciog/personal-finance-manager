@@ -4,7 +4,7 @@
 
   <div>
     <h2>Nas suas contas hoje</h2>
-    <p class="total">
+    <p class="total" [style.--ems]="ems()">
       <app-money
         ><small>{{ parts()[0] }}</small
         >{{ parts()[1] }}<small>{{ parts()[2] }}</small></app-money

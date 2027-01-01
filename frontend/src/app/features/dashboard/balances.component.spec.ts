@@ -2,6 +2,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
+import { HiddenValues } from '../../core/hidden-values';
 import { BalancesComponent } from './balances.component';
 
 describe('BalancesComponent', () => {
@@ -47,6 +48,23 @@ describe('BalancesComponent', () => {
     expect(total()).toBe('R$\u00a017.483,85');
     expect(rows()).toEqual(['Itaú 4.042,60', 'Carteira -85,00']);
     expect(find('a')).toBeNull();
+  });
+
+  it('tells the style how wide the total is, and nothing of it while hidden', async () => {
+    await receive();
+    const ems = (): string => find('.total')!.style.getPropertyValue('--ems');
+    // 1.4, and five figures and a dot.
+    expect(Number(ems())).toBeCloseTo(4.49);
+
+    fixture.componentRef.setInput('total', 1234567.89);
+    await fixture.whenStable();
+    expect(Number(ems())).toBeCloseTo(5.9);
+
+    TestBed.inject(HiddenValues).toggle();
+    await fixture.whenStable();
+    expect(ems()).toBe('');
+
+    TestBed.inject(HiddenValues).toggle();
   });
 
   it('keeps the minus sign of a negative total before the currency', async () => {

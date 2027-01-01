@@ -2,6 +2,7 @@ import { DecimalPipe, formatCurrency } from '@angular/common';
 import { Component, computed, DestroyRef, inject, input, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { Subscription } from 'rxjs';
+import { HiddenValues } from '../../core/hidden-values';
 import { StoneComponent } from '../../shared/stone.component';
 import { Account, AccountService } from '../accounts/account.service';
 import { MoneyComponent } from '../../shared/money.component';
@@ -19,6 +20,7 @@ const SHOWN = 4;
 })
 export class BalancesComponent {
   private readonly accountService = inject(AccountService);
+  private readonly values = inject(HiddenValues);
   private request?: Subscription;
 
   // Of every account, the archived ones too.
@@ -29,6 +31,14 @@ export class BalancesComponent {
       .match(/^(\D*)(.*)(,\d\d)$/)!
       .slice(1),
   );
+  // How wide the total is, in letter sizes, by the widths of Gabarito with tabular figures: 1.4 for
+  // "R$ " and the cents, which are written smaller, and the rest for the units. A little over, as
+  // the letters are drawn closer together. None while hidden: the size would tell how large it is.
+  readonly ems = computed(() => {
+    const units = this.parts()[1];
+    const dots = units.split('.').length - 1;
+    return this.values.hidden() ? null : 1.4 + (units.length - dots) * 0.56 + dots * 0.29;
+  });
 
   readonly failed = signal(false);
   private readonly accounts = signal<Account[]>([]);
