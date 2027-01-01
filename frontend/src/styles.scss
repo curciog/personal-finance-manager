@@ -8,24 +8,6 @@
 // Colors and font names of the Lazuri look. It sets color-scheme, following the system.
 @use './styles/lazuri';
 
-// The height of every button of Material, the ones with only an icon included.
-@mixin button-height($height) {
-  @include mat.button-overrides(
-    (
-      filled-container-height: $height,
-      outlined-container-height: $height,
-      protected-container-height: $height,
-      text-container-height: $height,
-      tonal-container-height: $height,
-    )
-  );
-  @include mat.icon-button-overrides(
-    (
-      state-layer-size: $height,
-    )
-  );
-}
-
 html {
   height: 100%;
   @include mat.theme(
@@ -76,6 +58,9 @@ html {
   // text, never red.
   --app-income-color: var(--entra);
   --app-expense-color: var(--tinta);
+  // The corners of buttons and fields, and of the cards, which are larger.
+  --app-radius: 14px;
+  --app-card-radius: 20px;
   // The tabs at the bottom of a phone: 48px of tab, 4px around and the border, plus what an iPhone
   // keeps to itself.
   --app-tabs-height: calc(57px + env(safe-area-inset-bottom));
@@ -86,31 +71,45 @@ html {
   --app-form-width: 420px;
 }
 
-// The buttons and fields of Material. That the fields have an outline is set in shell.layout.ts, as
-// no style can choose it.
+// The buttons, fields and cards of Material. That the fields have an outline is set in
+// shell.layout.ts, as no style can choose it.
 html {
-  @include button-height(36px);
   @include mat.button-overrides(
     (
       filled-container-color: var(--botao),
       filled-label-text-color: var(--botao-texto),
       filled-state-layer-color: var(--botao-texto),
       filled-ripple-color: color-mix(in srgb, var(--botao-texto) 12%, transparent),
-      filled-container-shape: 6px,
-      outlined-container-shape: 6px,
-      protected-container-shape: 6px,
-      text-container-shape: 6px,
-      tonal-container-shape: 6px,
+      // 44px: room for a finger, on every screen.
+      filled-container-height: 44px,
+      outlined-container-height: 44px,
+      protected-container-height: 44px,
+      text-container-height: 44px,
+      tonal-container-height: 44px,
+      filled-container-shape: var(--app-radius),
+      outlined-container-shape: var(--app-radius),
+      protected-container-shape: var(--app-radius),
+      text-container-shape: var(--app-radius),
+      tonal-container-shape: var(--app-radius),
     )
   );
   @include mat.icon-button-overrides(
     (
-      container-shape: 6px,
+      state-layer-size: 44px,
+      container-shape: var(--app-radius),
     )
   );
   @include mat.form-field-overrides(
     (
-      outlined-container-shape: 8px,
+      outlined-container-shape: var(--app-radius),
+    )
+  );
+  // A card is a sheet over the screen: a shadow, and no border. Its color is --folha, from the
+  // theme-overrides above.
+  @include mat.card-overrides(
+    (
+      elevated-container-shape: var(--app-card-radius),
+      elevated-container-elevation: var(--sombra),
     )
   );
 }
@@ -145,15 +144,14 @@ html {
 
 // Material leaves an outlined field clear, and has no token for what is behind it.
 .mat-mdc-form-field .mdc-text-field--outlined {
-  border-radius: 8px;
+  border-radius: var(--app-radius);
   background-color: var(--folha);
 }
 
-// On a phone, room for a finger, and letters no smaller than 16px in the fields, or an iPhone zooms
-// in on the one that gets the focus. Larger if the user asked the browser for larger text.
+// On a phone, letters no smaller than 16px in the fields, or an iPhone zooms in on the one that gets
+// the focus. Larger if the user asked the browser for larger text.
 @media (max-width: 768px) {
   html {
-    @include button-height(44px);
     @include mat.form-field-overrides(
       (
         container-text-size: max(16px, 1rem),
@@ -217,6 +215,7 @@ html {
     @include mat.button-overrides(
       (
         text-container-height: 28px,
+        text-container-shape: 6px,
         text-horizontal-padding: 8px,
         text-label-text-size: 13px,
         text-label-text-weight: 500,
@@ -319,7 +318,13 @@ input:autofill {
   gap: 16px 8px;
   margin-bottom: var(--app-section-gap);
 
+  // The .topo of the kit. In rem, to grow with the text size chosen in the browser: 30px by default.
   h1 {
     margin: 0;
+    font-family: var(--titulo);
+    font-size: 1.875rem;
+    font-weight: 700;
+    line-height: 1.2;
+    letter-spacing: -0.015em;
   }
 }

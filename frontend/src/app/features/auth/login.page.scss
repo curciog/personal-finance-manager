@@ -67,7 +67,7 @@ input {
   height: 48px;
   padding: 0 14px;
   border: 1px solid var(--linha-2);
-  border-radius: 10px;
+  border-radius: var(--app-radius);
   background: var(--folha);
   caret-color: var(--azul);
 
@@ -80,7 +80,7 @@ input {
     outline: 2px solid var(--azul);
     outline-offset: -1px;
     border-color: var(--azul);
-    border-radius: 10px;
+    border-radius: var(--app-radius);
   }
 }
 
@@ -100,7 +100,7 @@ input {
   height: 44px;
   padding: 0 12px;
   border: 0;
-  border-radius: 8px;
+  border-radius: var(--app-radius);
   background: none;
   color: var(--azul);
   font-size: 14px;
@@ -124,7 +124,7 @@ input {
   height: 50px;
   margin-top: 8px;
   border: 0;
-  border-radius: 12px;
+  border-radius: var(--app-radius);
   background: var(--botao);
   color: var(--botao-texto);
   font-weight: 600;

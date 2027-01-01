@@ -44,7 +44,7 @@ dd {
   align-items: center;
   height: 44px;
   padding: 0 14px;
-  border-radius: 14px;
+  border-radius: var(--app-radius);
   box-shadow: inset 0 0 0 1px var(--linha-2);
   font-size: 15px;
   font-weight: 500;
