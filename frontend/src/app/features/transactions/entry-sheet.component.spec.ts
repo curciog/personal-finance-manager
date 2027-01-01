@@ -249,6 +249,41 @@ describe('EntrySheetComponent', () => {
     request.flush({ id: 't9' });
   });
 
+  it('deletes it with "Desfazer", after the sheet is gone', async () => {
+    const notice = vi.spyOn(TestBed.inject(MatSnackBar), 'open');
+    await open();
+    await digits(['5']);
+    save().click();
+    expectSave().flush({ id: 't9' });
+    await vi.waitFor(() => expect(sheet()).toBeNull());
+    // What the list reads to mark the new row.
+    expect(TestBed.inject(TransactionService).written()).toBe('t9');
+
+    await vi.waitFor(() =>
+      expect(document.querySelector('mat-snack-bar-container button')).not.toBeNull(),
+    );
+    document.querySelector<HTMLButtonElement>('mat-snack-bar-container button')!.click();
+
+    api.expectOne({ method: 'DELETE', url: '/api/v1/transactions/t9' }).flush(null);
+    expect(notice.mock.lastCall![0]).toBe('Desfeito: Transporte.');
+  });
+
+  it('takes no change while it saves, and drops the reason at the next one', async () => {
+    await open();
+    await digits(['5']);
+    const still = () => [...sheet().querySelectorAll('[inert]')].map((item) => item.className);
+
+    save().click();
+    await stable();
+    expect(still()).toEqual(['middle', 'options', 'keys']);
+    expectSave().flush(null, { status: 500, statusText: 'Error' });
+    await stable();
+
+    expect(still()).toEqual([]);
+    await part(0);
+    expect(sheet().querySelector('.failure')).toBeNull();
+  });
+
   it('stays open, with what was typed and the reason, when it is not saved', async () => {
     await open();
     await digits(['5']);

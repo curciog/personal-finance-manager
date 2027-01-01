@@ -5,7 +5,8 @@
   </button>
 </div>
 
-<div class="middle">
+<!-- Still while it saves: a change made then would not be in what was sent. -->
+<div class="middle" [attr.inert]="saving() ? '' : null">
   <p class="sentence">
     <button
       type="button"
@@ -81,6 +82,7 @@
 <div
   class="options"
   role="group"
+  [attr.inert]="saving() ? '' : null"
   [attr.aria-label]="{ category: 'Categoria', date: 'Quando', account: 'Conta' }[part()]"
 >
   @switch (part()) {
@@ -142,7 +144,7 @@
   }
 </div>
 
-<div class="keys">
+<div class="keys" [attr.inert]="saving() ? '' : null">
   @for (key of keys; track key) {
     <button type="button" [attr.aria-label]="key === '⌫' ? 'Apagar' : key" (click)="press(key)">
       {{ key }}

@@ -159,6 +159,7 @@ export class EntrySheetComponent {
   swapType(): void {
     this.income.update((income) => !income);
     this.part.set('category');
+    this.failure.set('');
   }
 
   pick(part: 'category' | 'account', id: string): void {
