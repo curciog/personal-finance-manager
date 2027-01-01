@@ -707,6 +707,17 @@ describe('TransactionsPage', () => {
     });
   });
 
+  it('shows the error screen when an empty month fails to load again', async () => {
+    await receiveMonth([]);
+
+    TestBed.inject(TransactionService).create(lunch).subscribe();
+    api.expectOne({ method: 'POST', url: '/api/v1/transactions' }).flush(lunch);
+    expectMonth().flush(null, { status: 500, statusText: 'Server Error' });
+    await fixture.whenStable();
+
+    expect(text()).toContain('Não deu para carregar suas contas.');
+  });
+
   describe('delete', () => {
     const deleteButtons = (): HTMLButtonElement[] => [
       ...fixture.nativeElement.querySelectorAll('tbody button'),
@@ -838,6 +849,18 @@ describe('TransactionsPage', () => {
       if (status !== 409) {
         expectMonth();
       }
+    });
+
+    it('keeps the rows when the connection drops, for the delete and the reload', async () => {
+      await receiveMonth([pay, lunch]);
+
+      await confirmDelete(1);
+      await fail(expectDelete('t2'), 0);
+      await fail(expectMonth(), 0);
+
+      expect(cells(1)).toContain('December pay');
+      expect(cells(2)).toContain('Lunch');
+      expect(text()).not.toContain('Não deu para carregar suas contas.');
     });
 
     it('lets the deletion finish after the page is left, without reloading', async () => {

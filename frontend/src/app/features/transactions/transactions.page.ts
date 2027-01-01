@@ -237,7 +237,9 @@ export class TransactionsPage {
         this.shownMonth = month;
         this.status.set('ready');
       },
-      error: () => this.status.set('error'),
+      // The error screen is only for a month with nothing to show: old rows are better than none.
+      error: () =>
+        this.status.set(month === this.shownMonth && this.rows().length > 0 ? 'ready' : 'error'),
     });
   }
 

@@ -194,6 +194,23 @@ describe('TransactionsPage address', () => {
     expect(text()).not.toContain('November lunch');
   });
 
+  it('shows the rows of a month again when going back to it fails', async () => {
+    await openLoaded();
+    const fail = async (): Promise<void> => {
+      expectList().flush(null, { status: 500, statusText: 'Server Error' });
+      await harness.fixture.whenStable();
+    };
+
+    await press('Próximo mês');
+    await fail();
+    expect(text()).toContain('Não deu para carregar suas contas.');
+
+    await press('Mês anterior');
+    await fail();
+    expect(text()).toContain('Lunch');
+    expect(text()).not.toContain('Não deu para carregar suas contas.');
+  });
+
   it('adds up nothing in a month that is all ahead', async () => {
     await open('/transactions?month=2027-01');
     receiveNames();
