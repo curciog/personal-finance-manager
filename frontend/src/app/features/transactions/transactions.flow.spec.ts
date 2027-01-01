@@ -50,10 +50,14 @@ describe('going from the transaction list to the form and back', () => {
     transactionDate: '2026-12-24',
     notes: null,
   };
-  const filtered = '/transactions?accountId=a1&type=EXPENSE&page=2';
-  const askedForFiltered = { accountId: 'a1', type: 'EXPENSE', page: '1', size: '20' };
+  const november = '/transactions?month=2026-11';
+  const days = (from: string, to: string) => ({ from, to, page: '0', size: '100' });
+  const askedForNovember = days('2026-11-01', '2026-11-30');
+  const askedForDecember = days('2026-12-01', '2026-12-31');
 
   beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(2026, 11, 15));
     screen = fakeScreen();
     TestBed.configureTestingModule({
       providers: [
@@ -68,6 +72,7 @@ describe('going from the transaction list to the form and back', () => {
   });
 
   afterEach(() => {
+    vi.useRealTimers();
     // A failed check must not leave the test module behind for the next test.
     try {
       api.verify();
@@ -84,14 +89,11 @@ describe('going from the transaction list to the form and back', () => {
     (await request('/api/v1/categories')).flush([food]);
   };
   // Answers the list, and tells what it asked for.
-  const receiveList = async (
-    items: object[] = [lunch],
-    totalElements = 45,
-  ): Promise<Record<string, string>> => {
+  const receiveList = async (items: object[] = [lunch]): Promise<Record<string, string>> => {
     const list = await vi.waitFor(() =>
       api.expectOne((r) => r.method === 'GET' && r.url === '/api/v1/transactions'),
     );
-    list.flush({ items, page: 0, size: 20, totalElements, totalPages: 3 });
+    list.flush({ items, page: 0, size: 100, totalElements: items.length, totalPages: 1 });
     await fixture.whenStable();
     return Object.fromEntries(new URL(list.request.urlWithParams, 'http://localhost').searchParams);
   };
@@ -110,7 +112,7 @@ describe('going from the transaction list to the form and back', () => {
     (await request('/api/v1/auth/refresh')).flush({ accessToken: 'token' });
     (await request('/api/v1/users/me')).flush({ id: '1', name: 'Ana', email: 'ana@example.com' });
   };
-  const openList = async (url = filtered): Promise<void> => {
+  const openList = async (url = november): Promise<void> => {
     await open(url);
     await receiveNames();
     await receiveList();
@@ -158,7 +160,7 @@ describe('going from the transaction list to the form and back', () => {
   it.each([
     ['a computer', 1280, true],
     ['a phone', 390, false],
-  ])('keeps the filters and the page after saving an edit on %s', async (_, width, table) => {
+  ])('keeps the month after saving an edit on %s', async (_, width, table) => {
     screen.resize(width);
     await openList();
     expect(fixture.nativeElement.querySelector('.content table') !== null).toBe(table);
@@ -169,8 +171,8 @@ describe('going from the transaction list to the form and back', () => {
     (await request('/api/v1/transactions/t1')).flush(lunch);
     await receiveNames();
 
-    expect(await receiveList()).toEqual(askedForFiltered);
-    expect(location.path()).toBe(filtered);
+    expect(await receiveList()).toEqual(askedForNovember);
+    expect(location.path()).toBe(november);
   });
 
   it.each(['.name', '.value', '.details span'])(
@@ -192,8 +194,8 @@ describe('going from the transaction list to the form and back', () => {
     await deleteLunch();
     await receiveNames();
 
-    expect(await receiveList()).toEqual(askedForFiltered);
-    expect(location.path()).toBe(filtered);
+    expect(await receiveList()).toEqual(askedForNovember);
+    expect(location.path()).toBe(november);
   });
 
   it('stays on the form of a phone when the deletion fails, and can try again', async () => {
@@ -209,37 +211,14 @@ describe('going from the transaction list to the form and back', () => {
 
     await deleteLunch();
     await receiveNames();
-    expect(await receiveList()).toEqual(askedForFiltered);
-    expect(location.path()).toBe(filtered);
-  });
-
-  it('goes back a page after a phone deletes the only transaction of one', async () => {
-    await openFormOnPhone();
-
-    await deleteLunch();
-    await receiveNames();
-
-    // The page the form was opened from has nothing left, so the one before it is asked for.
-    expect(await receiveList([], 20)).toEqual(askedForFiltered);
-    expect(await receiveList([lunch], 20)).toEqual({ ...askedForFiltered, page: '0' });
-    expect(location.path()).toBe('/transactions?accountId=a1&type=EXPENSE');
-  });
-
-  it('keeps the filters when a phone deletes the only transaction they find', async () => {
-    await openFormOnPhone('/transactions?type=EXPENSE');
-
-    await deleteLunch();
-    await receiveNames();
-    expect(await receiveList([], 0)).toEqual({ type: 'EXPENSE', page: '0', size: '20' });
-
-    expect(fixture.nativeElement.textContent).toContain('Nenhum lançamento com esses filtros.');
-    expect(location.path()).toBe('/transactions?type=EXPENSE');
+    expect(await receiveList()).toEqual(askedForNovember);
+    expect(location.path()).toBe(november);
   });
 
   it.each([
     ['Editar', true],
     ['Novo lançamento', false],
-  ])('keeps the filters and the page on Cancel, after %s', async (link, edited) => {
+  ])('keeps the month on Cancel, after %s', async (link, edited) => {
     await openList();
     await inPage(link);
     await receiveForm(edited);
@@ -247,11 +226,11 @@ describe('going from the transaction list to the form and back', () => {
     await inPage('Cancelar');
     await receiveNames();
 
-    expect(await receiveList()).toEqual(askedForFiltered);
-    expect(location.path()).toBe(filtered);
+    expect(await receiveList()).toEqual(askedForNovember);
+    expect(location.path()).toBe(november);
   });
 
-  it('opens the list without filters after saving a new transaction', async () => {
+  it('opens the current month after saving a new transaction', async () => {
     await openList();
     await inPage('Novo lançamento');
     await receiveForm(false);
@@ -261,23 +240,23 @@ describe('going from the transaction list to the form and back', () => {
     (await request('/api/v1/transactions')).flush({ ...lunch, id: 't2' });
     await receiveNames();
 
-    expect(await receiveList()).toEqual({ page: '0', size: '20' });
+    expect(await receiveList()).toEqual(askedForDecember);
     expect(location.path()).toBe('/transactions');
   });
 
   it('still knows the list after the edit form is reloaded', async () => {
-    await open('/transactions/t1/edit?accountId=a1&type=EXPENSE&page=2');
+    await open(form);
     await receiveForm(true);
 
     await inPage('Cancelar');
     await receiveNames();
 
-    expect(await receiveList()).toEqual(askedForFiltered);
-    expect(location.path()).toBe(filtered);
+    expect(await receiveList()).toEqual(askedForNovember);
+    expect(location.path()).toBe(november);
   });
 
-  it('keeps the filters on the way back from a transaction that is gone', async () => {
-    await open('/transactions/t9/edit?page=2');
+  it('keeps the month on the way back from a transaction that is gone', async () => {
+    await open('/transactions/t9/edit?month=2026-11');
     await receiveNames();
     (await request('/api/v1/transactions/t9')).flush(null, {
       status: 404,
@@ -288,8 +267,8 @@ describe('going from the transaction list to the form and back', () => {
     await inPage('Voltar para os lançamentos');
     await receiveNames();
 
-    expect(await receiveList()).toEqual({ page: '1', size: '20' });
-    expect(location.path()).toBe('/transactions?page=2');
+    expect(await receiveList()).toEqual(askedForNovember);
+    expect(location.path()).toBe(november);
   });
 
   // Excluir, on the row or on the form, and then on the confirmation. Gives back what it sends.
@@ -305,13 +284,13 @@ describe('going from the transaction list to the form and back', () => {
   // Deletes the only transaction on screen, which leaves the page where it was.
   const deleteLunch = async (): Promise<void> => (await askToDelete()).flush(null);
   // On a phone, from the list to the form of its transaction.
-  const openFormOnPhone = async (url = filtered): Promise<void> => {
+  const openFormOnPhone = async (url = november): Promise<void> => {
     screen.resize(390);
     await openList(url);
     await edit(false);
     await receiveForm(true);
   };
-  const form = '/transactions/t1/edit?accountId=a1&type=EXPENSE&page=2';
+  const form = '/transactions/t1/edit?month=2026-11';
 
   it.each([
     ['a computer', 1280, 'app-sidebar'],
@@ -333,16 +312,16 @@ describe('going from the transaction list to the form and back', () => {
     expect(location.path()).toBe('/transactions');
   });
 
-  it('opens the clean list from the menu, on the filtered list', async () => {
+  it('opens the current month from the menu, on another one', async () => {
     await openList();
 
     await menu();
 
-    expect(await receiveList()).toEqual({ page: '0', size: '20' });
+    expect(await receiveList()).toEqual(askedForDecember);
     expect(location.path()).toBe('/transactions');
   });
 
-  it('opens the clean list from the menu, on the form', async () => {
+  it('opens the current month from the menu, on the form', async () => {
     await openList();
     await inPage('Editar');
     await receiveForm(true);
@@ -350,28 +329,7 @@ describe('going from the transaction list to the form and back', () => {
     await menu();
     await receiveNames();
 
-    expect(await receiveList()).toEqual({ page: '0', size: '20' });
-    expect(location.path()).toBe('/transactions');
-  });
-
-  it.each([
-    ['on the clean list', '/transactions'],
-    ['on its second page', '/transactions?page=2'],
-  ])('drops what was typed and not applied when the menu is clicked %s', async (_, url) => {
-    await openList(url);
-    const from: HTMLInputElement = fixture.nativeElement.querySelector(
-      'input[formControlName=from]',
-    );
-    from.value = '2026-01-01';
-    from.dispatchEvent(new Event('input'));
-
-    await menu();
-    if (url !== '/transactions') {
-      await receiveList();
-    }
-    await fixture.whenStable();
-
-    expect(from.value).toBe('');
+    expect(await receiveList()).toEqual(askedForDecember);
     expect(location.path()).toBe('/transactions');
   });
 });

@@ -164,12 +164,6 @@ html {
         trigger-text-size: max(16px, 1rem),
       )
     );
-    // The page size of a list, which the paginator writes smaller than the other fields.
-    @include mat.paginator-overrides(
-      (
-        select-trigger-text-size: max(16px, 1rem),
-      )
-    );
   }
 }
 

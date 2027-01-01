@@ -1,73 +1,20 @@
 <app-page-header heading="Lançamentos">
-  <!-- The forms keep the filters and the page in their address, to come back to them. -->
+  <!-- The forms keep the month in their address, to come back to it. -->
   <a mat-flat-button class="anota" routerLink="/transactions/new" queryParamsHandling="preserve">
     Novo lançamento
   </a>
 </app-page-header>
 
-<!-- Always shown, so a filter can be undone after an error or an empty result. -->
-<form
-  class="filters"
-  [formGroup]="form"
-  (ngSubmit)="apply(from.validity.badInput || to.validity.badInput)"
-  (input)="incompleteDate.set(false)"
->
-  <!-- The max keeps the year with four digits, which is what the API reads. -->
-  <mat-form-field subscriptSizing="dynamic">
-    <mat-label>De</mat-label>
-    <input matInput type="date" max="9999-12-31" formControlName="from" #from />
-  </mat-form-field>
-
-  <mat-form-field subscriptSizing="dynamic">
-    <mat-label>Até</mat-label>
-    <input matInput type="date" max="9999-12-31" formControlName="to" #to />
-  </mat-form-field>
-
-  <mat-form-field subscriptSizing="dynamic">
-    <mat-label>Conta</mat-label>
-    <mat-select formControlName="accountId" [panelWidth]="null">
-      <mat-option value="">Todas</mat-option>
-      @for (account of lists()?.accounts; track account.id) {
-        <mat-option [value]="account.id">{{ optionLabel(account) }}</mat-option>
-      }
-    </mat-select>
-  </mat-form-field>
-
-  <mat-form-field subscriptSizing="dynamic">
-    <mat-label>Categoria</mat-label>
-    <mat-select formControlName="categoryId" [panelWidth]="null">
-      <mat-option value="">Todas</mat-option>
-      @for (group of categoryGroups(); track group.type) {
-        <mat-optgroup [label]="group.title">
-          @for (category of group.categories; track category.id) {
-            <mat-option [value]="category.id">{{ optionLabel(category) }}</mat-option>
-          }
-        </mat-optgroup>
-      }
-    </mat-select>
-  </mat-form-field>
-
-  <mat-form-field subscriptSizing="dynamic">
-    <mat-label>Tipo</mat-label>
-    <mat-select formControlName="type">
-      <mat-option value="">Todos</mat-option>
-      <mat-option value="EXPENSE">Gasto</mat-option>
-      <mat-option value="INCOME">Receita</mat-option>
-    </mat-select>
-  </mat-form-field>
-
-  <div class="buttons">
-    <button mat-flat-button type="submit">Aplicar</button>
-    <button mat-button type="button" (click)="clear()">Limpar</button>
-  </div>
-</form>
-
-@if (form.hasError('datesOutOfOrder')) {
-  <p class="error" role="alert">"De" não pode ser depois de "Até". Troque as datas.</p>
-}
-@if (incompleteDate()) {
-  <p class="error" role="alert">Complete a data ou deixe o campo vazio.</p>
-}
+<!-- Always shown, to leave a month that is empty or did not load. -->
+<div class="months">
+  <button mat-icon-button type="button" aria-label="Mês anterior" (click)="changeMonth(-1)">
+    <app-icon name="previous" [size]="16" />
+  </button>
+  <span class="month" aria-live="polite">{{ month() | date: 'MMMM yyyy' | titlecase }}</span>
+  <button mat-icon-button type="button" aria-label="Próximo mês" (click)="changeMonth(1)">
+    <app-icon name="next" [size]="16" />
+  </button>
+</div>
 
 @if (status() === 'loading') {
   <div class="message">
@@ -78,15 +25,9 @@
     <p>Os lançamentos não carregaram.</p>
     <button mat-flat-button type="button" (click)="load()">Tentar de novo</button>
   </div>
-} @else if (total() === 0) {
+} @else if (rows().length === 0) {
   <div class="message">
-    <p>
-      {{
-        filtered()
-          ? 'Nenhum lançamento com esses filtros. Mude ou limpe os filtros.'
-          : 'Nenhum lançamento ainda. Comece em Novo lançamento.'
-      }}
-    </p>
+    <p>Nenhum lançamento neste mês. Anote em Novo lançamento.</p>
   </div>
 } @else if (smallScreen()) {
   <!-- The day is written once, above what happened in it. -->
@@ -196,15 +137,3 @@
     {{ row.type === 'INCOME' ? '+' : '' }}{{ row.amount | currency: 'BRL' }}
   </span>
 </ng-template>
-
-<!-- Stays while another page loads, so the page can be changed again. -->
-@if (total() > 0) {
-  <mat-paginator
-    aria-label="Páginas de lançamentos"
-    [length]="total()"
-    [pageIndex]="pageIndex()"
-    [pageSize]="pageSize()"
-    [pageSizeOptions]="pageSizeOptions"
-    (page)="changePage($event)"
-  />
-}

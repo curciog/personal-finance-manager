@@ -1,27 +1,16 @@
 @use '../../shared/item-list';
 
-.filters {
+.months {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  gap: 12px;
   margin-bottom: var(--app-section-gap);
-
-  mat-form-field {
-    flex: 1 1 150px;
-    max-width: 200px;
-  }
 }
 
-.buttons {
-  display: flex;
-  gap: 8px;
-}
-
-// Close to the filters it is about, inside the space that follows them.
-.error {
-  margin: -20px 0 var(--app-section-gap);
-  color: var(--mat-sys-error);
+// Wide enough for the longest name, so the buttons stay put from one month to the next.
+.month {
+  min-width: 10em;
+  font: var(--mat-sys-title-medium);
+  text-align: center;
 }
 
 .message {

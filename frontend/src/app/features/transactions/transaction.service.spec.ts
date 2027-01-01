@@ -61,6 +61,49 @@ describe('TransactionService', () => {
     expect(sentParams()).toEqual({ from: '2026-12-01', page: '0', size: '20' });
   });
 
+  describe('all of a filter', () => {
+    const month = { from: '2026-12-01', to: '2026-12-31' };
+    const received = vi.fn();
+    const failed = vi.fn();
+    const pageUrl = (page: number) =>
+      `/api/v1/transactions?from=${month.from}&to=${month.to}&page=${page}&size=100`;
+    // Each row tells which page it came in.
+    const answer = (page: number, totalPages: number) =>
+      api.expectOne(pageUrl(page)).flush({ items: [{ ...saved, id: `t${page}` }], totalPages });
+    const ids = () => received.mock.lastCall![0].map(({ id }: Transaction) => id);
+
+    beforeEach(() => {
+      received.mockReset();
+      failed.mockReset();
+      service.listAll(month).subscribe({ next: received, error: failed });
+    });
+
+    it('asks for the first page, and then for the others, keeping their order', () => {
+      answer(0, 3);
+      expect(received).not.toHaveBeenCalled();
+      // Answered out of order.
+      answer(2, 3);
+      answer(1, 3);
+
+      expect(ids()).toEqual(['t0', 't1', 't2']);
+    });
+
+    it.each([0, 1])('asks for nothing else when there are %s pages', (totalPages) => {
+      answer(0, totalPages);
+
+      expect(ids()).toEqual(['t0']);
+    });
+
+    it('fails as a whole when one page fails', () => {
+      answer(0, 2);
+
+      api.expectOne(pageUrl(1)).flush(null, { status: 500, statusText: 'Server Error' });
+
+      expect(failed).toHaveBeenCalledOnce();
+      expect(received).not.toHaveBeenCalled();
+    });
+  });
+
   it('gets one transaction by id', () => {
     const received = vi.fn();
     service.get('t1').subscribe(received);

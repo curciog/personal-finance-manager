@@ -28,17 +28,9 @@ import { HideValuesButtonComponent } from '../../shared/hide-values-button.compo
 import { IconComponent } from '../../shared/icon.component';
 import { InitialComponent } from '../../shared/initial.component';
 import { LoadFailureComponent } from '../../shared/load-failure.component';
+import { shiftMonth } from '../../shared/month';
 import { PageHeaderComponent } from '../../shared/page-header.component';
 import { injectSmallScreen } from '../../shared/small-screen';
-
-// Months are text like 2026-12, as the API writes them. Counted as numbers, so that no Date and
-// its time zone get involved.
-function shiftMonth(month: string, by: number): string {
-  const [year, monthOfYear] = month.split('-').map(Number);
-  const count = year * 12 + (monthOfYear - 1) + by;
-  const shifted = String((count % 12) + 1).padStart(2, '0');
-  return `${Math.floor(count / 12)}-${shifted}`;
-}
 
 // Like "Sexta, 15 de janeiro", the day the device is on.
 function writtenDay(date: Date, locale: string): string {

@@ -1,6 +1,6 @@
 import { HttpClient } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
-import { Observable } from 'rxjs';
+import { forkJoin, map, Observable, of, switchMap } from 'rxjs';
 import { AccountService } from '../accounts/account.service';
 import { CategoryType } from '../categories/category.service';
 
@@ -41,6 +41,9 @@ export interface TransactionFilters {
   type?: CategoryType | '' | null;
 }
 
+// The most the API gives at once.
+const MAX_PAGE_SIZE = 100;
+
 // Copies field by field because a whole Transaction is also accepted as TransactionData, and its
 // id and type would go along.
 function requestBody(data: TransactionData): TransactionData {
@@ -63,6 +66,20 @@ export class TransactionService {
     return this.http.get<PageResponse<Transaction>>('/api/v1/transactions', {
       params: { ...Object.fromEntries(filled), page, size },
     });
+  }
+
+  // All that the filters find, newest first: the first page says how many others to ask for.
+  listAll(filters: TransactionFilters): Observable<Transaction[]> {
+    const page = (index: number) => this.list(index, MAX_PAGE_SIZE, filters);
+    return page(0).pipe(
+      switchMap((first) => {
+        const others = Array.from({ length: first.totalPages - 1 }, (_, i) => page(i + 1));
+        // forkJoin of nothing would answer nothing.
+        return (others.length > 0 ? forkJoin(others) : of([])).pipe(
+          map((rest) => [first, ...rest].flatMap(({ items }) => items)),
+        );
+      }),
+    );
   }
 
   get(id: string): Observable<Transaction> {
