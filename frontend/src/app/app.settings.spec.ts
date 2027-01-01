@@ -1,13 +1,8 @@
-import { Location } from '@angular/common';
-import {
-  HttpTestingController,
-  provideHttpClientTesting,
-  TestRequest,
-} from '@angular/common/http/testing';
+import { HttpTestingController } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
 import { App } from './app';
-import { appConfig } from './app.config';
+import { openApp, request } from './app.fake';
 import { AuthService } from './core/auth/auth.service';
 import { fakeScreen } from './shared/screen.fake';
 
@@ -28,20 +23,10 @@ describe('Ajustes in the app', () => {
     }
   });
 
-  // Waits, because the router loads the pages before they ask for anything.
-  const request = (url: string): Promise<TestRequest> =>
-    vi.waitFor(() => api.expectOne((asked) => asked.url === url));
   const open = async (url: string, width: number): Promise<void> => {
     screen = fakeScreen(width);
-    TestBed.configureTestingModule({
-      providers: [...appConfig.providers, provideHttpClientTesting(), screen.provider],
-    });
+    fixture = await openApp(url, screen);
     api = TestBed.inject(HttpTestingController);
-    TestBed.inject(Location).go(url);
-    fixture = TestBed.createComponent(App);
-    TestBed.inject(Router).initialNavigation();
-    (await request('/api/v1/auth/refresh')).flush({ accessToken: 'token' });
-    (await request('/api/v1/users/me')).flush({ id: '1', name: 'Ana', email: 'ana@example.com' });
   };
 
   const find = <T extends HTMLElement = HTMLElement>(selector: string): Promise<T> =>

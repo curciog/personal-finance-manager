@@ -1,16 +1,11 @@
-import { Location } from '@angular/common';
-import {
-  HttpTestingController,
-  provideHttpClientTesting,
-  TestRequest,
-} from '@angular/common/http/testing';
+import { HttpTestingController } from '@angular/common/http/testing';
 import { Type } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { FormGroup } from '@angular/forms';
 import { By } from '@angular/platform-browser';
 import { Router } from '@angular/router';
 import { App } from './app';
-import { appConfig } from './app.config';
+import { openApp, request } from './app.fake';
 import { AccountFormPage } from './features/accounts/account-form.page';
 import { CategoryFormPage } from './features/categories/category-form.page';
 import { TransactionFormPage } from './features/transactions/transaction-form.page';
@@ -24,19 +19,10 @@ describe('the top of the pages', () => {
 
   afterEach(() => TestBed.resetTestingModule());
 
-  const request = (url: string): Promise<TestRequest> =>
-    vi.waitFor(() => api.expectOne((asked) => asked.url === url));
   const open = async (url: string, width = 375): Promise<void> => {
     screen = fakeScreen(width);
-    TestBed.configureTestingModule({
-      providers: [...appConfig.providers, provideHttpClientTesting(), screen.provider],
-    });
+    fixture = await openApp(url, screen);
     api = TestBed.inject(HttpTestingController);
-    TestBed.inject(Location).go(url);
-    fixture = TestBed.createComponent(App);
-    TestBed.inject(Router).initialNavigation();
-    (await request('/api/v1/auth/refresh')).flush({ accessToken: 'token' });
-    (await request('/api/v1/users/me')).flush({ id: '1', name: 'Ana', email: 'ana@example.com' });
   };
 
   const find = (selector: string): HTMLElement | null =>
