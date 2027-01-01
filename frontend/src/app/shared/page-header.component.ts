@@ -30,7 +30,12 @@ import { injectSmallScreen } from './small-screen';
           <app-icon name="previous" [size]="20" />
         </button>
       }
-      <h1>{{ heading() }}</h1>
+      <div class="title">
+        <h1>{{ heading() }}</h1>
+        @if (subtitle()) {
+          <p>{{ subtitle() }}</p>
+        }
+      </div>
       <div class="actions">
         <ng-content />
       </div>
@@ -44,6 +49,12 @@ import { injectSmallScreen } from './small-screen';
     :host,
     .actions {
       display: contents;
+    }
+
+    // Close to the title, as a part of it.
+    p {
+      margin: 0;
+      color: var(--tinta-2);
     }
 
     .top {
@@ -63,9 +74,12 @@ import { injectSmallScreen } from './small-screen';
       padding: calc(12px + env(safe-area-inset-top)) 16px 12px;
       --mat-icon-button-icon-color: var(--tinta);
 
+      .title {
+        min-width: 0;
+      }
+
       h1 {
         margin: 0;
-        min-width: 0;
         font-family: var(--titulo);
         font-size: 22px;
         font-weight: 700;
@@ -93,6 +107,8 @@ import { injectSmallScreen } from './small-screen';
 export class PageHeaderComponent {
   // Not "title", which the browser would show over the whole header.
   readonly heading = input.required<string>();
+  // A line below the title.
+  readonly subtitle = input('');
   // The list a form goes back to, and what it takes of the address along.
   readonly back = input<string | UrlTree>();
   readonly backParams = input<QueryParamsHandling>('');

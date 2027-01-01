@@ -10,6 +10,15 @@
   gap: 8px;
 }
 
+// Beside another card on a computer: as tall as the title, so that the button, which is taller,
+// does not push it below the title of the neighbor.
+@media (min-width: 769px) {
+  .header {
+    height: 24px;
+    margin-bottom: 8px;
+  }
+}
+
 h2 {
   margin: 0;
   font-family: var(--titulo);
@@ -33,6 +42,8 @@ h2 {
 }
 
 ul {
+  // What the columns of each row are chosen by.
+  container-type: inline-size;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -89,8 +100,8 @@ app-category-icon {
   white-space: nowrap;
 }
 
-// On a phone the date goes below the description too, before the account.
-@media (max-width: 768px) {
+// The date below the description too, before the account.
+@mixin date-below {
   li {
     grid-template-columns: auto auto minmax(0, 1fr) auto;
     grid-template-areas:
@@ -105,6 +116,17 @@ app-category-icon {
     &::after {
       content: ',';
     }
+  }
+}
+
+@media (max-width: 768px) {
+  @include date-below;
+}
+
+// On a computer too, where the card is beside another and a column of dates would crush the rest.
+@media (min-width: 769px) {
+  @container (max-width: 400px) {
+    @include date-below;
   }
 }
 

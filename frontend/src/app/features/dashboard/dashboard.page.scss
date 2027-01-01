@@ -99,21 +99,40 @@ app-balances {
   }
 }
 
-// Side by side where each one can have 340px, as on a computer, and stacked on a phone.
-.charts {
+// The .duas of the kit.
+.pair {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(340px, 100%), 1fr));
+  grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
   gap: 16px;
   margin-top: 16px;
+
+  // Alone, as when the month did not load, it takes the width.
+  > :only-child {
+    grid-column: 1 / -1;
+  }
+
+  // As tall as the one beside it, without the space it keeps when it comes below another.
+  app-recent-transactions-card {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    margin-top: 0;
+  }
+}
+
+app-monthly-totals-card {
+  margin-top: 16px;
+}
+
+// Where the kit stacks them.
+@media (max-width: 1080px) {
+  .pair {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 // One below the other on a small screen: the same width at which the shell hides the menu. Stays
 // after the rules it overrides.
 @media (max-width: 768px) {
-  .charts {
-    grid-template-columns: 1fr;
-  }
-
   // Over the stone of the loading and of the first visit, where the focus in blue would not be seen.
   app-dashboard-loading .settings,
   app-first-account .settings {

@@ -156,7 +156,8 @@ describe('DashboardPage', () => {
 
     expect(find('mat-spinner')).toBeNull();
     expect(find('app-dashboard-loading')).toBeNull();
-    for (const part of ['app-month-bars', '.charts']) {
+    const faded = ['app-month-bars', 'app-expenses-by-category-card', 'app-monthly-totals-card'];
+    for (const part of faded) {
       expect(find(part)!.classList).toContain('stale');
       expect(find(part)!.getAttribute('aria-busy')).toBe('true');
     }
@@ -170,7 +171,7 @@ describe('DashboardPage', () => {
     await receiveMonth('2026-11');
 
     expect(find('app-month-bars')!.classList).not.toContain('stale');
-    expect(find('.charts')!.getAttribute('aria-busy')).toBe('false');
+    expect(find('app-monthly-totals-card')!.getAttribute('aria-busy')).toBe('false');
     expect(bars()!.textContent).toContain('Gastou em novembro');
   });
 
@@ -348,36 +349,36 @@ describe('DashboardPage', () => {
     expect(months()).not.toContain('dezembro de 2026');
   });
 
-  it('puts the two charts together, between the stone and the recent transactions', async () => {
+  it('pairs where the money went with the latest transactions, above the months', async () => {
     await receive();
 
-    const sections = ['app-balances', '.charts', 'app-recent-transactions-card'];
-    const shown = [...fixture.nativeElement.querySelectorAll(sections.join())].map((element) =>
-      sections.find((selector) => element.matches(selector)),
-    );
-    expect(shown).toEqual(sections);
-    const charts = fixture.nativeElement.querySelector('.charts').children;
-    expect([...charts].map((chart) => chart.tagName.toLowerCase())).toEqual([
-      'app-expenses-by-category-card',
-      'app-monthly-totals-card',
-    ]);
+    const tags = (parent: Element): string[] =>
+      [...parent.children].map((child) => child.tagName.toLowerCase());
+    const pair: Element = fixture.nativeElement.querySelector('.pair');
+    expect(tags(pair)).toEqual(['app-expenses-by-category-card', 'app-recent-transactions-card']);
+    expect(pair.previousElementSibling!.tagName).toBe('APP-BALANCES');
+    expect(pair.nextElementSibling!.tagName).toBe('APP-MONTHLY-TOTALS-CARD');
   });
 
-  it('takes the charts and the bars away on error, but not the arrows', async () => {
-    const charts = (): HTMLElement | null => fixture.nativeElement.querySelector('.charts');
+  it('takes the cards of the month and the bars away on error, but not the arrows', async () => {
+    const cards = (): Element[] => [
+      ...fixture.nativeElement.querySelectorAll(
+        'app-expenses-by-category-card, app-monthly-totals-card',
+      ),
+    ];
     await receive();
 
     click('Mês anterior');
 
     expectDashboard('2026-11').flush(null, { status: 500, statusText: 'Server Error' });
     await fixture.whenStable();
-    expect(charts()).toBeNull();
+    expect(cards()).toEqual([]);
     expect(bars()).toBeNull();
     expect(monthName()).toBe('Novembro 2026');
 
     fixture.nativeElement.querySelector('[role=alert] button').click();
     await receiveMonth('2026-11');
-    expect(charts()).not.toBeNull();
+    expect(cards().length).toBe(2);
   });
 
   describe('charts', () => {

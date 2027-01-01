@@ -35,7 +35,7 @@
   @if (smallScreen() && dashboard()?.hasAccounts) {
     <h1 class="visually-hidden">Resumo</h1>
   } @else {
-    <app-page-header heading="Resumo">
+    <app-page-header heading="Resumo" [subtitle]="smallScreen() ? '' : today">
       <app-hide-values-button />
       <ng-container *ngTemplateOutlet="settings" />
     </app-page-header>
@@ -109,22 +109,29 @@
     @if (smallScreen()) {
       <app-recent-transactions-card />
     }
-    @if (status() !== 'error' && dashboard(); as data) {
-      <div
-        class="charts"
-        [class.stale]="status() === 'loading'"
-        [attr.aria-busy]="status() === 'loading'"
-      >
+    @let data = status() === 'error' ? null : dashboard();
+    <!-- On a computer, where the money went beside the latest transactions. -->
+    <div class="pair">
+      @if (data) {
         <app-expenses-by-category-card
+          [class.stale]="status() === 'loading'"
+          [attr.aria-busy]="status() === 'loading'"
           [expenses]="data.expensesByCategory"
           [month]="data.month"
           [current]="data.month === currentMonth()"
         />
-        <app-monthly-totals-card [totals]="data.monthlyTotals" [month]="data.month" />
-      </div>
-    }
-    @if (!smallScreen()) {
-      <app-recent-transactions-card />
+      }
+      @if (!smallScreen()) {
+        <app-recent-transactions-card />
+      }
+    </div>
+    @if (data) {
+      <app-monthly-totals-card
+        [class.stale]="status() === 'loading'"
+        [attr.aria-busy]="status() === 'loading'"
+        [totals]="data.monthlyTotals"
+        [month]="data.month"
+      />
     }
   }
 }

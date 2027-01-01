@@ -148,7 +148,7 @@ describe('DashboardPage for someone who is starting', () => {
     expect(linkTo('Anotar o primeiro lançamento')).toBe('/transactions/new');
     // Before the stone, so that a phone does not leave it out of the screen.
     expect(find('.invite')!.nextElementSibling).toBe(find('app-balances'));
-    expect(find('.charts')).toBeNull();
+    expect(find('app-monthly-totals-card')).toBeNull();
     expect(find('app-recent-transactions-card')).toBeNull();
     expect(text()).not.toContain(welcome);
   });
@@ -171,7 +171,7 @@ describe('DashboardPage for someone who is starting', () => {
     recent().flush({ items: [] });
 
     expect(find('app-month-bars')).not.toBeNull();
-    expect(find('.charts')).not.toBeNull();
+    expect(find('app-monthly-totals-card')).not.toBeNull();
     expect(linkTo('Anotar o primeiro lançamento')).toBeUndefined();
     expect(text()).not.toContain(welcome);
   });

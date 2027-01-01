@@ -134,8 +134,8 @@ describe('the top of the pages', () => {
   const computerOrder = [
     'app-balances',
     'app-expenses-by-category-card',
-    'app-monthly-totals-card',
     'app-recent-transactions-card',
+    'app-monthly-totals-card',
   ];
 
   it.each([
@@ -148,6 +148,18 @@ describe('the top of the pages', () => {
     (await request('/api/v1/dashboard')).flush({ ...month, hasTransactions: true });
 
     await vi.waitFor(() => expect(order()).toEqual(parts));
+  });
+
+  it('writes the day below the title on a computer', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], shouldAdvanceTime: true });
+    vi.setSystemTime(new Date(2027, 0, 1, 12));
+    await open('/', 1280);
+    (await request('/api/v1/dashboard')).flush(month);
+
+    await vi.waitFor(() =>
+      expect(find('main header h1 + p')?.textContent).toBe('Sexta, 1 de janeiro'),
+    );
+    vi.useRealTimers();
   });
 
   it('changes the order as the window is narrowed and widened, without losing a part', async () => {
@@ -185,6 +197,7 @@ describe('the top of the pages', () => {
       [...top.querySelectorAll('button, a')].map((part) => part.getAttribute('aria-label')),
     ).toEqual(['Esconder valores', 'Ajustes']);
     expect(order()).toEqual(['app-load-failure', 'app-recent-transactions-card']);
+    expect(top.querySelector('p')).toBeNull();
   });
 
   it.each([
@@ -266,7 +279,7 @@ describe('the top of the pages', () => {
 
     const top = await phoneTop(heading);
     // After the title, at whose right the style puts it.
-    const button = top.querySelector('h1 + .actions > a')!;
+    const button = top.querySelector('.title + .actions > a')!;
     expect(button.textContent!.trim()).toBe(label);
     expect(button.getAttribute('href')).toBe(href);
     // Only the lists of Ajustes have somewhere to go back to: the other is a tab.
