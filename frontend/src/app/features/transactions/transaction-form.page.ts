@@ -17,11 +17,10 @@ import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatSelectModule } from '@angular/material/select';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { ActivatedRoute, NavigationExtras, Router, RouterLink } from '@angular/router';
-import { forkJoin, of, Subscription, tap } from 'rxjs';
+import { forkJoin, Subscription, tap } from 'rxjs';
 import { toAmountText, toNumber, validPositiveAmount } from '../../shared/amount';
 import { currentMonth } from '../../shared/month';
 import { injectSmallScreen } from '../../shared/small-screen';
-import { today } from '../../shared/today';
 import type { AccountCreated } from '../accounts/account-form.page';
 import { Account, AccountService } from '../accounts/account.service';
 import { Category, CategoryService, CategoryType } from '../categories/category.service';
@@ -36,6 +35,7 @@ function notBefore1900({ value }: AbstractControl<string>): ValidationErrors | n
   return value && value < '1900-01-01' ? { before1900: true } : null;
 }
 
+// Edits a transaction. New ones are written by phrase, or on the sheet of a phone.
 @Component({
   selector: 'app-transaction-form-page',
   imports: [
@@ -69,23 +69,18 @@ export class TransactionFormPage {
   private createdAccountId = (
     this.router.currentNavigation()?.extras.info as Partial<AccountCreated> | undefined
   )?.createdAccountId;
-  // Null until the transaction exists.
-  private readonly id = signal<string | null>(null);
+  private id = '';
   // As the API has it. Its account and category stay as options even if inactive.
   private readonly stored = signal<Transaction | null>(null);
   private readonly accounts = signal<Account[]>([]);
   private readonly categories = signal<Category[]>([]);
 
-  readonly editing = computed(() => this.id() !== null);
   readonly status = signal<'loading' | 'error' | 'notFound' | 'ready'>('loading');
   readonly saving = signal(false);
   readonly deleting = signal(false);
   // Waiting for an answer, with nothing else to be done with the transaction.
   readonly busy = computed(() => this.saving() || this.deleting());
   readonly errorMessage = signal('');
-  // The address of the form carries the month and the search of the list it was opened from. The
-  // search is dropped after creating a transaction, which it could hide as if it had not been saved.
-  readonly listFilters = signal<'preserve' | ''>('preserve');
   // Where the account form comes back to.
   readonly address = signal('');
 
@@ -124,7 +119,7 @@ export class TransactionFormPage {
     });
     // Subscribes because the router reuses the page when only the id changes.
     inject(ActivatedRoute).paramMap.subscribe((params) => {
-      this.id.set(params.get('id'));
+      this.id = params.get('id')!;
       this.load();
     });
   }
@@ -136,25 +131,19 @@ export class TransactionFormPage {
     this.saving.set(false);
     this.deleting.set(false);
     this.errorMessage.set('');
-    this.listFilters.set('preserve');
     this.stored.set(null);
-    this.form.reset({ transactionDate: today() });
+    this.form.reset();
     this.status.set('loading');
 
-    const id = this.id();
     // Only the transaction request can tell that there is no such transaction. A list failing
     // with the same status is an error that trying again may solve.
     let notFound = false;
-    const transaction$ =
-      id === null
-        ? of(null)
-        : this.transactionService.get(id).pipe(
-            tap({
-              // The API answers 400 for an id that is not even a UUID.
-              error: ({ status }: HttpErrorResponse) =>
-                (notFound = status === 404 || status === 400),
-            }),
-          );
+    const transaction$ = this.transactionService.get(this.id).pipe(
+      tap({
+        // The API answers 400 for an id that is not even a UUID.
+        error: ({ status }: HttpErrorResponse) => (notFound = status === 404 || status === 400),
+      }),
+    );
     this.request = forkJoin({
       accounts: this.accountService.list(),
       categories: this.categoryService.list(),
@@ -163,20 +152,18 @@ export class TransactionFormPage {
       next: ({ accounts, categories, transaction }) => {
         this.accounts.set(accounts);
         this.categories.set(categories);
-        if (transaction) {
-          this.stored.set(transaction);
-          const { type, accountId, categoryId, description, transactionDate } = transaction;
-          this.form.reset({
-            type,
-            accountId,
-            categoryId,
-            description,
-            amount: toAmountText(transaction.amount),
-            transactionDate,
-            notes: transaction.notes ?? '',
-          });
-        }
-        this.chooseAccount(accounts, transaction === null);
+        this.stored.set(transaction);
+        const { type, accountId, categoryId, description, transactionDate } = transaction;
+        this.form.reset({
+          type,
+          accountId,
+          categoryId,
+          description,
+          amount: toAmountText(transaction.amount),
+          transactionDate,
+          notes: transaction.notes ?? '',
+        });
+        this.chooseCreatedAccount(accounts);
         this.address.set(this.router.url);
         this.status.set('ready');
       },
@@ -203,17 +190,9 @@ export class TransactionFormPage {
       notes: notes || null,
     };
     const view = this.view;
-    const id = this.id();
-    const request =
-      id === null ? this.transactionService.create(data) : this.transactionService.update(id, data);
-    request.subscribe({
+    this.transactionService.update(this.id, data).subscribe({
       next: (transaction) => {
         if (view === this.view) {
-          if (id === null) {
-            this.listFilters.set('');
-          }
-          // Saving again after a failed navigation must not create a second transaction.
-          this.id.set(transaction.id);
           this.stored.set(transaction);
           // openList() handles a failed navigation itself.
           void this.openList();
@@ -281,15 +260,11 @@ export class TransactionFormPage {
     });
   }
 
-  // Spares the user a choice already made: the account just created for this transaction, or else,
-  // on a new one, the only account it can take.
-  private chooseAccount(accounts: Account[], isNew: boolean): void {
-    const active = accounts.filter((account) => account.active);
-    const created = active.find((account) => account.id === this.createdAccountId);
-    const only = isNew && active.length === 1 ? active[0] : undefined;
-    const account = created ?? only;
-    if (account) {
-      this.form.controls.accountId.setValue(account.id);
+  // Spares the user a choice already made: the account just created for this transaction.
+  private chooseCreatedAccount(accounts: Account[]): void {
+    const created = accounts.find(({ id, active }) => active && id === this.createdAccountId);
+    if (created) {
+      this.form.controls.accountId.setValue(created.id);
     }
     this.createdAccountId = undefined;
   }
@@ -301,14 +276,13 @@ export class TransactionFormPage {
   // After a deletion, the list as it was. After a save, the month of what was saved, or it would seem
   // lost on the list of another one.
   private listAddress(deleted: boolean): NavigationExtras {
-    const queryParamsHandling = this.listFilters();
     if (deleted) {
-      return { queryParamsHandling };
+      return { queryParamsHandling: 'preserve' };
     }
     const month = this.stored()!.transactionDate.slice(0, 7);
     return {
       queryParams: {
-        ...(queryParamsHandling && this.router.parseUrl(this.router.url).queryParams),
+        ...this.router.parseUrl(this.router.url).queryParams,
         // The current one is left out, as the list writes it.
         month: month === currentMonth() ? null : month,
       },
@@ -329,9 +303,9 @@ export class TransactionFormPage {
         this.status.set('notFound');
         return;
       }
-      // Reloading must reopen the saved transaction, not an empty form. This has to run after the
-      // failed navigation, because the router restores the previous URL when one fails.
-      const form = this.router.createUrlTree(['/transactions', this.id(), 'edit'], address);
+      // Reloading keeps the month of what was saved. This has to run after the failed navigation,
+      // because the router restores the previous URL when one fails.
+      const form = this.router.createUrlTree(['/transactions', this.id, 'edit'], address);
       this.location.replaceState(this.router.serializeUrl(form));
       this.saving.set(false);
       this.errorMessage.set(

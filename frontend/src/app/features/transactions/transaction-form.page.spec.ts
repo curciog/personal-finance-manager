@@ -67,6 +67,7 @@ describe('TransactionFormPage', () => {
     transactionDate: '2026-12-24',
     notes: null,
   };
+  const stored: Transaction = { ...sent, id: 't1', type: 'EXPENSE' };
   // Uses the inactive account and category.
   const old: Transaction = {
     ...sent,
@@ -76,9 +77,9 @@ describe('TransactionFormPage', () => {
     categoryId: 'c2',
   };
 
-  const createPage = (id?: string): void => {
+  const createPage = (): void => {
     TestBed.overrideProvider(ActivatedRoute, {
-      useValue: { paramMap: of(convertToParamMap(id ? { id } : {})) },
+      useValue: { paramMap: of(convertToParamMap({ id: 't1' })) },
     });
     navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
     fixture = TestBed.createComponent(TransactionFormPage);
@@ -91,18 +92,15 @@ describe('TransactionFormPage', () => {
     api.expectOne('/api/v1/categories').flush([bills, food, gifts, salary]);
   };
 
-  const openNew = async (): Promise<void> => {
+  const open = async (transaction: Transaction = stored, accounts?: Account[]): Promise<void> => {
     createPage();
-    receiveLists();
+    receiveLists(accounts);
+    api.expectOne('/api/v1/transactions/t1').flush(transaction);
     await fixture.whenStable();
   };
-
-  const openOld = async (): Promise<void> => {
-    createPage('t1');
-    receiveLists();
-    api.expectOne('/api/v1/transactions/t1').flush(old);
-    await fixture.whenStable();
-  };
+  const openOld = (): Promise<void> => open(old);
+  const expectSave = (): TestRequest =>
+    api.expectOne({ method: 'PUT', url: '/api/v1/transactions/t1' });
 
   const select = (control: string): Promise<MatSelectHarness> =>
     TestbedHarnessEnvironment.loader(fixture).getHarness(
@@ -152,30 +150,8 @@ describe('TransactionFormPage', () => {
     api.verify();
   });
 
-  it('starts as an expense dated today, also late at night in Brazil', async () => {
-    vi.stubEnv('TZ', 'America/Sao_Paulo');
-    vi.useFakeTimers({ toFake: ['Date'] });
-    // 23:30 on the 24th in Sao Paulo, already the 25th in UTC.
-    vi.setSystemTime(new Date('2026-12-25T02:30:00Z'));
-
-    await openNew();
-
-    expect(page.form.controls.type.value).toBe('EXPENSE');
-    expect(fixture.nativeElement.querySelector('input[type=date]').value).toBe('2026-12-24');
-  });
-
-  it.each([
-    ['a new transaction', openNew, true],
-    ['an old one', openOld, false],
-  ])('marks "Salvar" of %s as writing an entry: %s', async (_, open, writes) => {
-    await open();
-
-    const save = fixture.nativeElement.querySelector('button[type=submit]');
-    expect(save.classList.contains('anota')).toBe(writes);
-  });
-
   it('offers only active accounts, and active categories of the type', async () => {
-    await openNew();
+    await open();
 
     expect(await options('accountId')).toEqual(['Wallet']);
     expect(await options('categoryId')).toEqual(['Food']);
@@ -184,23 +160,8 @@ describe('TransactionFormPage', () => {
     expect(await options('categoryId')).toEqual(['Salary']);
   });
 
-  it('chooses the account of a new transaction when only one is active', async () => {
-    await openNew();
-
-    expect(await chosen('accountId')).toBe('Wallet');
-    expect(page.form.controls.accountId.value).toBe('a1');
-  });
-
-  it('leaves the account to be chosen when more than one is active', async () => {
-    createPage();
-    receiveLists([wallet, { ...wallet, id: 'a4', name: 'Savings' }, oldBank]);
-    await fixture.whenStable();
-
-    expect(page.form.controls.accountId.value).toBe('');
-  });
-
   it('clears the category when the type changes', async () => {
-    await openNew();
+    await open();
     await choose('categoryId', 'Food');
 
     await choose('type', 'Receita');
@@ -243,12 +204,12 @@ describe('TransactionFormPage', () => {
     ['transactionDate', '1899-12-31', 'Use uma data de 1900 em diante.'],
     ['notes', 'a'.repeat(501), 'Use até 500 caracteres.'],
   ])('does not send with %s "%s", and says why', async (field, value, message) => {
-    await openNew();
+    await open();
     page.form.setValue({ ...filled, [field]: value });
 
     await clickSave();
 
-    api.expectNone('/api/v1/transactions');
+    api.expectNone('/api/v1/transactions/t1');
     expect(fieldErrors()).toEqual([message]);
   });
 
@@ -261,17 +222,17 @@ describe('TransactionFormPage', () => {
     ['transactionDate', '1900-01-01'],
     ['notes', 'a'.repeat(500)],
   ])('sends with %s "%s"', async (field, value) => {
-    await openNew();
+    await open();
     page.form.setValue({ ...filled, [field]: value });
 
     await clickSave();
 
-    api.expectOne('/api/v1/transactions');
+    expectSave();
     expect(fieldErrors()).toEqual([]);
   });
 
   it('sends what was filled on the screen', async () => {
-    await openNew();
+    await open();
     await choose('type', 'Receita');
     await choose('accountId', 'Wallet');
     await choose('categoryId', 'Salary');
@@ -282,7 +243,7 @@ describe('TransactionFormPage', () => {
 
     await clickSave();
 
-    const { request } = api.expectOne({ method: 'POST', url: '/api/v1/transactions' });
+    const { request } = expectSave();
     expect(request.body).toEqual({
       accountId: 'a1',
       categoryId: 'c4',
@@ -293,37 +254,22 @@ describe('TransactionFormPage', () => {
     });
   });
 
-  it('creates the transaction, without the type, and returns to the list', async () => {
-    await openNew();
-    page.form.setValue(filled);
-    page.save();
-
-    const request = api.expectOne({ method: 'POST', url: '/api/v1/transactions' });
-    expect(request.request.body).toEqual(sent);
-    request.flush({ ...old, ...sent });
-
-    // Without the search of the list, which could hide what was just created.
-    expect(navigate).toHaveBeenCalledWith(['/transactions'], {
-      queryParams: { month: '2026-12' },
-    });
-  });
-
   it.each([
     ['1.250,00', 1250],
     ['1.250', 1250],
     ['87,40', 87.4],
     ['12.5', 12.5],
   ])('sends the amount "%s" as %s', async (typed, amount) => {
-    await openNew();
+    await open();
     page.form.setValue({ ...filled, amount: typed });
     page.save();
 
-    expect(api.expectOne('/api/v1/transactions').request.body.amount).toBe(amount);
+    expect(expectSave().request.body.amount).toBe(amount);
   });
 
   // What the field shows has to be taken back as the same amount.
   it('shows a stored amount the Brazilian way, and saves it unchanged', async () => {
-    createPage('t1');
+    createPage();
     receiveLists();
     api.expectOne('/api/v1/transactions/t1').flush({ ...old, amount: 1250 });
     await fixture.whenStable();
@@ -331,21 +277,21 @@ describe('TransactionFormPage', () => {
 
     await clickSave();
 
-    const { request } = api.expectOne({ method: 'PUT', url: '/api/v1/transactions/t1' });
+    const { request } = expectSave();
     expect(request.body.amount).toBe(1250);
   });
 
   it('keeps the cents of the largest amount', async () => {
-    await openNew();
+    await open();
     page.form.setValue({ ...filled, amount: '999999999999,99' });
     page.save();
 
-    const { request } = api.expectOne('/api/v1/transactions');
+    const { request } = expectSave();
     expect(request.serializeBody()).toContain('"amount":999999999999.99,');
   });
 
   it('shows the loaded transaction and saves what was changed', async () => {
-    createPage('t1');
+    createPage();
     receiveLists();
     api.expectOne('/api/v1/transactions/t1').flush({ ...old, notes: 'Paid in cash' });
     await fixture.whenStable();
@@ -359,7 +305,7 @@ describe('TransactionFormPage', () => {
     write('Valor', '20');
     await clickSave();
 
-    const request = api.expectOne({ method: 'PUT', url: '/api/v1/transactions/t1' });
+    const request = expectSave();
     expect(request.request.body).toEqual({
       ...sent,
       accountId: 'a2',
@@ -375,7 +321,7 @@ describe('TransactionFormPage', () => {
   });
 
   it('does not update a transaction saved before 1900 until its date is fixed', async () => {
-    createPage('t1');
+    createPage();
     receiveLists();
     api.expectOne('/api/v1/transactions/t1').flush({ ...old, transactionDate: '0026-12-24' });
     await fixture.whenStable();
@@ -389,12 +335,12 @@ describe('TransactionFormPage', () => {
     write('Data', '2026-12-24');
     await clickSave();
 
-    const { request } = api.expectOne({ method: 'PUT', url: '/api/v1/transactions/t1' });
+    const { request } = expectSave();
     expect(request.body.transactionDate).toBe('2026-12-24');
   });
 
   it('sends only one request when saved twice, with the buttons disabled', async () => {
-    await openNew();
+    await open();
     page.form.setValue(filled);
     page.save();
     page.save();
@@ -402,7 +348,7 @@ describe('TransactionFormPage', () => {
 
     const buttons: HTMLButtonElement[] = [...fixture.nativeElement.querySelectorAll('button')];
     expect(buttons.map((button) => button.disabled)).toEqual([true, true]);
-    api.expectOne('/api/v1/transactions');
+    expectSave();
   });
 
   it.each([
@@ -425,36 +371,33 @@ describe('TransactionFormPage', () => {
     [404, 'Transaction not found', 'Esse lançamento foi excluído. Volte para os lançamentos.'],
     [500, 'Server error', 'Não foi possível falar com o serviço. Tente de novo daqui a pouco.'],
   ])('releases the button and explains a %s "%s"', async (status, detail, message) => {
-    await openNew();
+    await open();
     page.form.setValue(filled);
     page.save();
 
-    api.expectOne('/api/v1/transactions').flush({ detail }, { status, statusText: 'Error' });
+    expectSave().flush({ detail }, { status, statusText: 'Error' });
     await fixture.whenStable();
 
     expect(fixture.nativeElement.querySelector('p.error').textContent.trim()).toBe(message);
     expect(fixture.nativeElement.querySelector('button[type=submit]').disabled).toBe(false);
   });
 
-  it('updates instead of creating again when the list could not be opened', async () => {
-    await openNew();
+  it('says that it was saved when the list could not be opened', async () => {
+    await open();
     navigate.mockResolvedValue(false);
-    page.form.setValue(filled);
+
     page.save();
-    api.expectOne('/api/v1/transactions').flush({ ...old, ...sent });
+    expectSave().flush(stored);
+
     await vi.waitFor(() => expect(page.saving()).toBe(false));
-
-    page.save();
-
-    api.expectOne({ method: 'PUT', url: '/api/v1/transactions/t1' }).flush({ ...old, ...sent });
-    // Still a transaction created here, so the list opens without a search.
-    expect(navigate).toHaveBeenLastCalledWith(['/transactions'], {
-      queryParams: { month: '2026-12' },
-    });
+    await fixture.whenStable();
+    expect(fixture.nativeElement.querySelector('p.error').textContent).toContain(
+      'Lançamento salvo, mas a lista não abriu.',
+    );
   });
 
   it('cancels the load when the page is left', () => {
-    createPage('t1');
+    createPage();
     const requests = [
       api.expectOne('/api/v1/accounts'),
       api.expectOne('/api/v1/categories'),
@@ -471,7 +414,7 @@ describe('TransactionFormPage', () => {
     // The API answers 400 for an id that is not even a UUID.
     ['is malformed', 400],
   ])('says not found when the id %s', async (_, status) => {
-    createPage('t1');
+    createPage();
     receiveLists();
     api.expectOne('/api/v1/transactions/t1').flush(null, { status, statusText: 'Error' });
     await fixture.whenStable();
@@ -485,7 +428,7 @@ describe('TransactionFormPage', () => {
     ['categories', 404],
     ['categories', 400],
   ] as const)('offers to try again when editing and %s answers %s', async (list, status) => {
-    createPage('t1');
+    createPage();
     const lists = {
       accounts: api.expectOne('/api/v1/accounts'),
       categories: api.expectOne('/api/v1/categories'),
@@ -505,20 +448,6 @@ describe('TransactionFormPage', () => {
     expect(input('Descrição').value).toBe('Lunch');
   });
 
-  it('shows an error when loading fails, and loads again on Try again', async () => {
-    createPage();
-    api.expectOne('/api/v1/categories').flush(null, { status: 500, statusText: 'Server Error' });
-    api.expectOne('/api/v1/accounts');
-    await fixture.whenStable();
-    expect(fixture.nativeElement.textContent).toContain('O formulário não carregou.');
-
-    fixture.nativeElement.querySelector('[role=alert] button').click();
-    receiveLists();
-    await fixture.whenStable();
-
-    expect(fixture.nativeElement.querySelector('form')).not.toBeNull();
-  });
-
   const accountLink = (): HTMLAnchorElement | null =>
     fixture.nativeElement.querySelector('a[href^="/accounts/new"]');
 
@@ -526,16 +455,14 @@ describe('TransactionFormPage', () => {
     ['there are no accounts', []],
     ['every account is inactive', [oldBank, closed]],
   ])('warns and links to a new account when %s', async (_, accounts) => {
-    createPage();
-    receiveLists(accounts);
-    await fixture.whenStable();
+    await open(stored, accounts);
 
     expect(fixture.nativeElement.textContent).toContain('Você não tem nenhuma conta em uso.');
     expect(accountLink()).not.toBeNull();
   });
 
   it('does not warn about accounts when one is active', async () => {
-    await openNew();
+    await open();
 
     expect(fixture.nativeElement.textContent).not.toContain('Você não tem nenhuma conta em uso.');
     expect(accountLink()).toBeNull();
@@ -578,19 +505,13 @@ describe('TransactionFormPage', () => {
       TestBed.overrideProvider(BreakpointObserver, { useValue: screen.provider.useValue });
     });
 
-    it('is offered on a phone, when editing', async () => {
+    it('is offered on a phone', async () => {
       await openOld();
       expect(button('Excluir')).toBeDefined();
 
       // A wider screen has it on the row of the list.
       screen.resize(1280);
       await fixture.whenStable();
-      expect(button('Excluir')).toBeUndefined();
-    });
-
-    it('is not offered for a new transaction', async () => {
-      await openNew();
-
       expect(button('Excluir')).toBeUndefined();
     });
 

@@ -1,8 +1,8 @@
 <!-- The arrow goes where "Cancelar" goes, with the month and the search of the list. -->
 <app-page-header
-  [heading]="editing() ? 'Editar lançamento' : 'Novo lançamento'"
+  heading="Editar lançamento"
   back="/transactions"
-  [backParams]="listFilters()"
+  backParams="preserve"
   [backDisabled]="busy()"
 />
 
@@ -115,19 +115,19 @@
       <p class="error" role="alert">{{ errorMessage() }}</p>
     }
 
-    <button mat-flat-button type="submit" [class.anota]="!editing()" [disabled]="busy()">
+    <button mat-flat-button type="submit" [disabled]="busy()">
       {{ saving() ? 'Salvando...' : 'Salvar' }}
     </button>
     <button
       mat-button
       type="button"
       routerLink="/transactions"
-      [queryParamsHandling]="listFilters()"
+      queryParamsHandling="preserve"
       [disabled]="busy()"
     >
       Cancelar
     </button>
-    @if (smallScreen() && editing()) {
+    @if (smallScreen()) {
       <button mat-button type="button" class="delete" [disabled]="busy()" (click)="confirmDelete()">
         {{ deleting() ? 'Excluindo...' : 'Excluir' }}
       </button>
