@@ -103,6 +103,29 @@ describe('ExpensesByCategoryCard', () => {
     expect(all('.band')[0].textContent!.trim()).toBe('');
   });
 
+  it.each([
+    [12, 12, 'c12'],
+    [40, 12, 'Demais categorias'],
+  ])('draws %i categories in %i slices, and lists them all', async (count, drawn, last) => {
+    await show(
+      Array.from({ length: count }, (_, i) => ({
+        categoryId: `c${i + 1}`,
+        name: `c${i + 1}`,
+        color: '#123456',
+        total: 10,
+      })),
+    );
+    await receiveCategories();
+
+    const slices = all('.band span');
+    expect(slices.length).toBe(drawn);
+    expect(slices.at(-1)!.title).toBe(last);
+    // Nothing is left out of the band.
+    const shares = slices.reduce((sum, slice) => sum + Number(slice.style.flexGrow), 0);
+    expect(shares).toBeCloseTo(100);
+    expect(rows().length).toBe(count);
+  });
+
   it('draws the icon of each from the list of categories, and Outros for one not in it', async () => {
     await show([food, bills, fun]);
     await receiveCategories();

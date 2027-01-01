@@ -6,6 +6,9 @@ import { CategoryService } from '../categories/category.service';
 import { CategoryExpense } from './dashboard.service';
 import { MoneyComponent } from '../../shared/money.component';
 
+// The most slices of the band, which all fit on the narrowest phone, each with its least width.
+const SLICES = 12;
+
 @Component({
   selector: 'app-expenses-by-category-card',
   imports: [
@@ -45,6 +48,24 @@ export class ExpensesByCategoryCard {
         color: expense.color,
       },
     }));
+  });
+
+  // One for each category, up to the most that fit. Past that, the smallest share the last one.
+  readonly slices = computed(() => {
+    const rows = this.rows();
+    if (rows.length <= SLICES) {
+      return rows;
+    }
+    const rest = rows.slice(SLICES - 1);
+    return [
+      ...rows.slice(0, SLICES - 1),
+      {
+        categoryId: '',
+        name: 'Demais categorias',
+        share: rest.reduce((sum, { share }) => sum + share, 0),
+        paint: 'var(--neutro)',
+      },
+    ];
   });
 
   constructor() {

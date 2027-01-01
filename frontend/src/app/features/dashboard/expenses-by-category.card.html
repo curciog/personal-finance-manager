@@ -16,11 +16,11 @@
 
       <!-- Draws what the list says, so there is nothing in it to be read. -->
       <div class="band" aria-hidden="true">
-        @for (row of rows(); track row.categoryId) {
+        @for (slice of slices(); track slice.categoryId) {
           <span
-            [title]="row.name"
-            [style.flex-grow]="row.share * 100"
-            [style.--c]="row.paint"
+            [title]="slice.name"
+            [style.flex-grow]="slice.share * 100"
+            [style.--c]="slice.paint"
           ></span>
         }
       </div>
