@@ -125,19 +125,35 @@ describe('TransactionsPage', () => {
     await receiveMonth([pay, lunch]);
 
     expect(cells(1).slice(0, 5)).toEqual([
-      '24/12/2026',
       'December pay',
-      'Salary',
+      'qui, 24 dez',
       'Wallet',
-      '+R$\u00a01.234,50',
+      'Salary',
+      '+ 1.234,50',
     ]);
-    expect(cells(2).slice(0, 5)).toEqual([
-      '01/01/2026',
-      'Lunch',
-      'Food',
-      'Old bank',
-      'R$\u00a010,50',
+    expect(cells(2).slice(0, 5)).toEqual(['Lunch', 'qui, 1 jan', 'Old bank', 'Food', '10,50']);
+  });
+
+  it('writes the days close to today by their names', async () => {
+    await receiveMonth([
+      { ...pay, transactionDate: '2026-12-15' },
+      { ...lunch, transactionDate: '2026-12-14' },
     ]);
+
+    expect([cells(1)[1], cells(2)[1]]).toEqual(['Hoje', 'Ontem']);
+  });
+
+  it('counts the transactions listed', async () => {
+    await receiveMonth([pay, lunch]);
+    const count = () => fixture.nativeElement.querySelector('.count').textContent.trim();
+    expect(count()).toBe('2 lançamentos');
+
+    const box: HTMLInputElement = fixture.nativeElement.querySelector('input[type=search]');
+    box.value = 'lunch';
+    box.dispatchEvent(new Event('input'));
+    await fixture.whenStable();
+
+    expect(count()).toBe('1 lançamento');
   });
 
   it('links to the new transaction form and to the edit form of each row', async () => {
@@ -454,7 +470,7 @@ describe('TransactionsPage', () => {
       await receiveMonth([lunch, coffee]);
 
       expect(days()).toEqual([]);
-      expect([cells(1)[0], cells(2)[0]]).toEqual(['01/01/2026', '01/01/2026']);
+      expect([cells(1)[1], cells(2)[1]]).toEqual(['qui, 1 jan', 'qui, 1 jan']);
 
       screen.resize(390);
       await fixture.whenStable();

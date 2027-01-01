@@ -1,3 +1,4 @@
+@use '@angular/material' as mat;
 @use '../../shared/item-list';
 
 // Beside the title, leaving the button to add at the other end. A row of their own on a phone,
@@ -154,6 +155,44 @@
   container-type: inline-size;
 }
 
+// Taller than the other tables, with the letters of the Lazuri kit: each row has the tile of its
+// category.
+table {
+  @include mat.table-overrides(
+    (
+      // The color of the sheet under it.
+      background-color: transparent,
+      header-headline-size: 13px,
+      row-item-container-height: 54px,
+      row-item-label-text-size: 15px,
+    )
+  );
+}
+
+// At the top of the sheet, at the side of the values.
+.count {
+  margin: 0 0 8px;
+  color: var(--tinta-2);
+  text-align: right;
+}
+
+// The tile and the description, which alone is cut short.
+.what {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-weight: 600;
+
+  .one-line {
+    min-width: 0;
+  }
+}
+
+.date,
+.quiet {
+  color: var(--tinta-2);
+}
+
 .actions {
   white-space: nowrap;
 }
@@ -164,6 +203,7 @@
 }
 
 .number {
+  font-weight: 600;
   text-align: right;
 }
 

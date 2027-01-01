@@ -1,5 +1,5 @@
 import { Component, computed, input } from '@angular/core';
-import { Category } from '../features/categories/category.service';
+import { Category, CategoryType } from '../features/categories/category.service';
 
 // The drawings of the prototype of the Lazuri kit, by the icon the API keeps.
 const OTHERS = 'M6 12h.01M12 12h.01M18 12h.01';
@@ -55,6 +55,15 @@ export function categoryColor(saved: string): string {
   // The API takes the letters in either case.
   const variable = OLD_COLORS.get(saved.toUpperCase());
   return variable ? `var(${variable})` : saved;
+}
+
+// What the tile of a transaction takes. Without its category, the drawing of Outros, or of Receita,
+// in the gray of Outros.
+export function categoryLook(
+  type: CategoryType,
+  category?: Category,
+): Pick<Category, 'type' | 'icon' | 'color'> {
+  return { type, icon: category?.icon ?? '', color: category?.color ?? '#757575' };
 }
 
 // The drawing of a category on a tile of its color. It says nothing by itself: who uses it writes

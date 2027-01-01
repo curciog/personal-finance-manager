@@ -165,7 +165,7 @@ describe('identifying the pages', () => {
   it.each([
     ['/accounts', ['Wallet', 'For the small things']],
     ['/categories', ['Food']],
-    ['/transactions', ['Bread', 'Food', 'Wallet']],
+    ['/transactions', ['Bread', 'Wallet', 'Food']],
   ])('tells in a title the whole of each text that a table of %s may cut', async (url, texts) => {
     const bodies: Record<string, object> = {
       '/api/v1/accounts': [
@@ -173,7 +173,15 @@ describe('identifying the pages', () => {
       ],
       '/api/v1/categories': [{ id: 'c1', name: 'Food', type: 'EXPENSE', icon: 'restaurant' }],
       '/api/v1/transactions': {
-        items: [{ id: 't1', accountId: 'a1', categoryId: 'c1', description: 'Bread' }],
+        items: [
+          {
+            id: 't1',
+            accountId: 'a1',
+            categoryId: 'c1',
+            description: 'Bread',
+            transactionDate: '2026-12-24',
+          },
+        ],
         totalElements: 1,
       },
     };

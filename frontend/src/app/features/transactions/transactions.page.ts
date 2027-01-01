@@ -1,8 +1,15 @@
-import { CurrencyPipe, DatePipe, NgTemplateOutlet, TitleCasePipe } from '@angular/common';
+import {
+  CurrencyPipe,
+  DatePipe,
+  DecimalPipe,
+  NgTemplateOutlet,
+  TitleCasePipe,
+} from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, computed, DestroyRef, inject, signal } from '@angular/core';
+import { Component, computed, DestroyRef, inject, LOCALE_ID, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
+import { MatCardModule } from '@angular/material/card';
 import { MatDialog } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
@@ -11,18 +18,25 @@ import { MatSnackBar } from '@angular/material/snack-bar';
 import { MatTableModule } from '@angular/material/table';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { forkJoin, of, Subscription } from 'rxjs';
+import { CategoryIconComponent, categoryLook } from '../../shared/category-icon.component';
 import { IconComponent } from '../../shared/icon.component';
 import { MoneyComponent } from '../../shared/money.component';
 import { currentMonth, monthDays, readMonth, shiftMonth } from '../../shared/month';
 import { PageHeaderComponent } from '../../shared/page-header.component';
 import { injectSmallScreen } from '../../shared/small-screen';
-import { today } from '../../shared/today';
+import { shortDay, today } from '../../shared/today';
 import { Account, AccountService } from '../accounts/account.service';
 import { Category, CategoryService, CategoryType } from '../categories/category.service';
 import { DeleteTransactionDialog } from './delete-transaction.dialog';
 import { Transaction, TransactionService } from './transaction.service';
 
-type Row = Transaction & { accountName: string; categoryName: string };
+// A transaction as its row shows it.
+type Row = Transaction & {
+  accountName: string;
+  categoryName: string;
+  look: Pick<Category, 'type' | 'icon' | 'color'>;
+  day: string;
+};
 
 // The buttons above the list. '' lists both types.
 const TYPES: { type: CategoryType | ''; label: string }[] = [
@@ -57,7 +71,10 @@ function nameById(items: { id: string; name: string }[]): Map<string, string> {
     DatePipe,
     NgTemplateOutlet,
     TitleCasePipe,
+    DecimalPipe,
     RouterLink,
+    CategoryIconComponent,
+    MatCardModule,
     IconComponent,
     MoneyComponent,
     MatButtonModule,
@@ -77,6 +94,7 @@ export class TransactionsPage {
   private readonly snackBar = inject(MatSnackBar);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
+  private readonly locale = inject(LOCALE_ID);
   private request?: Subscription;
   // Loaded with the first month and reused by the other ones.
   private lists?: Lists;
@@ -141,7 +159,7 @@ export class TransactionsPage {
   readonly deleting = signal<ReadonlySet<string>>(new Set());
 
   readonly types = TYPES;
-  readonly columns = ['date', 'description', 'category', 'account', 'amount', 'actions'];
+  readonly columns = ['description', 'date', 'account', 'category', 'amount', 'actions'];
 
   constructor() {
     inject(DestroyRef).onDestroy(() => this.request?.unsubscribe());
@@ -181,13 +199,19 @@ export class TransactionsPage {
       next: ({ items, lists }) => {
         this.lists = lists;
         const accounts = nameById(lists.accounts);
-        const categories = nameById(lists.categories);
+        const categories = new Map(lists.categories.map((category) => [category.id, category]));
+        const now = today();
         this.rows.set(
-          items.map((item) => ({
-            ...item,
-            accountName: accounts.get(item.accountId) ?? '—',
-            categoryName: categories.get(item.categoryId) ?? '—',
-          })),
+          items.map((item) => {
+            const category = categories.get(item.categoryId);
+            return {
+              ...item,
+              accountName: accounts.get(item.accountId) ?? '—',
+              categoryName: category?.name ?? '—',
+              look: categoryLook(item.type, category),
+              day: shortDay(item.transactionDate, now, this.locale),
+            };
+          }),
         );
         this.shownMonth = month;
         this.status.set('ready');
