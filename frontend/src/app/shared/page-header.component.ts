@@ -36,6 +36,8 @@ import { injectSmallScreen } from './small-screen';
           <p>{{ subtitle() }}</p>
         }
       </div>
+      <!-- Right after the title, such as the arrows of a month. -->
+      <ng-content select="[beside-title]" />
       <div class="actions">
         <ng-content />
       </div>

@@ -329,7 +329,7 @@ describe('the top of the pages', () => {
 
     const top = await phoneTop(heading);
     // After the title, at whose right the style puts it.
-    const button = top.querySelector('.title + .actions > a')!;
+    const button = top.querySelector('.title ~ .actions > a')!;
     expect(button.textContent!.trim()).toBe(label);
     expect(button.getAttribute('href')).toBe(href);
     // Only the lists of Ajustes have somewhere to go back to: the other is a tab.

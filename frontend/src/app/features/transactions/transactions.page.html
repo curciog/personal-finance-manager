@@ -1,20 +1,19 @@
 <app-page-header heading="Lançamentos">
+  <!-- Always shown, to leave a month that is empty or did not load. -->
+  <div beside-title class="months">
+    <button mat-icon-button type="button" aria-label="Mês anterior" (click)="changeMonth(-1)">
+      <app-icon name="previous" [size]="16" />
+    </button>
+    <span class="month" aria-live="polite">{{ month() | date: 'MMMM yyyy' | titlecase }}</span>
+    <button mat-icon-button type="button" aria-label="Próximo mês" (click)="changeMonth(1)">
+      <app-icon name="next" [size]="16" />
+    </button>
+  </div>
   <!-- The forms keep the month in their address, to come back to it. -->
   <a mat-flat-button class="anota" routerLink="/transactions/new" queryParamsHandling="preserve">
     Novo lançamento
   </a>
 </app-page-header>
-
-<!-- Always shown, to leave a month that is empty or did not load. -->
-<div class="months">
-  <button mat-icon-button type="button" aria-label="Mês anterior" (click)="changeMonth(-1)">
-    <app-icon name="previous" [size]="16" />
-  </button>
-  <span class="month" aria-live="polite">{{ month() | date: 'MMMM yyyy' | titlecase }}</span>
-  <button mat-icon-button type="button" aria-label="Próximo mês" (click)="changeMonth(1)">
-    <app-icon name="next" [size]="16" />
-  </button>
-</div>
 
 @if (status() === 'loading') {
   <div class="message">

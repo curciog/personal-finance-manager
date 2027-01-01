@@ -165,6 +165,12 @@ describe('TransactionsPage', () => {
     expect(classes).toEqual(['income', 'expense']);
   });
 
+  it('has the arrows of the month right after the title', async () => {
+    await receiveMonth([]);
+
+    expect(fixture.nativeElement.querySelector('header .title + .months')).not.toBeNull();
+  });
+
   it('says that the month has no transactions', async () => {
     await receiveMonth([]);
 

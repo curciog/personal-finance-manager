@@ -1,9 +1,16 @@
 @use '../../shared/item-list';
 
+// Beside the title, leaving the button to add at the other end. A row of their own on a phone,
+// where they do not fit there.
 .months {
   display: flex;
   align-items: center;
-  margin-bottom: var(--app-section-gap);
+  margin-right: auto;
+
+  @media (max-width: 768px) {
+    order: 1;
+    width: 100%;
+  }
 }
 
 // Wide enough for the longest name, so the buttons stay put from one month to the next.
