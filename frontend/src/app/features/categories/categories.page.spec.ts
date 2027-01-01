@@ -4,6 +4,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { provideRouter } from '@angular/router';
 import { fakeScreen } from '../../shared/screen.fake';
+import { smallScreenList } from '../../shared/small-screen-list.fake';
 import { CategoriesPage } from './categories.page';
 import { Category } from './category.service';
 
@@ -70,12 +71,7 @@ describe('CategoriesPage', () => {
   afterEach(() => api.verify());
 
   describe('on a small screen', () => {
-    const items = (): HTMLElement[] => [...fixture.nativeElement.querySelectorAll('li')];
-    const parts = (item: HTMLElement, selector: string): string[] =>
-      [...item.querySelectorAll(selector)].map((part) =>
-        part.textContent!.replace(/\s+/g, ' ').trim(),
-      );
-    const table = (): HTMLElement | null => fixture.nativeElement.querySelector('table');
+    const { items, parts, table } = smallScreenList(() => fixture);
 
     beforeEach(() => screen.resize(390));
 
