@@ -95,7 +95,7 @@ describe('Ajustes in the app', () => {
     });
   });
 
-  // A month without transactions, so that Resumo asks for nothing else.
+  // A month without transactions, so that Resumo asks only for the accounts, after it.
   const month = {
     month: '2026-12',
     totalBalance: 0,
@@ -111,6 +111,7 @@ describe('Ajustes in the app', () => {
   it('goes from Resumo to Ajustes and back on a phone, by the initial and the arrow', async () => {
     await open('/', 375);
     (await request('/api/v1/dashboard')).flush(month);
+    (await request('/api/v1/accounts')).flush([]);
 
     await click('main a[aria-label="Ajustes"]');
     await arrives('/accounts');
@@ -127,6 +128,7 @@ describe('Ajustes in the app', () => {
   ])('signs out from Perfil on %s', async (_, width, way) => {
     await open('/', width);
     (await request('/api/v1/dashboard')).flush(month);
+    (await request('/api/v1/accounts')).flush([]);
 
     await click(way);
     (await request('/api/v1/accounts')).flush([]);

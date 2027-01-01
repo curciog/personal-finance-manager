@@ -1,0 +1,93 @@
+// The left side of the .heroi of the kit.
+:host {
+  display: block;
+}
+
+app-stone {
+  padding: 32px;
+}
+
+h2,
+p {
+  margin: 0;
+}
+
+h2 {
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.total {
+  margin-top: 6px;
+  font-family: var(--titulo);
+  font-size: clamp(34px, 11vw, 64px);
+  font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: -0.03em;
+  // A very large amount wraps instead of being cut by the stone.
+  overflow-wrap: anywhere;
+
+  small {
+    font-size: 0.48em;
+    letter-spacing: -0.01em;
+  }
+}
+
+// Narrow, so that each balance stays close to its name.
+dl,
+.failure {
+  max-width: 383px;
+  margin: 20px 0 0;
+  padding-top: 16px;
+  border-top: 1px solid color-mix(in srgb, var(--sobre-pedra) 22%, transparent);
+}
+
+dl {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 7px 16px;
+
+  &:empty {
+    display: none;
+  }
+}
+
+dt {
+  color: var(--tinta-2);
+  overflow-wrap: anywhere;
+}
+
+dd {
+  margin: 0;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+a,
+button {
+  display: inline-flex;
+  align-items: center;
+  // Room for a finger.
+  min-height: 44px;
+  color: var(--sobre-pedra);
+  font: inherit;
+  font-weight: 600;
+}
+
+a {
+  margin-bottom: -12px;
+}
+
+button {
+  padding: 0;
+  border: 0;
+  background: none;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+@media (max-width: 768px) {
+  app-stone {
+    padding: 24px 20px;
+  }
+}

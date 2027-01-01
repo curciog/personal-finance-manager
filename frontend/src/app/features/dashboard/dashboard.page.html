@@ -52,6 +52,12 @@
     </mat-card>
   }
 
+  <!-- Of today, whatever the month, so it stays while another one loads. Not with an answer from
+       before the first account, which says zero. -->
+  @if (dashboard()?.hasAccounts) {
+    <app-balances [total]="dashboard()!.totalBalance" />
+  }
+
   @if (status() === 'loading') {
     <div class="message">
       <mat-spinner diameter="40" aria-label="Carregando o resumo" />
@@ -60,12 +66,6 @@
     <app-load-failure (retry)="load()" />
   } @else if (dashboard(); as data) {
     <dl class="totals">
-      <div>
-        <dt>Saldo hoje</dt>
-        <dd class="amount">{{ data.totalBalance | currency: 'BRL' }}</dd>
-        <!-- The API gives the balance of today, whatever the month of the other totals. -->
-        <dd class="hint">Somando as contas</dd>
-      </div>
       <div>
         <dt>Entrou</dt>
         <dd class="amount income">{{ data.income | currency: 'BRL' }}</dd>

@@ -13,6 +13,7 @@ import { MatCardModule } from '@angular/material/card';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { RouterLink } from '@angular/router';
 import { Subscription } from 'rxjs';
+import { BalancesComponent } from './balances.component';
 import { DashboardLoadingComponent } from './dashboard-loading.component';
 import { Dashboard, DashboardService } from './dashboard.service';
 import { ExpensesByCategoryCard } from './expenses-by-category.card';
@@ -41,6 +42,7 @@ type Missing = 'account' | 'transaction' | 'nothing';
   selector: 'app-dashboard-page',
   imports: [
     PageHeaderComponent,
+    BalancesComponent,
     DashboardLoadingComponent,
     NgTemplateOutlet,
     CurrencyPipe,

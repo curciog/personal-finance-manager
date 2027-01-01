@@ -44,6 +44,13 @@ describe('DashboardPage for someone who is starting', () => {
   const open = async (answer: Dashboard): Promise<void> => {
     dashboard().flush(answer);
     await fixture.whenStable();
+    // Asked for by the stone, which only comes with an account.
+    if (answer.hasAccounts) {
+      for (const request of api.match('/api/v1/accounts')) {
+        request.flush([]);
+      }
+      await fixture.whenStable();
+    }
   };
 
   beforeEach(() => {
@@ -103,7 +110,7 @@ describe('DashboardPage for someone who is starting', () => {
 
     expect(find('h1')!.textContent).toBe('Resumo');
     expect(find('form')).toBeNull();
-    expect(totals()).toBe(4);
+    expect(totals()).toBe(3);
     expect(linkTo('Anotar o primeiro lançamento')).toBe('/transactions/new');
     fixture.nativeElement.remove();
   });
@@ -131,10 +138,11 @@ describe('DashboardPage for someone who is starting', () => {
   it('shows the totals and an invitation, with an account and no transactions', async () => {
     await open(noTransaction);
 
-    expect(totals()).toBe(4);
+    expect(totals()).toBe(3);
     expect(linkTo('Anotar o primeiro lançamento')).toBe('/transactions/new');
     // Before the totals, so that a phone does not leave it out of the screen.
-    expect(find('.invite')!.nextElementSibling).toBe(find('.totals'));
+    expect(find('.invite')!.nextElementSibling).toBe(find('app-balances'));
+    expect(find('app-balances')!.nextElementSibling).toBe(find('.totals'));
     expect(find('.charts')).toBeNull();
     expect(find('app-recent-transactions-card')).toBeNull();
     expect(text()).not.toContain(welcome);
@@ -157,7 +165,7 @@ describe('DashboardPage for someone who is starting', () => {
     await open(started);
     recent().flush({ items: [] });
 
-    expect(totals()).toBe(4);
+    expect(totals()).toBe(3);
     expect(find('.charts')).not.toBeNull();
     expect(linkTo('Anotar o primeiro lançamento')).toBeUndefined();
     expect(text()).not.toContain(welcome);

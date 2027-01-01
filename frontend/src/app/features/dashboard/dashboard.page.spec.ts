@@ -32,7 +32,7 @@ describe('DashboardPage', () => {
   };
   // The card asks for the recent transactions once, when the page first knows that it shows them.
   let recentAnswered: boolean;
-  const titles = ['Saldo hoje', 'Entrou', 'Gastou', 'Sobrou'];
+  const titles = ['Entrou', 'Gastou', 'Sobrou'];
 
   const text = (): string => fixture.nativeElement.textContent;
   const totals = (): HTMLElement[] => [...fixture.nativeElement.querySelectorAll('.totals > div')];
@@ -40,6 +40,13 @@ describe('DashboardPage', () => {
     fixture.nativeElement.querySelector('app-recent-transactions-card').textContent;
   const isTransactionList = (request: { url: string }) => request.url === '/api/v1/transactions';
   // A second request for them is left unanswered, and afterEach fails.
+  // The stone asks for the accounts when it comes on screen.
+  const receiveAccounts = async (): Promise<void> => {
+    for (const request of api.match('/api/v1/accounts')) {
+      request.flush([]);
+    }
+    await fixture.whenStable();
+  };
   const receiveRecent = async (): Promise<void> => {
     if (!recentAnswered) {
       recentAnswered = true;
@@ -50,6 +57,8 @@ describe('DashboardPage', () => {
   const total = (title: string): HTMLElement =>
     totals().find((item) => item.querySelector('dt')!.textContent!.trim() === title)!;
   const amount = (title: string): HTMLElement => total(title).querySelector('.amount')!;
+  const balance = (): string =>
+    fixture.nativeElement.querySelector('app-balances .total').textContent.trim();
   const amounts = (): string[] => titles.map((title) => amount(title).textContent!.trim());
 
   const expectDashboard = (month?: string) =>
@@ -58,6 +67,7 @@ describe('DashboardPage', () => {
     expectDashboard().flush({ ...december, ...changes });
     await fixture.whenStable();
     await receiveRecent();
+    await receiveAccounts();
   };
   const failFirst = async (): Promise<void> => {
     expectDashboard().flush(null, { status: 500, statusText: 'Server Error' });
@@ -95,12 +105,12 @@ describe('DashboardPage', () => {
     api.verify();
   });
 
-  it('shows the four totals in BRL, on a line and without boxes', async () => {
+  it('shows the balance on the stone, and the totals of the month on a line', async () => {
     await receive();
 
-    expect(totals().length).toBe(4);
+    expect(balance()).toBe('R$\u00a01.234,56');
+    expect(totals().length).toBe(3);
     expect(amounts()).toEqual([
-      'R$\u00a01.234,56',
       'R$\u00a0500,00',
       'R$\u00a0320,50',
       'R$\u00a0179,50',
@@ -121,14 +131,6 @@ describe('DashboardPage', () => {
     ]);
   });
 
-  it('says that the balance, and only it, is as of today', async () => {
-    await receive();
-
-    expect(
-      titles.filter((title) => total(title).textContent!.includes('Somando as contas')),
-    ).toEqual(['Saldo hoje']);
-  });
-
   it('marks a negative result, with the minus sign', async () => {
     await receive({ result: -20 });
 
@@ -139,7 +141,7 @@ describe('DashboardPage', () => {
   it('keeps the minus sign of a negative balance', async () => {
     await receive({ totalBalance: -50 });
 
-    expect(amounts()[0]).toBe('-R$\u00a050,00');
+    expect(balance()).toBe('-R$\u00a050,00');
   });
 
   it.each([179.5, 0])('does not paint a result of %s in red', async (result) => {
@@ -179,7 +181,10 @@ describe('DashboardPage', () => {
     click('Mês anterior');
 
     expect(find('mat-spinner')).not.toBeNull();
-    expect(find('app-stone')).toBeNull();
+    expect(find('app-dashboard-loading')).toBeNull();
+    // The balance is of today, so it stays, without asking for the accounts again.
+    expect(balance()).toBe('R$\u00a01.234,56');
+    api.expectNone('/api/v1/accounts');
     expect(monthName()).toBe('Novembro 2026');
     await receiveMonth('2026-11');
   });
@@ -192,7 +197,7 @@ describe('DashboardPage', () => {
     fixture.nativeElement.querySelector('[role=alert] button').click();
     await receive();
 
-    expect(amounts()[0]).toBe('R$\u00a01.234,56');
+    expect(balance()).toBe('R$\u00a01.234,56');
     expect(text()).not.toContain('Não deu para carregar suas contas.');
   });
 
@@ -227,9 +232,10 @@ describe('DashboardPage', () => {
     await fixture.whenStable();
     api.expectOne(isTransactionList).flush(null, { status: 500, statusText: 'Server Error' });
     await fixture.whenStable();
+    await receiveAccounts();
 
     expect(recent()).toContain('Os últimos lançamentos não carregaram.');
-    expect(totals().length).toBe(4);
+    expect(totals().length).toBe(3);
 
     fixture.nativeElement.querySelector('app-recent-transactions-card [role=alert] button').click();
 
