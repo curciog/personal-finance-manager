@@ -92,7 +92,7 @@
       <!-- Comes back to the address that opens this window. -->
       <a
         mat-button
-        (click)="dialogRef?.close()"
+        (click)="addAccount()"
         routerLink="/accounts/new"
         [queryParams]="{ returnTo: '/transactions/new' }"
       >

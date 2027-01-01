@@ -17,6 +17,7 @@ import { MatSelectModule } from '@angular/material/select';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { Router, RouterLink } from '@angular/router';
 import { forkJoin } from 'rxjs';
+import { AuthService } from '../../core/auth/auth.service';
 import { HiddenValues } from '../../core/hidden-values';
 import { IconComponent } from '../../shared/icon.component';
 import { readMonth } from '../../shared/month';
@@ -63,6 +64,7 @@ export class PhraseFieldComponent {
   private readonly locale = inject(LOCALE_ID);
   private readonly router = inject(Router);
   private readonly values = inject(HiddenValues);
+  private readonly user = inject(AuthService).user;
   private readonly box = viewChild.required<ElementRef<HTMLInputElement>>('box');
   private loading = false;
   private gone = false;
@@ -148,6 +150,11 @@ export class PhraseFieldComponent {
     this.destroyRef.onDestroy(() => (this.gone = true));
     // The page waits for the field to be used, not to ask for more of who only reads the list.
     if (this.dialogRef) {
+      const draft = this.transactionService.draft();
+      if (draft && draft.userId === this.user()?.id) {
+        this.text.set(draft.text);
+      }
+      this.transactionService.draft.set(null);
       this.load();
     }
   }
@@ -172,6 +179,11 @@ export class PhraseFieldComponent {
           this.failed.set(true);
         },
       });
+  }
+
+  addAccount(): void {
+    this.transactionService.draft.set({ userId: this.user()?.id, text: this.text() });
+    this.dialogRef?.close();
   }
 
   write(text: string): void {

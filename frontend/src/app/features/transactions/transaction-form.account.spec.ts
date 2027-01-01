@@ -7,6 +7,7 @@ import {
 } from '@angular/common/http/testing';
 import { Type } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { MatDialog } from '@angular/material/dialog';
 import { By } from '@angular/platform-browser';
 import { provideRouter, Router } from '@angular/router';
 import { App } from '../../app';
@@ -15,12 +16,13 @@ import { authInterceptor } from '../../core/http/auth.interceptor';
 import { fakeScreen } from '../../shared/screen.fake';
 import { AccountFormPage } from '../accounts/account-form.page';
 
-// The whole app on a phone, which has the form to write in, going to the account form for the account
-// a transaction needs, and back.
+// The whole app, going to the account form for the account a transaction needs, and back. On a phone,
+// which has the form to write in, unless said otherwise.
 describe('creating an account from the transaction form', () => {
   let fixture: ComponentFixture<App>;
   let api: HttpTestingController;
   let location: Location;
+  let screen: ReturnType<typeof fakeScreen>;
 
   const wallet = {
     id: 'a1',
@@ -45,12 +47,13 @@ describe('creating an account from the transaction form', () => {
   };
 
   beforeEach(() => {
+    screen = fakeScreen(390);
     TestBed.configureTestingModule({
       providers: [
         provideRouter(routes),
         provideHttpClient(withInterceptors([authInterceptor])),
         provideHttpClientTesting(),
-        fakeScreen(390).provider,
+        screen.provider,
       ],
     });
     api = TestBed.inject(HttpTestingController);
@@ -118,6 +121,54 @@ describe('creating an account from the transaction form', () => {
     expect(location.path()).toBe(url);
     expect(chosenAccount()).toBe('Wallet');
   });
+
+  // Answers what the window and the list under it ask for, once the list is there.
+  const answerWindow = async (accounts: object[]): Promise<void> => {
+    await vi.waitFor(() => expect(document.querySelector('app-transactions-page')).not.toBeNull());
+    for (const asked of api.match(() => true)) {
+      const { url } = asked.request;
+      const page = { items: [], page: 0, size: 100, totalElements: 0, totalPages: 0 };
+      asked.flush(url.endsWith('accounts') ? accounts : url.endsWith('categories') ? [] : page);
+    }
+    await fixture.whenStable();
+  };
+  const phrase = (): HTMLInputElement => document.querySelector('app-phrase-dialog input')!;
+  const addAccountLink = (): HTMLAnchorElement | null =>
+    document.querySelector('app-phrase-dialog a[href^="/accounts/new"]');
+
+  it.each(['Salvar', 'Cancelar'])(
+    'comes back to the window, with the phrase, after "%s" on the account form, on a computer',
+    async (button) => {
+      screen.resize(1280);
+      await open('/transactions/new');
+      await answerWindow([]);
+      phrase().value = 'mercado 10';
+      phrase().dispatchEvent(new Event('input'));
+      await fixture.whenStable();
+
+      addAccountLink()!.click();
+      await vi.waitFor(() => expect(phrase()).toBeNull());
+      if (button === 'Salvar') {
+        await saveAccount();
+      } else {
+        await component(AccountFormPage);
+        await fixture.whenStable();
+        await click(button);
+      }
+      await answerWindow(button === 'Salvar' ? [wallet] : []);
+
+      expect(location.path()).toBe('/transactions');
+      expect(phrase().value).toBe('mercado 10');
+      // The one just created is chosen, and there is no more to add.
+      const account = document.querySelector('app-phrase-dialog mat-select[aria-label=Conta]')!;
+      expect(account.textContent!.trim()).toBe(button === 'Salvar' ? 'Wallet' : 'Falta a conta');
+      expect(addAccountLink() === null).toBe(button === 'Salvar');
+
+      // Left open, it would give the focus back after the module is gone.
+      TestBed.inject(MatDialog).closeAll();
+      await vi.waitFor(() => expect(phrase()).toBeNull());
+    },
+  );
 
   it('puts the new account in the transaction being edited', async () => {
     await open('/transactions/t1/edit');
