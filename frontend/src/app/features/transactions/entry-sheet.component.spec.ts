@@ -100,6 +100,23 @@ describe('EntrySheetComponent', () => {
     expect(save().disabled).toBe(false);
   });
 
+  it('takes the value by the cents, says it whole, and has keys big enough to tap', async () => {
+    await open();
+    const value = sheet().querySelector('.amount')!;
+
+    await digits(['8', '7', '4', '0']);
+
+    expect(value.textContent!.trim()).toBe('R$\u00a087,40');
+    expect(value.getAttribute('aria-live')).toBe('polite');
+    expect(value.getAttribute('aria-atomic')).toBe('true');
+    // jsdom lays nothing out, so what can be checked is the rule. Across, three share the phone.
+    const keys = [...sheet().querySelectorAll('.keys button')];
+    expect(keys.length).toBe(12);
+    for (const key of keys) {
+      expect(parseFloat(getComputedStyle(key).height)).toBeGreaterThanOrEqual(44);
+    }
+  });
+
   it('stops at the largest value it takes', async () => {
     await open();
 

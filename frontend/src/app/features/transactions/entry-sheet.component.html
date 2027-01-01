@@ -14,7 +14,10 @@
     >
       {{ income() ? 'Recebi' : 'Gastei' }}
     </button>
-    <span class="amount" aria-live="polite">{{ cents() / 100 | currency: 'BRL' }}</span>
+    <!-- Atomic, to be heard as a value and not as the part that changed. -->
+    <span class="amount" aria-live="polite" aria-atomic="true">{{
+      cents() / 100 | currency: 'BRL'
+    }}</span>
     <br />
     {{ income() ? 'de' : 'com' }}
     <button
