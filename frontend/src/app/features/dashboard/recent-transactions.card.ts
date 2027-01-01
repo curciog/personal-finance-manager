@@ -5,10 +5,10 @@ import { MatCardModule } from '@angular/material/card';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
-import { catchError, forkJoin, of, Subscription } from 'rxjs';
+import { catchError, combineLatest, Observable, of, startWith, Subscription } from 'rxjs';
 import { CategoryIconComponent } from '../../shared/category-icon.component';
 import { today } from '../../shared/today';
-import { AccountService } from '../accounts/account.service';
+import { Account, AccountService } from '../accounts/account.service';
 import { Category, CategoryService } from '../categories/category.service';
 import { Transaction, TransactionService } from '../transactions/transaction.service';
 import { MoneyComponent } from '../../shared/money.component';
@@ -59,12 +59,19 @@ export class RecentTransactionsCard {
     const [year, month, day] = now.split('-').map(Number);
     const yesterday = formatDate(new Date(year, month - 1, day - 1), 'yyyy-MM-dd', 'en-US');
 
-    this.request = forkJoin({
+    // A list that may be missing: empty until it arrives, and if it fails.
+    const optional = <T>(list: Observable<T[]>) =>
+      list.pipe(
+        catchError(() => of([])),
+        startWith([]),
+      );
+
+    this.request = combineLatest({
       // Only up to today: a transaction scheduled ahead would show as a recent one.
       page: this.transactionService.list(0, 5, { to: now }),
-      // Only for the icon and the name of the account: the rows show without them.
-      categories: this.categoryService.list().pipe(catchError(() => of([]))),
-      accounts: this.accountService.list().pipe(catchError(() => of([]))),
+      // Only for the icon and the name of the account: the rows show without them, and do not wait.
+      categories: optional<Category>(this.categoryService.list()),
+      accounts: optional<Account>(this.accountService.list()),
     }).subscribe({
       next: ({ page, categories, accounts }) => {
         const looks = new Map(categories.map((category) => [category.id, category]));

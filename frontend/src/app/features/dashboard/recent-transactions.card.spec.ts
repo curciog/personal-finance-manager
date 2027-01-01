@@ -210,6 +210,26 @@ describe('RecentTransactionsCard', () => {
     expect(fixture.nativeElement.querySelector('.with-account')).toBeNull();
   });
 
+  it('shows the rows at once, and adds the icon and the account as each list arrives', async () => {
+    christmas();
+    create();
+    expectList().flush(page([lunch]));
+    await fixture.whenStable();
+
+    // Without either list: the drawing of Outros, in its gray, and no account.
+    expect(rows()).toEqual([['Lunch', '', 'qui, 1 jan', '10,50']]);
+    expect(icons()).toEqual([['6', 'var(--neutro)']]);
+
+    api.expectOne('/api/v1/accounts').flush(accounts);
+    await fixture.whenStable();
+    expect(rows()[0][1]).toBe('Nubank');
+
+    api.expectOne('/api/v1/categories').flush(categories);
+    await fixture.whenStable();
+    expect(icons()).toEqual([['7', 'var(--alimentacao)']]);
+    expect(rows()[0][1]).toBe('Nubank');
+  });
+
   it('links to the list of transactions', async () => {
     create();
     await receive([pay]);
