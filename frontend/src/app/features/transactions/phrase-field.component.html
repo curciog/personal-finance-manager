@@ -6,7 +6,7 @@
     <!-- Read only while it saves, so that the next one is not mixed with what is on its way. -->
     <input
       [attr.aria-label]="dialogRef ? 'O que foi, quanto e quando' : 'Anotar um lançamento'"
-      [placeholder]="(dialogRef ? '' : 'Anote numa frase: ') + 'mercado 87,40 ontem no cartão'"
+      [placeholder]="(dialogRef ? '' : 'Anote numa frase: ') + 'mercado 87,40 ontem'"
       autocomplete="off"
       #box
       [value]="text()"
