@@ -8,8 +8,8 @@ import { Component } from '@angular/core';
   styles: `
     :host {
       display: block;
-      width: 97px;
-      height: 44px;
+      width: 106px;
+      height: 37px;
       color: var(--marca);
     }
 
@@ -17,6 +17,10 @@ import { Component } from '@angular/core';
       display: block;
       width: 100%;
       height: 100%;
+    }
+
+    .pencil {
+      fill: var(--lapis-logo);
     }
   `,
 })

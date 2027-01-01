@@ -108,7 +108,7 @@ describe('identifying the pages', () => {
     expect(all('h1').map((h1) => h1.textContent!.trim())).toEqual([heading]);
     expect(all('main h1').length).toBe(1);
     // Outside the layout, so the page itself says which app this is.
-    expect(all('app-brand svg[role="img"]')[0].getAttribute('aria-label')).toBe('Lápis');
+    expect(all('app-brand svg[role="img"]')[0].getAttribute('aria-label')).toBe('Lazuri');
   });
 
   it('names the tab when the service cannot be reached', async () => {

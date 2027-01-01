@@ -308,7 +308,7 @@ describe('ShellLayout', () => {
 
       // The drawing comes before the menu, and takes its color from the style.
       const brand = find('app-sidebar > app-brand:first-child svg')!;
-      expect(brand.getAttribute('aria-label')).toBe('Lápis');
+      expect(brand.getAttribute('aria-label')).toBe('Lazuri');
       expect(brand.getAttribute('fill')).toBe('currentColor');
       expect(brand.querySelectorAll('path').length).toBe(9);
       expect(find('mat-nav-list')).toBeNull();
