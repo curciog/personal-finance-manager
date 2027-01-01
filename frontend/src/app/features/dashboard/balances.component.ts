@@ -29,7 +29,7 @@ export class BalancesComponent {
   // The currency, the units and the cents, as the units are written larger.
   readonly parts = computed(() =>
     formatCurrency(this.total(), 'pt-BR', 'R$', 'BRL')
-      .match(/^(\D*)(.*)(,\d\d)$/)!
+      .match(/^(\D*)(\d[\d.]*)(,\d\d)$/)!
       .slice(1),
   );
   // How wide the total is, in letter sizes, by the widths of Gabarito with tabular figures: 1.4 for
