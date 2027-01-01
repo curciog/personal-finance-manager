@@ -1,4 +1,6 @@
 // The loading screen of the kit: .pedra, .duas, .folha, .item and .osso of lazuri.css.
+@use '../../shared/bones';
+
 :host {
   display: block;
   position: relative;
@@ -36,20 +38,6 @@ app-stone {
   box-shadow: var(--sombra);
 }
 
-.bone {
-  display: block;
-  height: 12px;
-  border-radius: 7px;
-  background: var(--osso);
-  animation: pulse 1.4s ease-in-out infinite alternate;
-}
-
-@keyframes pulse {
-  from {
-    opacity: 0.55;
-  }
-}
-
 .title {
   width: 45%;
   height: 18px;
@@ -65,27 +53,6 @@ app-stone {
 .bar {
   height: 30px;
   margin-bottom: 18px;
-}
-
-.row {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  min-height: 58px;
-  padding: 8px 0;
-  box-sizing: border-box;
-  border-top: 1px solid var(--linha);
-
-  &:first-of-type {
-    border-top: 0;
-  }
-}
-
-.square {
-  flex: none;
-  width: 36px;
-  height: 36px;
-  border-radius: 11px;
 }
 
 @media (max-width: 1080px) {

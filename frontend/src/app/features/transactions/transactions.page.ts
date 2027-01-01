@@ -13,13 +13,13 @@ import { MatCardModule } from '@angular/material/card';
 import { MatDialog } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
-import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { MatTableModule } from '@angular/material/table';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { forkJoin, of, Subscription } from 'rxjs';
 import { CategoryIconComponent, categoryLook } from '../../shared/category-icon.component';
 import { IconComponent } from '../../shared/icon.component';
+import { LoadFailureComponent } from '../../shared/load-failure.component';
 import { MoneyComponent } from '../../shared/money.component';
 import { currentMonth, monthDays, readMonth, shiftMonth } from '../../shared/month';
 import { PageHeaderComponent } from '../../shared/page-header.component';
@@ -29,6 +29,7 @@ import { Account, AccountService } from '../accounts/account.service';
 import { Category, CategoryService, CategoryType } from '../categories/category.service';
 import { DeleteTransactionDialog } from './delete-transaction.dialog';
 import { Transaction, TransactionService } from './transaction.service';
+import { TransactionsLoadingComponent } from './transactions-loading.component';
 
 // A transaction as its row shows it.
 type Row = Transaction & {
@@ -96,7 +97,8 @@ function nameById(items: { id: string; name: string }[]): Map<string, string> {
     MatButtonModule,
     MatFormFieldModule,
     MatInputModule,
-    MatProgressSpinnerModule,
+    LoadFailureComponent,
+    TransactionsLoadingComponent,
     MatTableModule,
   ],
   templateUrl: './transactions.page.html',

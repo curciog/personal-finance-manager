@@ -136,13 +136,17 @@
   }
 }
 
-.message {
-  display: flex;
-  flex-direction: column;
+// Said where the rows would be, so that no screen is left blank.
+.nothing {
   align-items: center;
-  gap: 8px;
-  padding: 48px 16px;
+  gap: 16px;
+  padding: 56px 24px;
   text-align: center;
+
+  p {
+    margin: 0;
+    overflow-wrap: anywhere;
+  }
 }
 
 // A sheet for each day.

@@ -93,27 +93,31 @@
 </div>
 
 @if (status() === 'loading') {
-  <div class="message">
-    <mat-spinner diameter="40" aria-label="Carregando os lançamentos" />
-  </div>
+  <app-transactions-loading />
 } @else if (status() === 'error') {
-  <div class="message" role="alert">
-    <p>Os lançamentos não carregaram.</p>
-    <button mat-flat-button type="button" (click)="load()">Tentar de novo</button>
-  </div>
+  <app-load-failure (retry)="load()" />
 } @else if (rows().length === 0) {
-  <div class="message">
-    <p>
-      Nenhum lançamento neste mês.
-      {{ smallScreen() ? 'Para anotar, toque no lápis.' : 'Anote em Novo lançamento.' }}
-    </p>
-  </div>
+  <mat-card class="nothing">
+    <p>Nada anotado em {{ month() | date: 'MMMM' }}.</p>
+    <a mat-flat-button class="anota" routerLink="/transactions/new" queryParamsHandling="preserve">
+      Anotar
+    </a>
+  </mat-card>
 } @else if (listed().length === 0) {
-  <div class="message" role="status">
-    <p>Nenhum lançamento de {{ month() | date: 'MMMM' }} combina com essa busca.</p>
+  <mat-card class="nothing" role="status">
+    <p>
+      @if (search().trim()) {
+        Nada com “{{ search().trim() }}” em {{ month() | date: 'MMMM' }}.
+      } @else {
+        {{ type() === 'INCOME' ? 'Nenhuma entrada' : 'Nenhuma saída' }} em
+        {{ month() | date: 'MMMM' }}.
+      }
+    </p>
     <!-- The button goes away with the message, so the focus goes to the search. -->
-    <button mat-button type="button" (click)="clearSearch(); box.focus()">Limpar busca</button>
-  </div>
+    <button mat-button type="button" (click)="clearSearch(); box.focus()">
+      {{ search().trim() ? 'Limpar busca' : 'Mostrar tudo' }}
+    </button>
+  </mat-card>
 } @else if (smallScreen()) {
   @if (upcoming().length > 0) {
     <h2 class="part">Ainda a lápis</h2>

@@ -1,0 +1,35 @@
+// The gray bars of a loading screen: the .osso of lazuri.css, and its .item, a tile and a line.
+.bone {
+  display: block;
+  height: 12px;
+  border-radius: 7px;
+  background: var(--osso);
+  animation: pulse 1.4s ease-in-out infinite alternate;
+}
+
+@keyframes pulse {
+  from {
+    opacity: 0.55;
+  }
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 58px;
+  padding: 8px 0;
+  box-sizing: border-box;
+  border-top: 1px solid var(--linha);
+
+  &:first-of-type {
+    border-top: 0;
+  }
+}
+
+.square {
+  flex: none;
+  width: 36px;
+  height: 36px;
+  border-radius: 11px;
+}

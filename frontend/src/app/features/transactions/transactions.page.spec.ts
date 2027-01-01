@@ -93,7 +93,8 @@ describe('TransactionsPage', () => {
       cell.textContent.trim(),
     );
   const tryAgain = (): void => fixture.nativeElement.querySelector('[role=alert] button').click();
-  const spinner = (): HTMLElement | null => fixture.nativeElement.querySelector('mat-spinner');
+  const bars = (): HTMLElement | null =>
+    fixture.nativeElement.querySelector('app-transactions-loading');
 
   beforeEach(() => {
     // Behind UTC, where reading a day as UTC midnight shows the day before.
@@ -190,10 +191,34 @@ describe('TransactionsPage', () => {
     expect(fixture.nativeElement.querySelector('header .title + .months')).not.toBeNull();
   });
 
-  it('says that the month has no transactions', async () => {
+  it('says that nothing was written in the month, and offers to write', async () => {
     await receiveMonth([]);
 
-    expect(text()).toContain('Nenhum lançamento neste mês. Anote em Novo lançamento.');
+    const nothing = fixture.nativeElement.querySelector('.nothing');
+    expect(nothing.querySelector('p').textContent.trim()).toBe('Nada anotado em dezembro.');
+    const add = nothing.querySelector('a');
+    expect([add.textContent.trim(), add.getAttribute('href')]).toEqual([
+      'Anotar',
+      '/transactions/new',
+    ]);
+  });
+
+  it('shows bars while loading, with the arrows working', async () => {
+    await fixture.whenStable();
+    expect(bars()!.querySelector('[role=status]')!.textContent).toContain(
+      'Carregando os lançamentos',
+    );
+    const first = expectMonth();
+
+    fixture.nativeElement.querySelector('button[aria-label="Mês anterior"]').click();
+    await fixture.whenStable();
+
+    expect(first.cancelled).toBe(true);
+    expect(bars()).not.toBeNull();
+    // The names that were on the way are cancelled with the month, and asked for again.
+    api.match('/api/v1/accounts');
+    api.match('/api/v1/categories');
+    expectMonth('2026-11-01', '2026-11-30');
   });
 
   it('shows a whole month that does not fit in one page', async () => {
@@ -207,7 +232,7 @@ describe('TransactionsPage', () => {
     expectMonth().flush(pageOf(many.slice(0, 100), 2));
     await fixture.whenStable();
     // Never half of it.
-    expect(spinner()).not.toBeNull();
+    expect(bars()).not.toBeNull();
     expect(fixture.nativeElement.querySelector('tbody')).toBeNull();
     expect(fixture.nativeElement.querySelector('.totals')).toBeNull();
 
@@ -225,13 +250,13 @@ describe('TransactionsPage', () => {
     expectMonth().flush(null, { status: 500, statusText: 'Server Error' });
     await fixture.whenStable();
 
-    expect(text()).toContain('Os lançamentos não carregaram.');
-    expect(text()).not.toContain('Nenhum lançamento neste mês.');
+    expect(text()).toContain('Não deu para carregar suas contas.');
+    expect(text()).not.toContain('Nada anotado');
 
     tryAgain();
     await fixture.whenStable();
 
-    expect(spinner()).not.toBeNull();
+    expect(bars()).not.toBeNull();
     // The names were not kept, as they came with a load that failed.
     await receiveMonth([pay]);
     expect(cells(1)).toContain('December pay');
@@ -255,7 +280,7 @@ describe('TransactionsPage', () => {
     api.expectOne('/api/v1/accounts').flush(null, { status: 500, statusText: 'Server Error' });
     await fixture.whenStable();
     expect(transactions.cancelled).toBe(true);
-    expect(text()).toContain('Os lançamentos não carregaram.');
+    expect(text()).toContain('Não deu para carregar suas contas.');
 
     tryAgain();
 
@@ -271,7 +296,7 @@ describe('TransactionsPage', () => {
     api.expectOne({ method: 'POST', url: '/api/v1/transactions' }).flush(lunch);
     await fixture.whenStable();
 
-    expect(spinner()).toBeNull();
+    expect(bars()).toBeNull();
     expect(cells(1)).toContain('December pay');
     expectMonth().flush(pageOf([pay, lunch]));
     await fixture.whenStable();
@@ -482,11 +507,14 @@ describe('TransactionsPage', () => {
       expect(totals()).toBe(whole);
     });
 
-    it('says when nothing matches, and clears both, going to the search', async () => {
+    const nothing = (): string =>
+      fixture.nativeElement.querySelector('.nothing p').textContent.replace(/\s+/g, ' ').trim();
+
+    it('says what was searched for and not found, and clears both, going to the search', async () => {
       await receiveMonth([pay]);
-      await type('lunch');
+      await type(' dentista ');
       await press('Saídas');
-      expect(text()).toContain('Nenhum lançamento de dezembro combina com essa busca.');
+      expect(nothing()).toBe('Nada com “dentista” em dezembro.');
 
       await press('Limpar busca');
 
@@ -494,6 +522,18 @@ describe('TransactionsPage', () => {
       expect(box().value).toBe('');
       expect(button('Tudo').getAttribute('aria-pressed')).toBe('true');
       expect(document.activeElement).toBe(box());
+    });
+
+    it.each([
+      ['Saídas', pay, 'Nenhuma saída em dezembro.'],
+      ['Entradas', lunch, 'Nenhuma entrada em dezembro.'],
+    ])('says that the month has none of %s, without a search', async (label, only, message) => {
+      await receiveMonth([only]);
+      await press(label);
+
+      expect(nothing()).toBe(message);
+      await press('Mostrar tudo');
+      expect(shown()).toEqual([only.description]);
     });
   });
 
@@ -574,7 +614,7 @@ describe('TransactionsPage', () => {
       await receiveMonth([pay]);
 
       expect(heading()).toBe('Dezembro');
-      // The tabs have the button that adds.
+      // The tabs have the button that adds: only an empty month offers one.
       expect(fixture.nativeElement.querySelector('a[href="/transactions/new"]')).toBeNull();
     });
 
@@ -588,10 +628,10 @@ describe('TransactionsPage', () => {
       expectMonth('2027-01-01', '2027-01-31').flush(pageOf([]));
     });
 
-    it('says to add with the pencil when the month is empty', async () => {
+    it('offers to write when the month is empty', async () => {
       await receiveMonth([]);
 
-      expect(text()).toContain('Nenhum lançamento neste mês. Para anotar, toque no lápis.');
+      expect(fixture.nativeElement.querySelector('.nothing a').textContent.trim()).toBe('Anotar');
     });
 
     it('has the buttons and the search below the card', async () => {
