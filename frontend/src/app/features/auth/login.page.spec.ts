@@ -3,7 +3,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { LoginPage } from './login.page';
-import { signInScreen } from './sign-in-screen.fake';
+import { itDoesWhatBothScreensDo, signInScreen } from './sign-in-screen.fake';
 
 describe('LoginPage', () => {
   let page: LoginPage;
@@ -118,6 +118,12 @@ describe('LoginPage', () => {
 
     const { text, input, links, type, leave, focused, send, field } = signInScreen(() => fixture);
 
+    itDoesWhatBothScreensDo(() => fixture, {
+      url: '/api/v1/auth/login',
+      filled: { email: 'ana@example.com', password: 'password123' },
+      autocomplete: 'current-password',
+    });
+
     it('has the texts and the fields of the kit, and no way to recover a password', () => {
       expect(text('main h1')).toBe('Que bom te ver de novo');
       expect(text('.lead')).toBe('Suas contas estão onde você deixou.');
@@ -226,16 +232,6 @@ describe('LoginPage', () => {
       expect(text('[role="alert"]')).toBe('Algo deu errado. Tente de novo.');
     });
 
-    it('does not send a filled form when "Mostrar" is clicked', async () => {
-      type('email', 'ana@example.com');
-      type('password', 'password123');
-
-      element.querySelector<HTMLButtonElement>('.reveal')!.click();
-      await fixture.whenStable();
-
-      expect(api.match('/api/v1/auth/login')).toHaveLength(0);
-    });
-
     it('says "Entrando…" while sending, and does not send again', async () => {
       const button = element.querySelector<HTMLButtonElement>('button[type=submit]')!;
       type('email', 'ana@example.com');
@@ -257,57 +253,6 @@ describe('LoginPage', () => {
       expect(button.textContent!.trim()).toBe('Entrar');
       expect(button.getAttribute('aria-disabled')).toBe('false');
       expect(text('[role="alert"]')).toBe('E-mail ou senha não conferem. Tente de novo.');
-    });
-
-    it('shows and hides the password, keeping what was typed', async () => {
-      const reveal = element.querySelector<HTMLButtonElement>('.reveal')!;
-      const state = (): string[] => [
-        input('password').type,
-        input('password').value,
-        reveal.textContent!.trim(),
-      ];
-      expect(input('password').getAttribute('autocomplete')).toBe('current-password');
-      type('password', 'typed by hand');
-      expect(state()).toEqual(['password', 'typed by hand', 'Mostrar']);
-
-      reveal.click();
-      await fixture.whenStable();
-      expect(state()).toEqual(['text', 'typed by hand', 'Esconder']);
-
-      reveal.click();
-      await fixture.whenStable();
-      expect(state()).toEqual(['password', 'typed by hand', 'Mostrar']);
-    });
-
-    it.each(['.reveal', 'button[type=submit]'])(
-      'leaves the cursor in the field when %s is clicked',
-      (selector) => {
-        const press = new MouseEvent('mousedown', { bubbles: true, cancelable: true });
-
-        element.querySelector(selector)!.dispatchEvent(press);
-
-        // A press that is prevented does not move the focus.
-        expect(press.defaultPrevented).toBe(true);
-      },
-    );
-
-    it('has the drawings of the kit in the page, hidden from screen readers', () => {
-      const drawings = ['app-computer-drawing', 'app-phone-drawing'].map((name) =>
-        element.querySelector(`${name} > svg`)!,
-      );
-
-      expect(drawings.map((svg) => svg.getAttribute('aria-hidden'))).toEqual(['true', 'true']);
-      // What a drawing in an <img> could not do: take its color and its handwriting from the page.
-      const parts = drawings.flatMap((svg) => [...svg.querySelectorAll<SVGElement>('path, text')]);
-      expect(
-        parts.filter((part) => !part.getAttribute('style')!.includes('var(--desenho')),
-      ).toEqual([]);
-      const written = [...drawings[0].querySelectorAll('text')];
-      expect(written.map((word) => word.textContent!.trim())).toContain('pão');
-      expect(written.every((w) => w.getAttribute('style')!.includes('var(--fonte-mao'))).toBe(true);
-      expect(element.querySelector('img')).toBeNull();
-      expect(text('.phrase')).toBe('Suas contas, na ponta do lápis.');
-      expect(element.querySelector('mat-form-field, mat-card, [mat-flat-button]')).toBeNull();
     });
   });
 });
