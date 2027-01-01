@@ -90,11 +90,6 @@ app-balances {
   grid-template-columns: repeat(auto-fit, minmax(min(340px, 100%), 1fr));
   gap: 16px;
   margin-top: 16px;
-
-  // A canvas would otherwise keep its column from getting narrower.
-  > * {
-    min-width: 0;
-  }
 }
 
 // One below the other on a small screen: the same width at which the shell hides the menu. Stays

@@ -5,8 +5,6 @@ import { provideRouter } from '@angular/router';
 import { DashboardPage } from './dashboard.page';
 import { Dashboard } from './dashboard.service';
 
-vi.mock('chart.js', () => import('../../shared/chart-js.fake'));
-
 describe('DashboardPage for someone who is starting', () => {
   let fixture: ComponentFixture<DashboardPage>;
   let api: HttpTestingController;

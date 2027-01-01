@@ -89,7 +89,7 @@
           [month]="data.month"
           [current]="data.month === currentMonth()"
         />
-        <app-monthly-totals-card [totals]="data.monthlyTotals" />
+        <app-monthly-totals-card [totals]="data.monthlyTotals" [month]="data.month" />
       </div>
     }
   }

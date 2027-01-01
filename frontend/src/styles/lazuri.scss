@@ -30,6 +30,7 @@
   --erro: #ff5750;
   --marca: #f5f0e6;
   --dado: #5470f1;
+  --dado-outro: #4a463f;
   --aviso: #f5f0e6;
   --aviso-texto: #1b1a17;
   --veu: rgba(10, 9, 8, 0.62);
@@ -84,6 +85,8 @@
   --faisca: #d9a02c;
   --marca: #2438a8;
   --dado: #2438a8;
+  // The bars of the other months. The kit writes it by hand, in .col.
+  --dado-outro: color-mix(in srgb, var(--dado) 30%, var(--folha));
   --aviso: #14172b;
   --aviso-texto: #ffffff;
   --veu: rgba(14, 18, 60, 0.42);

@@ -2,11 +2,8 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { Chart as FakeChart } from '../../shared/chart-js.fake';
 import { DashboardPage } from './dashboard.page';
 import { Dashboard } from './dashboard.service';
-
-vi.mock('chart.js', () => import('../../shared/chart-js.fake'));
 
 describe('DashboardPage', () => {
   let fixture: ComponentFixture<DashboardPage>;
@@ -95,16 +92,12 @@ describe('DashboardPage', () => {
     TestBed.configureTestingModule({
       providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()],
     });
-    FakeChart.made.length = 0;
-    document.documentElement.style.setProperty('--app-income-color', '#111111');
-    document.documentElement.style.setProperty('--app-expense-color', '#222222');
     fixture = TestBed.createComponent(DashboardPage);
     api = TestBed.inject(HttpTestingController);
     recentAnswered = false;
   });
 
   afterEach(() => {
-    document.documentElement.style.cssText = '';
     api.verify();
   });
 
@@ -278,8 +271,8 @@ describe('DashboardPage', () => {
   it('shows the totals of the months that end at the one on screen', async () => {
     const months = (): string =>
       fixture.nativeElement.querySelector('app-monthly-totals-card').textContent;
-    await receive({ monthlyTotals: [{ month: '2026-12', income: 500, expense: 0 }] });
-    expect(months()).toContain('dez. 2026');
+    await receive({ monthlyTotals: [{ month: '2026-12', income: 0, expense: 500 }] });
+    expect(months()).toContain('dezembro de 2026');
 
     click('Mês anterior');
     expectDashboard('2026-11').flush({
@@ -289,8 +282,8 @@ describe('DashboardPage', () => {
     });
     await fixture.whenStable();
 
-    expect(months()).toContain('nov. 2026');
-    expect(months()).not.toContain('dez. 2026');
+    expect(months()).toContain('novembro de 2026');
+    expect(months()).not.toContain('dezembro de 2026');
   });
 
   it('puts the two charts together, between the stone and the recent transactions', async () => {
@@ -332,11 +325,11 @@ describe('DashboardPage', () => {
       expensesByCategory: [food, bills],
       monthlyTotals: [{ month: '2026-12', income: 500, expense: 320.5 }],
     };
-    // The only chart: the expenses by category are a list.
-    const drawn = (): FakeChart => {
-      expect(FakeChart.shown.length).toBe(1);
-      return FakeChart.shown[0];
-    };
+    // What a screen reader reads of the bars of the months.
+    const monthBars = (): string[] =>
+      [
+        ...fixture.nativeElement.querySelectorAll('app-monthly-totals-card li .visually-hidden'),
+      ].map((bar) => bar.textContent.replace(/\s+/g, ' ').trim());
     const categories = (): string[] =>
       [...fixture.nativeElement.querySelectorAll('app-expenses-by-category-card li .name')].map(
         (name) => name.textContent.trim(),
@@ -347,32 +340,23 @@ describe('DashboardPage', () => {
       await fixture.whenStable();
     };
 
-    it('hands the month to the list of categories and to the chart, with its colors', async () => {
+    it('hands the month to the list of categories and to the bars of the months', async () => {
       await receive(filled);
 
       expect(categories()).toEqual(['Food', 'Bills']);
-      expect(drawn().data).toEqual({
-        labels: ['dez. 2026'],
-        datasets: [
-          { label: 'Receita', data: [500], backgroundColor: '#111111' },
-          { label: 'Gasto', data: [320.5], backgroundColor: '#222222' },
-        ],
-      });
+      expect(monthBars()).toEqual(['dezembro de 2026: R$ 320,50']);
     });
 
     it('redraws both with the new month, leaving nothing of the old one', async () => {
       await receive(filled);
-      const before = drawn();
 
       await goBack({
         expensesByCategory: [{ ...bills, total: 70 }],
         monthlyTotals: [{ month: '2026-11', income: 0, expense: 70 }],
       });
 
-      // The same chart, which was on screen while the month loaded, with the new data.
-      expect(drawn()).toBe(before);
       expect(categories()).toEqual(['Bills']);
-      expect(drawn().data.labels).toEqual(['nov. 2026']);
+      expect(monthBars()).toEqual(['novembro de 2026: R$ 70,00']);
     });
 
     it('shows the empty messages instead of both for a month without money', async () => {
@@ -384,17 +368,8 @@ describe('DashboardPage', () => {
       });
 
       expect(text()).toContain('Nenhum gasto neste mês.');
-      expect(text()).toContain('Nenhuma receita ou gasto nesses seis meses.');
-      expect(FakeChart.shown).toEqual([]);
-    });
-
-    it('destroys the chart when the page is left', async () => {
-      await receive(filled);
-      const chart = drawn();
-
-      fixture.destroy();
-
-      expect(chart.destroyed).toBe(true);
+      expect(text()).toContain('Nenhum gasto nesses seis meses.');
+      expect(monthBars()).toEqual([]);
     });
   });
 

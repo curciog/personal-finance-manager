@@ -4,10 +4,19 @@
   grid-template-columns: minmax(0, 1fr);
 }
 
+// The bars take the height that is left.
+mat-card-content {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+}
+
 h2 {
   margin: 0;
-  color: var(--mat-sys-on-surface-variant);
-  font: var(--mat-sys-title-medium);
+  font-family: var(--titulo);
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 24px;
 }
 
 .empty {
@@ -16,17 +25,88 @@ h2 {
   text-align: center;
 }
 
-.chart {
-  height: 280px;
-  margin-top: 16px;
+ul {
+  display: flex;
+  flex: 1;
+  gap: 8px;
+  min-height: 200px;
+  margin: 0;
+  padding: 16px 0 0;
+  list-style: none;
 }
 
-// Read aloud but not seen. On a box around the table, because a table does not shrink to 1px.
-.screen-reader-only {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
+li {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  min-width: 0;
+}
+
+.track {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: center;
+  align-self: stretch;
+}
+
+.value {
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 20px;
   white-space: nowrap;
+}
+
+i {
+  width: 100%;
+  max-width: 44px;
+  // Of the height below the value.
+  height: calc((100% - 20px) * var(--share));
+  border-radius: 8px 8px 3px 3px;
+  background: var(--dado-outro);
+}
+
+.name {
+  margin-top: 6px;
+  color: var(--tinta-2);
+  font-size: 13px;
+  line-height: 18px;
+}
+
+// The month on screen.
+[aria-current] {
+  i {
+    background: var(--dado);
+  }
+
+  .name {
+    color: var(--tinta);
+    font-weight: 600;
+  }
+}
+
+// With a mouse, on a computer, the value waits for it. Where there is none to pass over a bar, as on
+// a phone, it is always there.
+@media (min-width: 769px) and (hover: hover) {
+  .value {
+    opacity: 0;
+  }
+
+  li:hover .value {
+    opacity: 1;
+  }
+}
+
+// shortcut: six columns of a phone hold up to 99.999,99; write the larger amounts shorter if someone
+// spends that much in a month.
+@media (max-width: 768px) {
+  ul {
+    gap: 2px;
+  }
+
+  .value {
+    font-size: 11px;
+  }
 }

@@ -4,15 +4,8 @@ import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { map } from 'rxjs';
 import { currentTheme, Theme } from '../core/theme';
 
-// A color of styles.scss, by the name of its variable, for who cannot use the variable itself, such
-// as a canvas.
-export function themeColor(name: `--${string}`): string {
-  return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
-}
-
-// Changes every time the colors may have, so that who copied one with themeColor reads it again: the
-// copy does not follow the variable.
-export function injectThemeChanges(): Signal<number> {
+// Changes every time the theme of the page may have.
+function injectThemeChanges(): Signal<number> {
   const changes = signal(0);
   const changed = (): void => changes.update((count) => count + 1);
   // The system went from light to dark, or back, with the app open.
