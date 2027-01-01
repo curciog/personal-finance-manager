@@ -16,6 +16,7 @@ import { MatSnackBar } from '@angular/material/snack-bar';
 import { AuthService } from '../../core/auth/auth.service';
 import { injectSignOut } from '../../core/auth/sign-out';
 import { tooManyAttemptsMessage } from '../../core/auth/too-many-attempts';
+import { chooseTheme, currentTheme, Theme } from '../../core/theme';
 import { injectSmallScreen } from '../../shared/small-screen';
 import { IconComponent } from '../../shared/icon.component';
 import { PageHeaderComponent } from '../../shared/page-header.component';
@@ -35,6 +36,12 @@ const FIELD_MESSAGES: Record<ApiField, { general: string; known: Record<string, 
     },
   },
 };
+
+const THEMES: { value: Theme; label: string }[] = [
+  { value: 'sistema', label: 'Igual ao aparelho' },
+  { value: 'claro', label: 'Claro' },
+  { value: 'escuro', label: 'Escuro' },
+];
 
 function sameAsNewPassword(control: AbstractControl): ValidationErrors | null {
   return control.value === control.parent?.get('newPassword')?.value ? null : { mismatch: true };
@@ -59,6 +66,9 @@ export class SettingsPage {
   private readonly formDirective = viewChild.required(FormGroupDirective);
 
   readonly user = this.auth.user;
+  readonly themes = THEMES;
+  readonly themeAtOpening = currentTheme();
+  readonly chooseTheme = chooseTheme;
   readonly smallScreen = injectSmallScreen();
   readonly signOut = injectSignOut();
   readonly saving = signal(false);

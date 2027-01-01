@@ -237,6 +237,68 @@ describe('SettingsPage', () => {
     api.expectNone('/api/v1/users/me/password');
   });
 
+  describe('the appearance', () => {
+    const radios = (): HTMLInputElement[] => [
+      ...element.querySelectorAll<HTMLInputElement>('[type=radio]'),
+    ];
+    const choice = (): (string | null)[] => [
+      document.documentElement.getAttribute('data-tema'),
+      localStorage.getItem('tema'),
+    ];
+
+    afterEach(() => {
+      vi.restoreAllMocks();
+      localStorage.clear();
+      document.documentElement.removeAttribute('data-tema');
+    });
+
+    it('offers the three themes as radios of one group, that of the system checked', () => {
+      expect(element.querySelector('fieldset legend')!.textContent!.trim()).toBe('Aparência');
+      expect(
+        radios().map((radio) => [radio.labels![0].textContent!.trim(), radio.checked]),
+      ).toEqual([
+        ['Igual ao aparelho', true],
+        ['Claro', false],
+        ['Escuro', false],
+      ]);
+      expect(new Set(radios().map((radio) => radio.name)).size).toBe(1);
+    });
+
+    it('changes the theme at once and keeps it on the device, without calling the API', () => {
+      const [system, light, dark] = radios();
+
+      dark.click();
+      expect(choice()).toEqual(['escuro', 'escuro']);
+
+      light.click();
+      expect(choice()).toEqual(['claro', 'claro']);
+
+      system.click();
+      expect(choice()).toEqual([null, null]);
+      // afterEach fails on any request.
+    });
+
+    it('still changes the theme when the browser blocks the storage', () => {
+      vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+        throw new DOMException('blocked', 'SecurityError');
+      });
+
+      radios()[2].click();
+
+      expect(choice()).toEqual(['escuro', null]);
+    });
+
+    it('opens with the theme of the page checked', async () => {
+      document.documentElement.setAttribute('data-tema', 'escuro');
+      const again = TestBed.createComponent(SettingsPage);
+      await again.whenStable();
+
+      const checked = again.nativeElement.querySelector('[type=radio]:checked') as HTMLInputElement;
+
+      expect(checked.value).toBe('escuro');
+    });
+  });
+
   it('checks the confirmation again when the new password changes', async () => {
     page.form.setValue(data);
 

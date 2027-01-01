@@ -7,6 +7,24 @@
   <dd>{{ user()?.email }}</dd>
 </dl>
 
+<fieldset class="appearance">
+  <legend><h2>Aparência</h2></legend>
+  <div class="options">
+    @for (option of themes; track option.value) {
+      <label>
+        <input
+          type="radio"
+          name="theme"
+          [value]="option.value"
+          [checked]="option.value === themeAtOpening"
+          (change)="chooseTheme(option.value)"
+        />
+        {{ option.label }}
+      </label>
+    }
+  </div>
+</fieldset>
+
 <h2>Trocar senha</h2>
 
 <form [formGroup]="form" (ngSubmit)="changePassword()">
