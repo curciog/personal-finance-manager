@@ -1,0 +1,94 @@
+@if (!smallScreen()) {
+  <app-page-header [heading]="welcome()" />
+}
+
+<app-stone>
+  <div class="words">
+    <!-- On a phone there is no title above the stone: this is the one of the page. -->
+    @if (smallScreen()) {
+      <h1 class="slogan">{{ slogan }}</h1>
+    } @else {
+      <h2 class="slogan">{{ slogan }}</h2>
+    }
+    <p>
+      Com o saldo de hoje, o Lazuri já mostra quanto você tem. As outras contas você põe depois.
+    </p>
+  </div>
+  <!-- On a computer the form is a sheet on the stone, and on a phone it comes below it. -->
+  @if (!smallScreen()) {
+    <ng-container *ngTemplateOutlet="sheet" />
+  }
+</app-stone>
+
+<!-- The way to Ajustes, on a phone. -->
+<ng-content />
+
+@if (smallScreen()) {
+  <ng-container *ngTemplateOutlet="sheet" />
+}
+
+<ng-template #sheet>
+  <form class="sheet" [formGroup]="form" (ngSubmit)="save()">
+    @if (errorMessage()) {
+      <p class="refusal" role="alert">{{ errorMessage() }}</p>
+    }
+
+    @let nameWrong = mistakes.has('name');
+    <div class="field" [class.wrong]="nameWrong">
+      <label for="name">Nome da conta</label>
+      <span class="control" (focusout)="mistakes.leave('name', $event)">
+        <input
+          id="name"
+          type="text"
+          formControlName="name"
+          autocomplete="off"
+          placeholder="Itaú, Nubank, carteira"
+          required
+          aria-describedby="name-help"
+          [attr.aria-invalid]="nameWrong"
+        />
+      </span>
+      <p id="name-help" class="help" aria-live="polite">
+        @if (nameWrong) {
+          @if (form.controls.name.hasError('maxlength')) {
+            {{ messages.nameTooLong }}
+          } @else {
+            {{ messages.nameMissing }}
+          }
+        }
+      </p>
+    </div>
+
+    @let balanceWrong = mistakes.has('balance');
+    <div class="field" [class.wrong]="balanceWrong">
+      <label for="balance">Saldo de hoje</label>
+      <span class="control" (focusout)="mistakes.leave('balance', $event)">
+        <!-- No inputmode: the decimal keypad of some phones has no minus sign. -->
+        <input
+          id="balance"
+          type="text"
+          formControlName="balance"
+          autocomplete="off"
+          placeholder="1.250,00"
+          aria-describedby="balance-help"
+          [attr.aria-invalid]="balanceWrong"
+        />
+      </span>
+      <p id="balance-help" class="help" aria-live="polite">
+        @if (balanceWrong) {
+          {{ messages.balanceUnreadable }}
+        }
+      </p>
+    </div>
+
+    <!-- As on the sign-in screens: a mistake that shows up must not move it before the click ends. -->
+    <button
+      class="submit"
+      type="submit"
+      [attr.aria-disabled]="saving()"
+      (mousedown)="$event.preventDefault()"
+    >
+      {{ saving() ? 'Salvando…' : 'Começar' }}
+    </button>
+  </form>
+</ng-template>

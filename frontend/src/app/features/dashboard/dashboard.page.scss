@@ -41,39 +41,6 @@
   text-align: center;
 }
 
-// The first visit: the drawing on a sheet of color, and below it the way to the first account.
-.first-visit {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 12px;
-  padding-top: 32px;
-  text-align: center;
-
-  // The font of the titles, as on the sign-in screens.
-  h1 {
-    margin: 12px 0 0;
-    font-family: var(--titulo);
-    // The height of the body text, which it would get, piles up the lines of a title that wraps.
-    line-height: 34px;
-    letter-spacing: -0.01em;
-    text-wrap: balance;
-  }
-}
-
-.art {
-  box-sizing: border-box;
-  display: flex;
-  justify-content: center;
-  width: 100%;
-  max-width: 420px;
-  padding: 32px 20px;
-  border-radius: 16px;
-  background: var(--borracha);
-  // The drawing.
-  --azul: var(--sobre-borracha);
-}
-
 .invite {
   margin-bottom: 16px;
   text-align: center;
@@ -151,37 +118,20 @@ dt,
     grid-template-columns: 1fr;
   }
 
-  .first-visit {
-    position: relative;
-    padding-top: 0;
+  // Over the stone of the first visit, where the focus in blue would not be seen.
+  app-first-account .settings {
+    position: absolute;
+    top: calc(env(safe-area-inset-top) + 4px);
+    right: -8px;
 
-    // Over the drawing, whose sheet has the color of the initial: it takes the two the other way.
-    .settings {
-      position: absolute;
-      top: calc(env(safe-area-inset-top) + 4px);
-      right: -8px;
-    }
-
-    app-initial {
-      background: var(--sobre-borracha);
-      color: var(--borracha);
+    &:focus-visible {
+      outline-color: var(--sobre-pedra);
     }
   }
 
   // Narrower, to fit beside the title of the page on most phones.
   .month {
     min-width: 8.5em;
-  }
-
-  // The drawing opens the screen, from one side to the other: the margins undo the padding that the
-  // shell gives the page of a phone.
-  .art {
-    align-self: stretch;
-    width: auto;
-    max-width: none;
-    margin: 0 -16px;
-    padding: calc(28px + env(safe-area-inset-top)) 20px 14px;
-    border-radius: 0;
   }
 }
 

@@ -26,9 +26,9 @@
       <input matInput formControlName="name" />
       <mat-error>
         @if (form.controls.name.hasError('maxlength')) {
-          Use até 100 caracteres.
+          {{ messages.nameTooLong }}
         } @else {
-          A conta precisa de um nome.
+          {{ messages.nameMissing }}
         }
       </mat-error>
     </mat-form-field>
@@ -59,7 +59,7 @@
         @if (form.controls.initialBalance.hasError('required')) {
           Falta o saldo inicial.
         } @else {
-          Não entendi o saldo. Escreva como 1.250,00.
+          {{ messages.balanceUnreadable }}
         }
       </mat-error>
     </mat-form-field>

@@ -7,7 +7,7 @@ import { RouterLink } from '@angular/router';
 import { Subscription } from 'rxjs';
 import { Dashboard, DashboardService } from './dashboard.service';
 import { ExpensesByCategoryCard } from './expenses-by-category.card';
-import { FirstAccountDrawing } from './first-account.drawing';
+import { FirstAccountComponent } from './first-account.component';
 import { MonthlyTotalsCard } from './monthly-totals.card';
 import { RecentTransactionsCard } from './recent-transactions.card';
 import { IconComponent } from '../../shared/icon.component';
@@ -41,7 +41,7 @@ type Missing = 'account' | 'transaction' | 'nothing';
     InitialComponent,
     MatProgressSpinnerModule,
     ExpensesByCategoryCard,
-    FirstAccountDrawing,
+    FirstAccountComponent,
     MonthlyTotalsCard,
     RecentTransactionsCard,
   ],
@@ -96,6 +96,13 @@ export class DashboardPage {
         this.status.set('error');
       },
     });
+  }
+
+  // An account that was just created has no transactions. Said before the answer, so that a load
+  // that fails does not bring the form back and lead to a second account.
+  accountCreated(): void {
+    this.missing.set('transaction');
+    this.load();
   }
 
   // Only the buttons call this, and they are enabled once the month is known.

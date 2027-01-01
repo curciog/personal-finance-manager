@@ -148,12 +148,17 @@ describe('the top of the pages', () => {
     },
   );
 
-  it('gives way on the first visit to the drawing, which opens the screen', async () => {
+  it('gives way on the first visit to the stone, which opens the screen', async () => {
     await open('/');
     (await request('/api/v1/dashboard')).flush({ ...month, hasAccounts: false });
 
-    await vi.waitFor(() => expect(find('main .first-visit > :first-child.art')).not.toBeNull());
+    await vi.waitFor(() =>
+      expect(find('main app-first-account > app-stone:first-child h1')).not.toBeNull(),
+    );
     expect(find('main header')).toBeNull();
+    // The form comes below the stone, not on it.
+    expect(find('main app-stone form')).toBeNull();
+    expect(find('main app-first-account form')).not.toBeNull();
   });
 
   it.each([

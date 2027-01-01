@@ -1,17 +1,10 @@
 @if (missing() === 'account') {
-  <!-- Without an account there would only be zeros. -->
-  <div class="first-visit">
-    <div class="art">
-      <app-first-account-drawing />
-    </div>
+  <app-first-account (created)="accountCreated()">
     <!-- On a phone, the way to Ajustes, which the tabs do not have. -->
     @if (smallScreen()) {
       <a class="settings" routerLink="/accounts" aria-label="Ajustes"><app-initial /></a>
     }
-    <h1>Tudo começa por uma conta</h1>
-    <p>Ela pode ser o banco que você mais usa ou o dinheiro da carteira.</p>
-    <a mat-flat-button routerLink="/accounts/new">Adicionar conta</a>
-  </div>
+  </app-first-account>
 } @else {
   <app-page-header heading="Resumo">
     <!-- Always on screen. Until the API names the current month there is none to move from. -->

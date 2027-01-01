@@ -26,7 +26,7 @@ describe('DashboardPage for someone who is starting', () => {
   const noTransaction = { ...zeros, hasAccounts: true };
   const started = { ...zeros, hasAccounts: true, hasTransactions: true };
   const failure = { status: 500, statusText: 'Server Error' };
-  const welcome = 'Tudo começa por uma conta';
+  const welcome = 'Boas-vindas';
 
   const find = (selector: string): HTMLElement | null =>
     fixture.nativeElement.querySelector(selector);
@@ -64,14 +64,17 @@ describe('DashboardPage for someone who is starting', () => {
     }
   });
 
-  it('shows only a welcome and the way to the first account, without any account', async () => {
+  it('shows only a welcome and the form of the first account, without any account', async () => {
     await open(noAccount);
 
     expect(find('h1')!.textContent).toBe(welcome);
-    expect(find('.first-visit p')!.textContent).toBe(
-      'Ela pode ser o banco que você mais usa ou o dinheiro da carteira.',
+    expect(find('app-stone p')!.textContent!.trim()).toBe(
+      'Com o saldo de hoje, o Lazuri já mostra quanto você tem. As outras contas você põe depois.',
     );
-    expect(linkTo('Adicionar conta')).toBe('/accounts/new');
+    expect([...fixture.nativeElement.querySelectorAll('label')].map((l) => l.textContent)).toEqual([
+      'Nome da conta',
+      'Saldo de hoje',
+    ]);
     expect(text()).not.toContain('R$');
     expect(find('mat-card')).toBeNull();
     expect(find('.months')).toBeNull();
@@ -79,16 +82,36 @@ describe('DashboardPage for someone who is starting', () => {
     expect(linkTo('Anotar o primeiro lançamento')).toBeUndefined();
   });
 
-  it('draws on a sheet of color the drawing of the kit, in the page and not in an image', async () => {
+  const createAccount = async (): Promise<void> => {
+    const name = find('#name') as HTMLInputElement;
+    name.value = 'Carteira';
+    name.dispatchEvent(new Event('input'));
+    find('button[type=submit]')!.click();
+    api.expectOne((r) => r.url === '/api/v1/accounts').flush({ id: 'a1' });
+    await fixture.whenStable();
+  };
+
+  it('gives way to Resumo once the account is created', async () => {
     await open(noAccount);
 
-    const drawing = find('.art app-first-account-drawing > svg')!;
-    expect(drawing.getAttribute('aria-hidden')).toBe('true');
-    const lines = [...drawing.querySelectorAll('path')];
-    expect(lines.length).toBeGreaterThan(0);
-    // What lets the page say the color of the drawing.
-    expect(lines.every((line) => line.getAttribute('style')!.includes('var(--azul'))).toBe(true);
-    expect(find('img')).toBeNull();
+    await createAccount();
+    await open(noTransaction);
+
+    expect(find('h1')!.textContent).toBe('Resumo');
+    expect(find('form')).toBeNull();
+    expect(totals()).toBe(4);
+    expect(linkTo('Anotar o primeiro lançamento')).toBe('/transactions/new');
+  });
+
+  it('does not bring the form back when Resumo fails after the account is created', async () => {
+    await open(noAccount);
+
+    await createAccount();
+    dashboard().flush(null, failure);
+    await fixture.whenStable();
+
+    expect(find('form')).toBeNull();
+    expect(text()).toContain('O resumo não carregou.');
   });
 
   it('shows neither zeros nor a welcome before the answer', () => {
@@ -143,7 +166,7 @@ describe('DashboardPage for someone who is starting', () => {
 
     expect(text()).toContain('O resumo não carregou.');
     expect(text()).not.toContain(welcome);
-    expect(linkTo('Adicionar conta')).toBeUndefined();
+    expect(find('app-first-account')).toBeNull();
     expect(linkTo('Anotar o primeiro lançamento')).toBeUndefined();
   });
 

@@ -328,5 +328,7 @@ input:autofill {
     font-weight: 700;
     line-height: 1.2;
     letter-spacing: -0.015em;
+    // A name of one very long word, as in the welcome, wraps instead of widening the page.
+    overflow-wrap: anywhere;
   }
 }
