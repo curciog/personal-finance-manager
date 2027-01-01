@@ -5,12 +5,13 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { AuthService } from '../../core/auth/auth.service';
 import { appUrl } from '../../core/auth/return-url';
 import { tooManyAttemptsMessage } from '../../core/auth/too-many-attempts';
+import { EmailFieldComponent } from './email-field.component';
 import { injectFieldMistakes } from './field-mistakes';
 import { SignInLayout } from './sign-in.layout';
 
 @Component({
   selector: 'app-login-page',
-  imports: [ReactiveFormsModule, RouterLink, SignInLayout],
+  imports: [ReactiveFormsModule, RouterLink, SignInLayout, EmailFieldComponent],
   templateUrl: './login.page.html',
   styleUrl: './login.page.scss',
 })

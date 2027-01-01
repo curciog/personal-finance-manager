@@ -10,6 +10,7 @@ import {
 import { Router, RouterLink } from '@angular/router';
 import { AuthService } from '../../core/auth/auth.service';
 import { tooManyAttemptsMessage } from '../../core/auth/too-many-attempts';
+import { EmailFieldComponent } from './email-field.component';
 import { injectFieldMistakes } from './field-mistakes';
 import { SignInLayout } from './sign-in.layout';
 
@@ -34,7 +35,7 @@ function refusedAsTooCommon(error: HttpErrorResponse): boolean {
 
 @Component({
   selector: 'app-register-page',
-  imports: [ReactiveFormsModule, RouterLink, SignInLayout],
+  imports: [ReactiveFormsModule, RouterLink, SignInLayout, EmailFieldComponent],
   templateUrl: './register.page.html',
   styleUrl: './login.page.scss',
 })
