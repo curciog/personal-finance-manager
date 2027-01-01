@@ -1,3 +1,4 @@
+import { MediaMatcher } from '@angular/cdk/layout';
 import {
   afterRenderEffect,
   Component,
@@ -51,6 +52,8 @@ export class ChartComponent {
   // Unless told, the library writes its numbers, such as the ones of an axis, the way the
   // language of the browser does, where 7.000 can stand beside an R$7,000.00 of the app.
   private readonly locale = inject(LOCALE_ID);
+  // No style reaches what moves on a canvas.
+  private readonly lessMotion = inject(MediaMatcher).matchMedia('(prefers-reduced-motion: reduce)');
 
   constructor() {
     // Runs once the canvas exists, and again when the data or the options change.
@@ -61,6 +64,7 @@ export class ChartComponent {
         locale: this.locale,
         ...(family && { font: { family } }),
         ...this.options(),
+        ...(this.lessMotion.matches && { animation: false }),
       });
     });
     // Without this the library keeps the chart, its canvas and its listeners in memory.

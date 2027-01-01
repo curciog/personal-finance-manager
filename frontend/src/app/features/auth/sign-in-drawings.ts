@@ -44,12 +44,6 @@ const styles = `
       clip-path: inset(-20% -5% -20% 0);
     }
   }
-
-  @media (prefers-reduced-motion: reduce) {
-    .escreve {
-      animation: none;
-    }
-  }
 `;
 
 @Component({

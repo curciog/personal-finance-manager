@@ -11,10 +11,12 @@ import { injectSmallScreen } from './small-screen';
   template: `
     <div class="card" role="alert">
       <app-broken-pencil-drawing />
-      <h2 [attr.aria-level]="headingLevel()"><app-broken-tip-words /></h2>
+      <app-broken-tip-words />
       <!-- Shorter on a phone, as in the kit. -->
       <p>
-        Não deu para carregar suas contas.
+        <span role="heading" [attr.aria-level]="headingLevel()"
+          >Não deu para carregar suas contas.</span
+        >
         @if (!smallScreen()) {
           Pode ser a sua internet ou o nosso servidor.
         }
@@ -41,13 +43,13 @@ import { injectSmallScreen } from './small-screen';
 
     // Blue in the light theme, and gold in the dark one, where --acao exists.
     app-broken-pencil-drawing,
-    h2 {
+    app-broken-tip-words {
       color: var(--acao, var(--azul));
     }
 
-    h2 {
+    app-broken-tip-words {
       max-width: 100%;
-      margin: 12px 0 0;
+      margin-top: 12px;
     }
 
     p {

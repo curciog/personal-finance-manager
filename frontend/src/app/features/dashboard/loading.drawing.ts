@@ -95,14 +95,6 @@ import { Component } from '@angular/core';
         transform: none;
       }
     }
-
-    // Still, with the line drawn and the pencil at its end.
-    @media (prefers-reduced-motion: reduce) {
-      .rabisca,
-      .passeia {
-        animation: none;
-      }
-    }
   `,
 })
 export class LoadingDrawing {}

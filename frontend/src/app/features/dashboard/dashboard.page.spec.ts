@@ -154,9 +154,14 @@ describe('DashboardPage', () => {
   it('shows on the first load the stone with the pencil, and gray bars for the cards', async () => {
     fixture.detectChanges();
 
-    expect(find('[role=status]')!.getAttribute('aria-label')).toBe('Carregando suas contas');
+    expect(find('[role=status]')!.textContent!.trim()).toBe('Carregando suas contas');
     expect(find('app-stone .scribble .passeia')).not.toBeNull();
-    expect(find('app-stone .words')!.getAttribute('aria-label')).toBe('Só um instante');
+    // The drawing and the handwriting say nothing to a screen reader.
+    expect(
+      [...fixture.nativeElement.querySelectorAll('app-stone svg')].map((svg: Element) =>
+        svg.getAttribute('aria-hidden'),
+      ),
+    ).toEqual(['true', 'true']);
     expect(find('.cards[aria-hidden=true] .bone')).not.toBeNull();
     expect(find('h1')!.textContent).toBe('Resumo');
     expect(text()).toContain('Buscando suas contas');

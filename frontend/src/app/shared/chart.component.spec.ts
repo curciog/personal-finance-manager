@@ -1,3 +1,4 @@
+import { MediaMatcher } from '@angular/cdk/layout';
 import { LOCALE_ID } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Chart as FakeChart } from './chart-js.fake';
@@ -109,6 +110,15 @@ describe('ChartComponent', () => {
     await create(options);
 
     expect(options).toEqual({ animation: false });
+  });
+
+  it('does not move for who asks for less motion', async () => {
+    const matchMedia = (query: string) => ({ matches: query.includes('reduced-motion') });
+    TestBed.overrideProvider(MediaMatcher, { useValue: { matchMedia } });
+
+    await create();
+
+    expect(chart().options.animation).toBe(false);
   });
 
   it('destroys the chart when it leaves the screen', async () => {

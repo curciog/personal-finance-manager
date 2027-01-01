@@ -16,7 +16,9 @@ import { LoadingDrawing } from './loading.drawing';
         </div>
       </header>
     }
-    <div role="status" aria-label="Carregando suas contas">
+    <div role="status">
+      <!-- In words, which the handwriting is not. -->
+      <span class="visually-hidden">Carregando suas contas</span>
       <app-stone>
         <app-loading-drawing />
       </app-stone>

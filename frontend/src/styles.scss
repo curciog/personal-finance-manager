@@ -302,6 +302,32 @@ input:autofill {
   caret-color: var(--tinta);
 }
 
+// Who asks the device for less motion sees none, of the drawings or of anything else. The chart, which
+// is drawn on a canvas, is told so by its component.
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+
+  // Material only slows its spinner down. Still, it is a whole ring.
+  .mdc-circular-progress__indeterminate-container circle {
+    stroke-dasharray: 0 !important;
+  }
+}
+
+// Read aloud only.
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
 .income {
   color: var(--app-income-color);
 }

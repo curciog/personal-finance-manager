@@ -22,13 +22,13 @@ describe('UnreachablePage', () => {
     find(selector).textContent!.replace(/\s+/g, ' ').trim();
 
   it('says that it did not load, that nothing is lost, and offers to try again', () => {
-    expect(find('main h2[aria-level="1"] svg').getAttribute('aria-label')).toBe('Quebrou a ponta');
+    expect(text('main [role=heading][aria-level="1"]')).toBe('Não deu para carregar suas contas.');
     expect(text('p')).toBe(
       'Não deu para carregar suas contas. Pode ser a sua internet ou o nosso servidor. O que você já anotou está guardado.',
     );
     expect(text('button')).toBe('Tentar de novo');
     // Read out as it appears, the title included.
-    expect(find('h2').closest('[role="alert"]')).not.toBeNull();
+    expect(find('[role=heading]').closest('[role="alert"]')).not.toBeNull();
   });
 
   it('says less on a phone', async () => {
@@ -40,11 +40,14 @@ describe('UnreachablePage', () => {
     );
   });
 
-  it('draws the broken pencil of the kit in the page, hidden from screen readers', () => {
-    const drawing = find('app-broken-pencil-drawing > svg');
+  it('draws the pencil and the handwriting of the kit, hidden from screen readers', () => {
+    const drawings = [...element.querySelectorAll('svg')];
 
-    expect(drawing.getAttribute('aria-hidden')).toBe('true');
-    expect(drawing.querySelectorAll('path').length).toBeGreaterThan(0);
+    expect(drawings.map((drawing) => drawing.getAttribute('aria-hidden'))).toEqual([
+      'true',
+      'true',
+    ]);
+    expect(drawings.every((drawing) => drawing.querySelector('path'))).toBe(true);
     expect(element.querySelector('img')).toBeNull();
   });
 });
