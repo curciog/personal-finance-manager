@@ -172,6 +172,22 @@ describe('DashboardPage', () => {
     expect(bars()!.textContent).toContain('Gastou em novembro');
   });
 
+  it('keeps the total, the month and its arrows when the list of accounts fails', async () => {
+    expectDashboard().flush(december);
+    await fixture.whenStable();
+    await receiveRecent();
+    api.expectOne('/api/v1/accounts').flush(null, { status: 500, statusText: 'Server Error' });
+    await fixture.whenStable();
+
+    expect(text()).toContain('As contas não carregaram.');
+    expect(balance()).toBe('R$\u00a01.234,56');
+    expect(bars()).not.toBeNull();
+
+    click('Mês anterior');
+    await receiveMonth('2026-11', 300);
+    expect(bars()!.textContent).toContain('R$\u00a0300,00');
+  });
+
   it('has the month and its arrows on the stone, before the bars', async () => {
     await receive();
 
@@ -433,6 +449,28 @@ describe('DashboardPage', () => {
       expect(bars()!.textContent).toContain('Entrou em outubro');
       expect(monthName()).toBe('Outubro 2026');
       expect(bars()!.textContent).toContain('R$\u00a070,00');
+    });
+
+    it('ends on the current month when going back and forth before any answer', async () => {
+      await receive();
+
+      click('Mês anterior');
+      const november = expectDashboard('2026-11');
+      click('Mês anterior');
+      const october = expectDashboard('2026-10');
+      click('Próximo mês');
+      const novemberAgain = expectDashboard('2026-11');
+      click('Próximo mês');
+
+      expect([november, october, novemberAgain].map((asked) => asked.cancelled)).toEqual([
+        true,
+        true,
+        true,
+      ]);
+      await receiveMonth('2026-12', 40);
+      expect(monthName()).toBe('Dezembro 2026');
+      expect(bars()!.textContent).toContain('Entrou em dezembro');
+      expect(bars()!.textContent).toContain('R$\u00a040,00');
     });
 
     it('asks for the same month again on Try again', async () => {

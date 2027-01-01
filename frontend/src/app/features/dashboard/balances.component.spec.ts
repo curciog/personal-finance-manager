@@ -83,12 +83,33 @@ describe('BalancesComponent', () => {
     expect(rows()).toEqual(['A 1,00', 'Arquivadas 12,50']);
   });
 
-  it('has no line for archived accounts that cancel out', async () => {
-    await receive(
-      account('X', 0.1, false),
-      account('Y', 0.2, false),
-      account('Z', -0.3, false),
+  it('adds up, with the archived ones, to the total', async () => {
+    fixture.componentRef.setInput('total', 100.3);
+    await receive(account('A', 100.1), account('B', -20.2), account('Old', 20.4, false));
+
+    const cents = [...fixture.nativeElement.querySelectorAll('dd')].map((balance: HTMLElement) =>
+      Math.round(Number(balance.textContent!.replace(/\./g, '').replace(',', '.')) * 100),
     );
+    expect(cents.reduce((sum, value) => sum + value)).toBe(10030);
+    expect(total()).toBe('R$\u00a0100,30');
+  });
+
+  it('keeps the line of the archived after the four largest of many accounts', async () => {
+    await receive(
+      account('A', -5),
+      account('Old', 999, false),
+      account('B', 0),
+      account('C', 3),
+      account('D', 2),
+      account('E', 1),
+    );
+
+    expect(rows()).toEqual(['C 3,00', 'D 2,00', 'E 1,00', 'B 0,00', 'Arquivadas 999,00']);
+    expect(find('a')!.textContent).toBe('Ver todas');
+  });
+
+  it('has no line for archived accounts that cancel out', async () => {
+    await receive(account('X', 0.1, false), account('Y', 0.2, false), account('Z', -0.3, false));
 
     expect(rows()).toEqual([]);
   });
