@@ -3,6 +3,7 @@ import { Component, DestroyRef, inject, LOCALE_ID, signal } from '@angular/core'
 import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 import { catchError, forkJoin, of, Subscription } from 'rxjs';
 import { CategoryIconComponent } from '../../shared/category-icon.component';
@@ -46,10 +47,13 @@ export class RecentTransactionsCard {
 
   constructor() {
     inject(DestroyRef).onDestroy(() => this.request?.unsubscribe());
+    // As on the stone: a transaction can be saved after its form is left.
+    this.accountService.balancesChanged.pipe(takeUntilDestroyed()).subscribe(() => this.load());
     this.load();
   }
 
   load(): void {
+    this.request?.unsubscribe();
     this.status.set('loading');
     const now = today();
     const [year, month, day] = now.split('-').map(Number);

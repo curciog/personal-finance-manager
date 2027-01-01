@@ -2,6 +2,9 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
+import { Observable } from 'rxjs';
+import { AccountData, AccountService } from '../accounts/account.service';
+import { TransactionData, TransactionService } from '../transactions/transaction.service';
 import { DashboardPage } from './dashboard.page';
 import { Dashboard } from './dashboard.service';
 
@@ -563,5 +566,66 @@ describe('DashboardPage', () => {
     fixture.destroy();
 
     expect(request.cancelled).toBe(true);
+  });
+
+  describe('a save that ends once Resumo is on screen', () => {
+    const accounts = (): AccountService => TestBed.inject(AccountService);
+    const transactions = (): TransactionService => TestBed.inject(TransactionService);
+    const create = () => transactions().create({} as TransactionData);
+    const wallet = { id: 'a1', name: 'Wallet', currentBalance: 99, active: true };
+    const end = (method: string) => api.expectOne((request) => request.method === method);
+
+    it.each([
+      ['a new transaction', 'POST', create],
+      ['a changed transaction', 'PUT', () => transactions().update('t1', {} as TransactionData)],
+      ['a deleted transaction', 'DELETE', () => transactions().delete('t1')],
+      ['a new account', 'POST', () => accounts().create({} as AccountData)],
+      ['a changed account', 'PUT', () => accounts().update('a1', {} as AccountData)],
+      ['an archived account', 'PATCH', () => accounts().deactivate('a1')],
+      ['an account brought back', 'PATCH', () => accounts().activate('a1')],
+    ])('asks for the numbers again after %s', async (_, method, save) => {
+      await receive();
+
+      (save() as Observable<unknown>).subscribe();
+      end(method).flush({});
+
+      expectDashboard('2026-12').flush({ ...december, totalBalance: 99 });
+      // Asked for by the stone and by the card of the latest.
+      const lists = api.match('/api/v1/accounts');
+      expect(lists.length).toBe(2);
+      lists.forEach((request) => request.flush([wallet]));
+      api.expectOne(isTransactionList).flush({ items: [] });
+      await receiveLists();
+
+      expect(balance()).toBe('R$\u00a099,00');
+      expect(find('app-balances dd')!.textContent!.trim()).toBe('99,00');
+      expect(recent()).toContain('Nenhum lançamento até hoje.');
+    });
+
+    it('drops the answers on the way, which can be from before it', async () => {
+      expectDashboard().flush(december);
+      await fixture.whenStable();
+      const asked = [...api.match('/api/v1/accounts'), api.expectOne(isTransactionList)];
+      api.match('/api/v1/categories');
+
+      create().subscribe();
+      end('POST').flush({});
+
+      expect(asked.map((request) => request.cancelled)).toEqual([true, true, true]);
+      expectDashboard('2026-12').flush({ ...december, totalBalance: 99 });
+      api.match('/api/v1/accounts').forEach((request) => request.flush([wallet]));
+      api.expectOne(isTransactionList).flush({ items: [] });
+      await receiveLists();
+      expect(balance()).toBe('R$\u00a099,00');
+    });
+
+    it('asks for nothing when the save is refused', async () => {
+      await receive();
+
+      create().subscribe({ error: () => undefined });
+      end('POST').flush(null, { status: 400, statusText: 'Bad Request' });
+
+      // api.verify, after each test, fails on any request left.
+    });
   });
 });

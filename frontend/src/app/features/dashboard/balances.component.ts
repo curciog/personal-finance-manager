@@ -1,5 +1,6 @@
 import { DecimalPipe, formatCurrency } from '@angular/common';
 import { Component, computed, DestroyRef, inject, input, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 import { Subscription } from 'rxjs';
 import { HiddenValues } from '../../core/hidden-values';
@@ -59,10 +60,14 @@ export class BalancesComponent {
 
   constructor() {
     inject(DestroyRef).onDestroy(() => this.request?.unsubscribe());
+    // A save goes on after its screen is left, and can end once these are on this one.
+    this.accountService.balancesChanged.pipe(takeUntilDestroyed()).subscribe(() => this.load());
     this.load();
   }
 
   load(): void {
+    // The answer on the way can be from before the change.
+    this.request?.unsubscribe();
     this.failed.set(false);
     this.request = this.accountService.list().subscribe({
       next: (accounts) => this.accounts.set(accounts),

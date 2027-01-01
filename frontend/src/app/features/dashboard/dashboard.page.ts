@@ -9,11 +9,13 @@ import {
   LOCALE_ID,
   signal,
 } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { RouterLink } from '@angular/router';
 import { Subscription } from 'rxjs';
+import { AccountService } from '../accounts/account.service';
 import { BalancesComponent } from './balances.component';
 import { DashboardLoadingComponent } from './dashboard-loading.component';
 import { Dashboard, DashboardService } from './dashboard.service';
@@ -94,6 +96,10 @@ export class DashboardPage {
 
   constructor() {
     inject(DestroyRef).onDestroy(() => this.request?.unsubscribe());
+    // The total and the month come from what was saved, which can still be on the way.
+    inject(AccountService)
+      .balancesChanged.pipe(takeUntilDestroyed())
+      .subscribe(() => this.load());
     this.load();
   }
 
@@ -127,10 +133,10 @@ export class DashboardPage {
   }
 
   // An account that was just created has no transactions. Said before the answer, so that a load
-  // that fails does not bring the form back and lead to a second account.
+  // that fails does not bring the form back and lead to a second account. The creation itself
+  // already asked for the dashboard again.
   accountCreated(): void {
     this.missing.set('transaction');
-    this.load();
     // The form took the focus with it: to the next step, once it is drawn.
     afterNextRender(
       () => this.host.nativeElement.querySelector<HTMLElement>('.invite a')?.focus(),
