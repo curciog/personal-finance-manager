@@ -107,3 +107,13 @@ app-category-icon {
     }
   }
 }
+
+// On the narrowest phones, a large value leaves no room for the account beside the date: the second
+// line takes the width of the value too.
+@media (max-width: 359px) {
+  li {
+    grid-template-areas:
+      'icon description description amount'
+      'icon date account account';
+  }
+}

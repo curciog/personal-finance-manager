@@ -72,6 +72,18 @@ describe('MonthlyTotalsCard', () => {
     expect(all('ul')[0].getAttribute('role')).toBe('list');
   });
 
+  it.each([
+    [9999.99, false],
+    [10000, true],
+  ])(
+    'stands the values of a phone upright when the largest is %s: %s',
+    async (expense, upright) => {
+      await show(totals.map((total, index) => ({ ...total, expense: index === 0 ? expense : 1 })));
+
+      expect(all('ul')[0].classList.contains('long')).toBe(upright);
+    },
+  );
+
   it('says so, in place of the bars, when nothing was spent, whatever came in', async () => {
     await show(zeros);
 

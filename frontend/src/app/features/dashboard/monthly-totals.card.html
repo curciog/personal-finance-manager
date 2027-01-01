@@ -6,7 +6,8 @@
       <p class="empty">Nenhum gasto nesses seis meses.</p>
     } @else {
       <!-- role: Safari stops calling it a list once the bullets are gone. -->
-      <ul role="list">
+      <!-- From 10.000,00 on, six values do not fit side by side on a narrow phone. -->
+      <ul role="list" [class.long]="largest() >= 10000">
         @for (bar of bars(); track bar.month) {
           <li [attr.aria-current]="bar.month === month() ? 'true' : null">
             <!-- What a screen reader reads, whole. The rest is the drawing of it. -->

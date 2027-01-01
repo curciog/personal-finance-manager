@@ -99,8 +99,6 @@ i {
   }
 }
 
-// shortcut: six columns of a phone hold up to 99.999,99; write the larger amounts shorter if someone
-// spends that much in a month.
 @media (max-width: 768px) {
   ul {
     gap: 2px;
@@ -108,5 +106,20 @@ i {
 
   .value {
     font-size: 11px;
+  }
+
+  // The long values stand upright, whole, each over its own bar.
+  ul.long {
+    min-height: 260px;
+
+    .value {
+      writing-mode: vertical-rl;
+      transform: rotate(180deg);
+    }
+
+    // Of the height below the longest value that fits the field of an amount, 999.999.999.999,99.
+    i {
+      height: calc((100% - 112px) * var(--share));
+    }
   }
 }
