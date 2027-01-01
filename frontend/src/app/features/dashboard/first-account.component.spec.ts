@@ -100,6 +100,8 @@ describe('FirstAccountComponent', () => {
     ['name', '   ', 'A conta precisa de um nome.'],
     ['name', 'a'.repeat(101), 'Use até 100 caracteres.'],
     ['balance', 'dez', 'Não entendi o saldo. Escreva como 1.250,00.'],
+    ['balance', 'R$ 10', 'Não entendi o saldo. Escreva como 1.250,00.'],
+    ['balance', '1,234', 'Não entendi o saldo. Escreva como 1.250,00.'],
   ])('does not send the %s "%s", and goes to it', async (id, value, message) => {
     await open();
     type('name', 'Itaú');
@@ -124,22 +126,38 @@ describe('FirstAccountComponent', () => {
     expect(created).toBe(1);
   });
 
-  it('keeps the two fields as they were when it fails, with the reason below', async () => {
-    await open();
-    type('name', 'Itaú');
-    type('balance', '-1.250,5');
-    await send();
+  const service = 'Não foi possível falar com o serviço. Tente de novo daqui a pouco.';
+  const refused = 'A conta não foi salva. Confira os dados e tente de novo.';
 
-    request().flush(null, { status: 500, statusText: 'Error' });
-    await fixture.whenStable();
+  // 0 is no answer at all, as without a network.
+  it.each([
+    [500, service],
+    [0, service],
+    [400, refused],
+  ])(
+    'keeps the two fields when it fails with %s, says why below, and tries again',
+    async (status, said) => {
+      await open();
+      type('name', 'Itaú');
+      type('balance', '-1.250,5');
+      await send();
 
-    const reason = find('[role=alert]')!;
-    expect(reason.textContent).toBe(
-      'Não foi possível falar com o serviço. Tente de novo daqui a pouco.',
-    );
-    expect(input('balance').compareDocumentPosition(reason)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
-    expect([input('name').value, input('balance').value]).toEqual(['Itaú', '-1.250,5']);
-    expect(find('button[type=submit]')!.getAttribute('aria-disabled')).toBe('false');
-    expect(created).toBe(0);
-  });
+      request().flush(null, { status, statusText: 'Error' });
+      await fixture.whenStable();
+
+      const reason = find('[role=alert]')!;
+      expect(reason.textContent).toBe(said);
+      expect(input('balance').compareDocumentPosition(reason)).toBe(
+        Node.DOCUMENT_POSITION_FOLLOWING,
+      );
+      expect([input('name').value, input('balance').value]).toEqual(['Itaú', '-1.250,5']);
+      expect(find('button[type=submit]')!.getAttribute('aria-disabled')).toBe('false');
+      expect(created).toBe(0);
+
+      await send();
+      expect(find('[role=alert]')).toBeNull();
+      request().flush({ id: 'a1' });
+      expect(created).toBe(1);
+    },
+  );
 });
