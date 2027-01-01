@@ -1,4 +1,4 @@
-// The sizes of referencia/entrar.css. The width that counts is that of the screen itself.
+// The sizes of the .porta of the Lazuri kit. The width that counts is that of the screen itself.
 :host {
   display: block;
   container: sign-in / inline-size;
@@ -11,8 +11,10 @@
 
 .sheets {
   display: grid;
-  grid-template-columns: 46fr 54fr;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+  box-sizing: border-box;
   min-height: 100vh;
+  padding: 16px;
 }
 
 .cover {
@@ -20,13 +22,8 @@
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  gap: 32px;
-  padding: 44px 56px 52px;
-  background: var(--borracha);
-  color: var(--sobre-borracha);
-  // The drawings and the brand.
-  --azul: var(--sobre-borracha);
-  --marca: var(--sobre-borracha);
+  gap: 40px;
+  padding: 48px;
 }
 
 app-brand {
@@ -35,25 +32,17 @@ app-brand {
   margin-left: -3px;
 }
 
-app-computer-drawing {
-  align-self: center;
-  width: 100%;
-  max-width: 520px;
-  transform: rotate(-3deg);
-}
-
 app-phone-drawing {
   display: none;
 }
 
 .phrase {
-  max-width: 11em;
   margin: 0;
   font-family: var(--titulo);
-  font-size: 44px;
+  font-size: 60px;
   font-weight: 700;
-  line-height: 48px;
-  letter-spacing: -0.02em;
+  line-height: 62px;
+  letter-spacing: -0.03em;
   text-wrap: balance;
 }
 
@@ -61,18 +50,21 @@ main {
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 48px 32px;
+  padding: 32px;
 }
 
+// The stone goes above the form.
 @container sign-in (max-width: 820px) {
   .sheets {
-    grid-template-columns: 1fr;
-    grid-template-rows: auto 1fr;
+    grid-template-columns: minmax(0, 1fr);
+    // Taller if the text the person chose in the browser asks for it.
+    grid-template-rows: minmax(356px, auto) 1fr;
+    padding: 10px;
   }
 
   .cover {
     gap: 20px;
-    padding: 24px 24px 0;
+    padding: 24px;
   }
 
   app-brand {
@@ -80,8 +72,7 @@ main {
     height: 43px;
   }
 
-  app-computer-drawing,
-  .phrase {
+  app-computer-drawing {
     display: none;
   }
 
@@ -89,8 +80,13 @@ main {
     display: block;
   }
 
+  .phrase {
+    font-size: 38px;
+    line-height: 41px;
+  }
+
   main {
     align-items: flex-start;
-    padding: 28px 24px 24px;
+    padding: 28px 14px;
   }
 }

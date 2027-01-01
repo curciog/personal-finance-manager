@@ -171,13 +171,13 @@ describe('RegisterPage', () => {
 
     it('has the texts and the three fields that were asked for', () => {
       expect(text('main h1')).toBe('Vamos começar');
-      expect(text('.lead')).toBe('Três campos e você já pode anotar.');
+      expect(text('.lead')).toBe('Leva menos de um minuto.');
       expect(labels()).toEqual([
         ['Seu nome ou apelido', 'name'],
         ['E-mail', 'email'],
         ['Senha', 'password'],
       ]);
-      expect(text('.other')).toBe('Já usa o Lazuri? Entrar');
+      expect(text('.other')).toBe('Já tem conta? Entrar');
       expect(links()).toEqual([['Entrar', '/login']]);
     });
 

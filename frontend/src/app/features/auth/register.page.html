@@ -1,7 +1,7 @@
 <app-sign-in-layout>
   <form [formGroup]="form" (ngSubmit)="submit()">
     <h1>Vamos começar</h1>
-    <p class="lead">Três campos e você já pode anotar.</p>
+    <p class="lead">Leva menos de um minuto.</p>
     @if (errorMessage()) {
       <p class="refusal" role="alert">{{ errorMessage() }}</p>
     }
@@ -76,7 +76,7 @@
       {{ loading() ? 'Criando…' : 'Criar conta' }}
     </button>
     <p class="other">
-      Já usa o Lazuri?
+      Já tem conta?
       <a routerLink="/login" queryParamsHandling="preserve">Entrar</a>
     </p>
   </form>

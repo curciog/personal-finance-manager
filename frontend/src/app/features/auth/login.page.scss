@@ -1,7 +1,7 @@
-// The form of the two sign-in screens, inside their layout. Sizes of referencia/entrar.css.
+// The form of the two sign-in screens, inside their layout. Sizes of the prototype of the Lazuri kit.
 form {
   width: 100%;
-  max-width: 368px;
+  max-width: 376px;
 }
 
 h1,
@@ -18,7 +18,7 @@ h1 {
 }
 
 .lead {
-  margin: 6px 0 28px;
+  margin: 4px 0 18px;
   color: var(--tinta-2);
 }
 
@@ -64,8 +64,8 @@ button {
 input {
   box-sizing: border-box;
   width: 100%;
-  height: 48px;
-  padding: 0 14px;
+  height: 52px;
+  padding: 0 16px;
   border: 1px solid var(--linha-2);
   border-radius: var(--app-radius);
   background: var(--folha);
@@ -95,8 +95,8 @@ input {
 
 .reveal {
   position: absolute;
-  top: 2px;
-  right: 2px;
+  top: 4px;
+  right: 4px;
   height: 44px;
   padding: 0 12px;
   border: 0;
@@ -121,11 +121,12 @@ input {
 
 .submit {
   width: 100%;
-  height: 50px;
-  margin-top: 8px;
+  height: 54px;
   border: 0;
-  border-radius: var(--app-radius);
+  // Taller than the other buttons, and with rounder corners.
+  border-radius: 16px;
   background: var(--botao);
+  box-shadow: 0 6px 16px -6px color-mix(in srgb, var(--botao) 55%, transparent);
   color: var(--botao-texto);
   font-weight: 600;
   cursor: pointer;
@@ -145,6 +146,7 @@ input {
 .other {
   margin-top: 18px;
   color: var(--tinta-2);
+  text-align: center;
 
   a {
     display: inline-flex;
@@ -153,20 +155,11 @@ input {
     padding: 0 4px;
     color: var(--azul);
     font-weight: 600;
-  }
-}
+    text-decoration: none;
 
-@container sign-in (max-width: 820px) {
-  form {
-    max-width: 420px;
-  }
-
-  h1 {
-    font-size: 28px;
-    line-height: 34px;
-  }
-
-  .lead {
-    margin-bottom: 20px;
+    &:hover {
+      text-decoration: underline;
+      text-underline-offset: 3px;
+    }
   }
 }
