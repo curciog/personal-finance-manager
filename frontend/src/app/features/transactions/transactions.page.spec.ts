@@ -5,7 +5,7 @@ import {
   TestRequest,
 } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { MatSnackBar } from '@angular/material/snack-bar';
+import { MatSnackBar, MatSnackBarRef } from '@angular/material/snack-bar';
 import { provideRouter } from '@angular/router';
 import { HiddenValues } from '../../core/hidden-values';
 import { Account } from '../accounts/account.service';
@@ -726,6 +726,111 @@ describe('TransactionsPage', () => {
 
       expect(label()).toBe('Valor de December pay');
       expect(expectPut().request.body.description).toBe('Dinner');
+    });
+
+    const noticed = () => vi.spyOn(TestBed.inject(MatSnackBar), 'open');
+    const said = (notice: ReturnType<typeof noticed>): unknown[] =>
+      notice.mock.calls.map(([message]) => message);
+    // Presses the button of the last notice.
+    const act = async (notice: ReturnType<typeof noticed>): Promise<void> => {
+      (notice.mock.results.at(-1)!.value as MatSnackBarRef<unknown>).dismissWithAction();
+      await fixture.whenStable();
+    };
+
+    it('says what was corrected, and "Desfazer" gives back only what that changed', async () => {
+      const notice = noticed();
+      await open('Editar descrição de December pay');
+      write('Salary');
+      await press('Tab');
+      write('02/12/2026');
+      await press('Enter');
+      const first = expectPut('t1');
+      expect(said(notice)).toEqual([]);
+
+      await answer(first, [{ ...pay, description: 'Salary' }]);
+      expect(notice).toHaveBeenLastCalledWith('Corrigido: Salary.', 'Desfazer', {
+        duration: 10000,
+      });
+      // The date is still on its way.
+      const second = expectPut('t1');
+      await act(notice);
+      await answer(second, [{ ...pay, description: 'Salary', transactionDate: '2026-12-02' }]);
+
+      const undo = expectPut('t1');
+      expect(undo.request.body).toMatchObject({
+        description: 'December pay',
+        transactionDate: '2026-12-02',
+      });
+      await answer(undo, [{ ...pay, transactionDate: '2026-12-02' }]);
+      expect(notice).toHaveBeenLastCalledWith('Desfeito: December pay.', 'Fechar', {
+        duration: 5000,
+      });
+    });
+
+    it.each([
+      ['02/11/2026', '2026-11-02', 'Corrigido: December pay, em novembro.'],
+      ['02/01/2027', '2027-01-02', 'Corrigido: December pay, em janeiro de 2027.'],
+    ])('names the month it went to with %s, and brings it back', async (written, date, message) => {
+      const notice = noticed();
+      await open('Editar data de December pay');
+      write(written);
+      await press('Enter');
+      await answer(expectPut('t1'), [{ ...pay, transactionDate: date }]);
+      expect(said(notice)).toEqual([message]);
+      expect(button('Editar data de December pay')).toBeNull();
+
+      // Also after the month is loaded again, without it.
+      TestBed.inject(TransactionService).create(lunch).subscribe();
+      api.expectOne({ method: 'POST', url: '/api/v1/transactions' }).flush(lunch);
+      expectMonth().flush(pageOf([lunch]));
+      await act(notice);
+
+      const undo = expectPut('t1');
+      expect(undo.request.body.transactionDate).toBe(pay.transactionDate);
+      undo.flush(lunch);
+      expectMonth().flush(pageOf([pay, lunch]));
+      await fixture.whenStable();
+    });
+
+    it('says why it could not undo, and shows what is saved', async () => {
+      const notice = noticed();
+      await open('Editar valor de Lunch');
+      write('20');
+      await press('Enter');
+      await answer(expectPut(), [{ ...lunch, amount: 20 }]);
+
+      await act(notice);
+      expectPut().flush(
+        { detail: 'Account is inactive' },
+        { status: 400, statusText: 'Bad Request' },
+      );
+      await fixture.whenStable();
+
+      expect(notice).toHaveBeenLastCalledWith(
+        'Não deu para desfazer “Lunch”. Essa conta foi arquivada. Escolha outra.',
+        'Fechar',
+      );
+      expect(cells(2)[4]).toBe('20,00');
+    });
+
+    it('keeps a failure on screen until closed, before saying what was saved', async () => {
+      const notice = noticed();
+      await open('Editar valor de Lunch');
+      write('20');
+      await press('Enter');
+      await open('Editar valor de December pay');
+      write('30');
+      await press('Enter');
+
+      expectPut('t2').flush(null, { status: 409, statusText: 'Conflict' });
+      const failure = notice.mock.results[0].value as MatSnackBarRef<unknown>;
+      await answer(expectPut('t1'), [{ ...pay, amount: 30 }]);
+      expect(said(notice).length).toBe(1);
+
+      failure.dismissWithAction();
+      expect(notice).toHaveBeenLastCalledWith('Corrigido: December pay.', 'Desfazer', {
+        duration: 10000,
+      });
     });
 
     it('does not show as saved what the connection lost', async () => {

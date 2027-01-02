@@ -39,22 +39,37 @@ export class EntryService {
   // "Anotado: …", with the way back. `undone` runs after "Desfazer" deleted it.
   announce(id: string, data: TransactionData, type: CategoryType, undone?: () => void): void {
     const { description, amount, transactionDate } = data;
-    // The month on the screen: that of the list, or else the current one.
-    const shown = readMonth(this.router.parseUrl(this.router.url).queryParamMap.get('month'));
     const said = [description];
     if (!this.values.hidden()) {
       const money = formatCurrency(amount, this.locale, 'R$', 'BRL');
       said.push(type === 'INCOME' ? `+ ${money}` : money);
     }
-    if (!transactionDate.startsWith(shown)) {
-      const sameYear = transactionDate.slice(0, 4) === shown.slice(0, 4);
-      const format = sameYear ? 'MMMM' : "MMMM 'de' y";
-      said.push(`em ${formatDate(transactionDate, format, this.locale)}`);
+    said.push(...this.elsewhere(transactionDate));
+    this.offerUndo(`Anotado: ${said.join(', ')}.`, () => this.undo(id, description, undone));
+  }
+
+  // "Corrigido: …", with the way back, which is the caller's.
+  announceCorrection({ description, transactionDate }: Transaction, undo: () => void): void {
+    const said = [description, ...this.elsewhere(transactionDate)];
+    this.offerUndo(`Corrigido: ${said.join(', ')}.`, undo);
+  }
+
+  notify(message: string): void {
+    this.snackBar.open(message, 'Fechar', { duration: 5000 });
+  }
+
+  private offerUndo(message: string, undo: () => void): void {
+    this.snackBar.open(message, 'Desfazer', { duration: 10000 }).onAction().subscribe(undo);
+  }
+
+  // "em dezembro", for a day out of the month on the screen: that of the list, or the current one.
+  private elsewhere(date: string): string[] {
+    const shown = readMonth(this.router.parseUrl(this.router.url).queryParamMap.get('month'));
+    if (date.startsWith(shown)) {
+      return [];
     }
-    this.snackBar
-      .open(`Anotado: ${said.join(', ')}.`, 'Desfazer', { duration: 10000 })
-      .onAction()
-      .subscribe(() => this.undo(id, description, undone));
+    const format = date.slice(0, 4) === shown.slice(0, 4) ? 'MMMM' : "MMMM 'de' y";
+    return [`em ${formatDate(date, format, this.locale)}`];
   }
 
   private undo(id: string, description: string, undone?: () => void): void {
@@ -65,9 +80,5 @@ export class EntryService {
       },
       error: () => this.notify(`Não deu para desfazer “${description}”. Confira em Lançamentos.`),
     });
-  }
-
-  private notify(message: string): void {
-    this.snackBar.open(message, 'Fechar', { duration: 5000 });
   }
 }

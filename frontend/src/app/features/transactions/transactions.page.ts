@@ -26,7 +26,7 @@ import { MatDialog } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatSelect, MatSelectModule } from '@angular/material/select';
-import { MatSnackBar } from '@angular/material/snack-bar';
+import { MatSnackBar, MatSnackBarRef, TextOnlySnackBar } from '@angular/material/snack-bar';
 import { MatTableModule } from '@angular/material/table';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import {
@@ -58,6 +58,7 @@ import { Category, CategoryService, CategoryType } from '../categories/category.
 import { DeleteTransactionDialog } from './delete-transaction.dialog';
 import { PhraseFieldComponent } from './phrase-field.component';
 import { readPhrase } from './read-phrase';
+import { EntryService } from './entry.service';
 import { saveFailure } from './save-failure';
 import { Transaction, TransactionData, TransactionService } from './transaction.service';
 import { TransactionsLoadingComponent } from './transactions-loading.component';
@@ -118,6 +119,8 @@ interface Save {
   change: Change;
   written: string;
   description: string;
+  // For "Desfazer": the transaction as the correction being undone left it.
+  undoes?: Transaction;
 }
 
 // The buttons above the list. '' lists both types.
@@ -184,6 +187,9 @@ export class TransactionsPage {
   private readonly categoryService = inject(CategoryService);
   private readonly dialog = inject(MatDialog);
   private readonly snackBar = inject(MatSnackBar);
+  private readonly entries = inject(EntryService);
+  // The notice of a correction that failed, while it is on screen.
+  private failure?: MatSnackBarRef<TextOnlySnackBar>;
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly locale = inject(LOCALE_ID);
@@ -604,7 +610,8 @@ export class TransactionsPage {
     }
     this.pending.update((all) => {
       const pending = all.get(save.id) ?? {
-        saved: this.items().find(({ id }) => id === save.id)!,
+        // A month loaded since may be without what is being undone.
+        saved: this.items().find(({ id }) => id === save.id) ?? save.undoes!,
         changes: [],
       };
       return new Map(all).set(save.id, { ...pending, changes: [...pending.changes, save.change] });
@@ -612,28 +619,64 @@ export class TransactionsPage {
     this.saves.next(save);
   }
 
-  private send({ id, change, written, description }: Save): Observable<unknown> {
-    return defer(() =>
-      // The whole of it, as the API last had it, notes included.
-      this.transactionService.update(id, { ...this.pending().get(id)!.saved, ...change }, this),
-    ).pipe(
-      tap((saved) => {
-        this.keepingFocus(() => this.answered(id, change, saved));
-        // A load still on its way may have been answered from before this save.
-        if (this.request && !this.request.closed) {
-          this.load();
-        }
-      }),
+  private send({ id, change, written, description, undoes }: Save): Observable<unknown> {
+    return defer(() => {
+      // As the API has it before this change, which is what "Desfazer" gives back.
+      const before = this.pending().get(id)!.saved;
+      const back: Change = Object.fromEntries(
+        Object.keys(change).map((key) => [key, before[key as keyof Change]]),
+      );
+      // The whole of it, notes included.
+      return this.transactionService.update(id, { ...before, ...change }, this).pipe(
+        tap((saved) => {
+          this.keepingFocus(() => this.answered(id, change, saved));
+          // A load still on its way may have been answered from before this save, and a month
+          // loaded without this one may be the one it is back in.
+          if (
+            (this.request && !this.request.closed) ||
+            !this.items().some((item) => item.id === id)
+          ) {
+            this.load();
+          }
+          this.tell(() =>
+            undoes
+              ? this.entries.notify(`Desfeito: ${saved.description}.`)
+              : this.entries.announceCorrection(saved, () => this.undo(saved, back)),
+          );
+        }),
+      );
+    }).pipe(
       catchError((error: HttpErrorResponse) => {
         this.keepingFocus(() => this.answered(id, change));
+        const what = undoes
+          ? `Não deu para desfazer “${description}”.`
+          : `“${written}” não foi salvo em ${description}.`;
         // Stays until closed: it has what was typed, which the row no longer shows.
-        this.snackBar.open(
-          `“${written}” não foi salvo em ${description}. ${saveFailure(error)}`,
-          'Fechar',
-        );
+        const failure = this.snackBar.open(`${what} ${saveFailure(error)}`, 'Fechar');
+        this.failure = failure;
+        failure.afterDismissed().subscribe(() => {
+          if (this.failure === failure) {
+            this.failure = undefined;
+          }
+        });
         return EMPTY;
       }),
     );
+  }
+
+  // Only what the correction changed, in the turn of its row like any other.
+  private undo(saved: Transaction, change: Change): void {
+    const { id, description } = saved;
+    this.save({ id, change, written: '', description, undoes: saved });
+  }
+
+  // What failed stays on screen until closed: the next word waits for that.
+  private tell(say: () => void): void {
+    if (this.failure) {
+      this.failure.onAction().subscribe(say);
+    } else {
+      say();
+    }
   }
 
   // A change that failed leaves the row, which goes back to what the API has.
