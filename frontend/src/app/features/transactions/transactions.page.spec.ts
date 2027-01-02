@@ -1966,7 +1966,7 @@ describe('TransactionsPage', () => {
       expect(fixture.nativeElement.querySelector('tr.fresh').textContent).toContain('Coffee');
     });
 
-    it('keeps what could not be written again in a notice, to try once more', async () => {
+    it('keeps what could not be written again, out of any notice that another would replace', async () => {
       await receiveMonth([pay, coffee]);
       const notice = noticed();
       await remove1(1);
@@ -1976,12 +1976,8 @@ describe('TransactionsPage', () => {
 
       await fail(expectPost(), 409);
 
-      expect(notice).toHaveBeenLastCalledWith(
-        'Não deu para desfazer “Coffee”. O lançamento não foi salvo. Confira os dados e tente de novo.',
-        'Tentar de novo',
-      );
-      await act(notice);
-      expect(expectPost().request.body.notes).toBe('With Bia');
+      const kept = TestBed.inject(TransactionService).unrestored();
+      expect(kept.map(({ data, sending }) => [data.notes, sending])).toEqual([['With Bia', false]]);
     });
 
     it('deletes after what was being saved in the row', async () => {

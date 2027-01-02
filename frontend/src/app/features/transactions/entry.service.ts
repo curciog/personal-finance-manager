@@ -1,13 +1,21 @@
-import { formatCurrency, formatDate } from '@angular/common';
-import { inject, Injectable, LOCALE_ID } from '@angular/core';
+import { DOCUMENT, formatCurrency, formatDate } from '@angular/common';
+import { HttpErrorResponse } from '@angular/common/http';
+import { DestroyRef, inject, Injectable, LOCALE_ID } from '@angular/core';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { Router } from '@angular/router';
 import { forkJoin, map, Observable } from 'rxjs';
+import { AuthService } from '../../core/auth/auth.service';
 import { HiddenValues } from '../../core/hidden-values';
 import { readMonth } from '../../shared/month';
 import { Account, AccountService } from '../accounts/account.service';
 import { Category, CategoryService, CategoryType } from '../categories/category.service';
-import { Transaction, TransactionData, TransactionService } from './transaction.service';
+import { saveFailure } from './save-failure';
+import {
+  Transaction,
+  TransactionData,
+  TransactionService,
+  Unrestored,
+} from './transaction.service';
 
 // What a new transaction is written against.
 export interface Lists {
@@ -27,6 +35,48 @@ export class EntryService {
   private readonly router = inject(Router);
   private readonly values = inject(HiddenValues);
   private readonly locale = inject(LOCALE_ID);
+  private readonly auth = inject(AuthService);
+
+  constructor() {
+    // Closing or reloading the tab would lose what is not written again yet: the browser asks first.
+    const window = inject(DOCUMENT).defaultView;
+    const ask = (event: Event): void => {
+      if (this.transactionService.unrestored().length > 0) {
+        event.preventDefault();
+      }
+    };
+    window?.addEventListener('beforeunload', ask);
+    inject(DestroyRef).onDestroy(() => window?.removeEventListener('beforeunload', ask));
+  }
+
+  // Writes a deleted transaction again, with the same data. Until the API has it, it is kept.
+  restore(data: TransactionData): void {
+    const unrestored = this.transactionService.unrestored;
+    const before = unrestored().find((entry) => entry.data === data);
+    if (before?.sending) {
+      return;
+    }
+    // In its place in the list, or added to it; gone when nothing is given.
+    const keep = (next?: Unrestored): void =>
+      unrestored.update((all) =>
+        all.some((entry) => entry.data === data)
+          ? all.flatMap((entry) => (entry.data !== data ? [entry] : next ? [next] : []))
+          : next
+            ? [...all, next]
+            : all,
+      );
+    const entry = { userId: before ? before.userId : this.auth.user()?.id, data };
+    keep({ ...entry, reason: before?.reason, sending: true });
+    this.transactionService.create(data).subscribe({
+      next: ({ id }) => {
+        keep();
+        this.transactionService.written.set(id);
+        this.notify(`Desfeito: ${data.description}.`);
+      },
+      error: (error: HttpErrorResponse) =>
+        keep({ ...entry, reason: saveFailure(error), sending: false }),
+    });
+  }
 
   lists(): Observable<Lists> {
     return forkJoin({

@@ -765,12 +765,9 @@ export class TransactionsPage {
   }
 
   // Stays until closed, and holds back the notices of what went well.
-  private alarm(message: string, action = 'Fechar', act?: () => void): void {
-    const failure = this.snackBar.open(message, action);
+  private alarm(message: string): void {
+    const failure = this.snackBar.open(message, 'Fechar');
     this.failure = failure;
-    if (act) {
-      failure.onAction().subscribe(act);
-    }
     failure.afterDismissed().subscribe(() => {
       if (this.failure === failure) {
         this.failure = undefined;
@@ -970,7 +967,7 @@ export class TransactionsPage {
       tap(() => {
         this.remove(id);
         this.tell(() =>
-          this.entries.announceRemoval(removed.description, () => this.restore(removed)),
+          this.entries.announceRemoval(removed.description, () => this.entries.restore(removed)),
         );
       }),
       catchError(({ status }: HttpErrorResponse) => {
@@ -984,22 +981,5 @@ export class TransactionsPage {
         return EMPTY;
       }),
     );
-  }
-
-  // Written again with the same data, notes included, and made to stand out once listed. What the
-  // API does not take stays in the notice, to be tried again: it is nowhere else.
-  private restore(removed: Row): void {
-    this.transactionService.create(removed).subscribe({
-      next: ({ id }) => {
-        this.transactionService.written.set(id);
-        this.entries.notify(`Desfeito: ${removed.description}.`);
-      },
-      error: (error: HttpErrorResponse) =>
-        this.alarm(
-          `Não deu para desfazer “${removed.description}”. ${saveFailure(error)}`,
-          'Tentar de novo',
-          () => this.restore(removed),
-        ),
-    });
   }
 }
