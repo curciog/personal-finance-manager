@@ -200,7 +200,7 @@ export class TransactionsPage {
   private readonly dialog = inject(MatDialog);
   private readonly snackBar = inject(MatSnackBar);
   private readonly entries = inject(EntryService);
-  // The notice of a correction that failed, while it is on screen.
+  // The notice of what was not saved, while it is on screen.
   private failure?: MatSnackBarRef<TextOnlySnackBar>;
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
@@ -336,6 +336,7 @@ export class TransactionsPage {
 
   constructor() {
     this.destroyRef.onDestroy(() => {
+      this.warnUnsaved();
       this.request?.unsubscribe();
       clearTimeout(this.freshTimer);
     });
@@ -347,6 +348,7 @@ export class TransactionsPage {
       // Only another month asks the API: the rest is looked for in what is already here.
       const month = readMonth(params.get('month'));
       if (month !== this.month()) {
+        this.warnUnsaved();
         this.cell.set(null);
         this.month.set(month);
         this.load();
@@ -724,22 +726,41 @@ export class TransactionsPage {
             : again
               ? `Não foi salvo em ${description}${typed.length ? `: ${typed.join(', ')}` : ''}.`
               : `“${written}” não foi salvo em ${description}.`;
-          // Stays until closed: it has what was typed, which the row may no longer show.
-          const failure = this.snackBar.open(`${what} ${saveFailure(error)}`, 'Fechar');
-          this.failure = failure;
-          failure.afterDismissed().subscribe(() => {
-            if (this.failure === failure) {
-              this.failure = undefined;
-            }
-          });
+          // It has what was typed, which the row may no longer show.
+          this.alarm(`${what} ${saveFailure(error)}`);
           return EMPTY;
         }),
       );
     });
   }
 
+  // While another month loads, or failed to, the rows are not on screen.
   private onScreen(id: string): boolean {
-    return this.items().some((item) => item.id === id);
+    return this.shownMonth === this.month() && this.items().some((item) => item.id === id);
+  }
+
+  // Their rows are about to leave the screen, which would look as if all had gone well.
+  private warnUnsaved(): void {
+    const unsaved =
+      this.shownMonth === this.month() ? this.rows().filter((row) => row.unsaved) : [];
+    if (unsaved.length > 0) {
+      this.alarm(
+        unsaved.length === 1
+          ? `A correção de ${unsaved[0].description} não foi salva.`
+          : `${unsaved.length} correções não foram salvas.`,
+      );
+    }
+  }
+
+  // Stays until closed, and holds back the notices of what went well.
+  private alarm(message: string): void {
+    const failure = this.snackBar.open(message, 'Fechar');
+    this.failure = failure;
+    failure.afterDismissed().subscribe(() => {
+      if (this.failure === failure) {
+        this.failure = undefined;
+      }
+    });
   }
 
   // Only what the correction changed, in the turn of its row like any other.

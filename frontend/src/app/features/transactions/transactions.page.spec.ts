@@ -1065,6 +1065,52 @@ describe('TransactionsPage', () => {
       expect(warning()).toBe('Ainda não foi salvo. Tentar de novo');
     });
 
+    const previousMonth = async (): Promise<void> => {
+      fixture.nativeElement.querySelector('button[aria-label="Mês anterior"]').click();
+      await fixture.whenStable();
+      expectMonth('2026-11-01', '2026-11-30').flush(pageOf([]));
+      await fixture.whenStable();
+    };
+
+    it('warns of what was not saved on leaving the page', async () => {
+      await correct('Editar descrição de Lunch', 'Dinner');
+      await lose(expectPut());
+      const notice = noticed();
+
+      fixture.destroy();
+
+      expect(notice.mock.calls).toEqual([['A correção de Dinner não foi salva.', 'Fechar']]);
+    });
+
+    it('says how many were not saved on changing month, and only once', async () => {
+      await correct('Editar valor de Lunch', '99');
+      await lose(expectPut());
+      await correct('Editar valor de December pay', '2000');
+      await lose(expectPut('t1'));
+      const notice = noticed();
+
+      await previousMonth();
+      fixture.destroy();
+
+      expect(said(notice)).toEqual(['2 correções não foram salvas.']);
+    });
+
+    it('warns of nothing when all is saved, or only the search changes', async () => {
+      await correct('Editar valor de Lunch', '99');
+      await lose(expectPut());
+      const notice = noticed();
+      fixture.componentInstance.setSearch('lunch');
+      await fixture.whenStable();
+      expect(said(notice)).toEqual([]);
+
+      await sendAgain();
+      await answer(expectPut(), [{ ...lunch, amount: 99 }]);
+      notice.mockClear();
+      fixture.destroy();
+
+      expect(said(notice)).toEqual([]);
+    });
+
     it('says it in a notice when the page is no longer there', async () => {
       const notice = noticed();
       await open('Editar valor de Lunch');
