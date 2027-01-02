@@ -42,3 +42,24 @@ describe('HiddenValues', () => {
     expect(values.hidden()).toBe(false);
   });
 });
+
+describe('HiddenValues.redact', () => {
+  afterEach(() => localStorage.clear());
+
+  it.each([
+    ['99', '••••'],
+    ['1.250,00', '••••'],
+    ['R$ 87,40', 'R$ ••••'],
+    ['mercado 87,40 ontem', 'mercado •••• ontem'],
+    ['15/01', '15/01'],
+    ['27/12/26', '27/12/26'],
+    ['Nubank', 'Nubank'],
+  ])('says "%s" as "%s" while hidden, and as typed otherwise', (typed, hidden) => {
+    const values = TestBed.inject(HiddenValues);
+    expect(values.redact(typed)).toBe(typed);
+
+    values.toggle();
+
+    expect(values.redact(typed)).toBe(hidden);
+  });
+});

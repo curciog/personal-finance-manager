@@ -5,6 +5,7 @@ import {
   TestRequest,
 } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { MatDialog } from '@angular/material/dialog';
 import { Router, Routes } from '@angular/router';
 import { App } from './app';
 import { appConfig } from './app.config';
@@ -25,7 +26,12 @@ describe('identifying the pages', () => {
   });
 
   // What the pages ask for is of no interest here.
-  afterEach(() => TestBed.resetTestingModule());
+  afterEach(async () => {
+    // A window left open would give the focus back after the module is gone.
+    TestBed.inject(MatDialog).closeAll();
+    await vi.waitFor(() => expect(document.querySelector('mat-dialog-container')).toBeNull());
+    TestBed.resetTestingModule();
+  });
 
   // Waits, because the router loads the pages before they ask for anything.
   const request = (url: string): Promise<TestRequest> => vi.waitFor(() => api.expectOne(url));
@@ -59,8 +65,10 @@ describe('identifying the pages', () => {
     ['/categories/new', 'Nova categoria'],
     ['/categories/c1/edit', 'Editar categoria'],
     ['/transactions', 'Lançamentos'],
-    ['/transactions/new', 'Novo lançamento'],
-    ['/transactions/t1/edit', 'Editar lançamento'],
+    // On a computer, the list with "Anote numa frase" over it.
+    ['/transactions/new', 'Lançamentos'],
+    // An old link to the form of a transaction: the list.
+    ['/transactions/t1/edit', 'Lançamentos'],
     ['/settings', 'Ajustes'],
   ];
 
@@ -165,7 +173,7 @@ describe('identifying the pages', () => {
   it.each([
     ['/accounts', ['Wallet', 'For the small things']],
     ['/categories', ['Food']],
-    ['/transactions', ['Bread', 'Food', 'Wallet']],
+    ['/transactions', ['Bread', 'Wallet', 'Food']],
   ])('tells in a title the whole of each text that a table of %s may cut', async (url, texts) => {
     const bodies: Record<string, object> = {
       '/api/v1/accounts': [
@@ -173,7 +181,15 @@ describe('identifying the pages', () => {
       ],
       '/api/v1/categories': [{ id: 'c1', name: 'Food', type: 'EXPENSE', icon: 'restaurant' }],
       '/api/v1/transactions': {
-        items: [{ id: 't1', accountId: 'a1', categoryId: 'c1', description: 'Bread' }],
+        items: [
+          {
+            id: 't1',
+            accountId: 'a1',
+            categoryId: 'c1',
+            description: 'Bread',
+            transactionDate: '2026-12-24',
+          },
+        ],
         totalElements: 1,
       },
     };

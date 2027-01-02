@@ -18,6 +18,16 @@ describe('CategoryIconComponent', () => {
     fixture = TestBed.createComponent(CategoryIconComponent);
   });
 
+  it('is striped only when in pencil', async () => {
+    await show('home');
+    expect(host().classList).not.toContain('pencil');
+
+    fixture.componentRef.setInput('pencil', true);
+    await fixture.whenStable();
+
+    expect(host().classList).toContain('pencil');
+  });
+
   // How each drawing of the kit begins.
   it.each([
     ['restaurant', 'M7 4v5.5'],

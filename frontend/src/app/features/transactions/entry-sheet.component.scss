@@ -1,0 +1,306 @@
+// The sheet of the Lazuri kit: .sobe, .oracao, .opc and .tecla.
+:host {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  overflow-y: auto;
+}
+
+button,
+input,
+textarea {
+  font: inherit;
+  color: inherit;
+  -webkit-tap-highlight-color: transparent;
+}
+
+:is(.sentence button, .option, .keys button) {
+  border: 0;
+  background: none;
+  cursor: pointer;
+
+  &:focus-visible {
+    outline: 2px solid var(--azul);
+    outline-offset: 2px;
+  }
+}
+
+.top {
+  display: flex;
+  align-items: center;
+  padding: 14px 12px 0 20px;
+
+  // A long description is cut, to leave "Excluir" and the × where they are.
+  h2 {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    margin: 0;
+    font-size: 16px;
+    font-weight: 600;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+
+.remove {
+  flex: none;
+  min-height: 44px;
+  --mat-button-text-label-text-color: var(--erro);
+}
+
+// What is left over the keys. Only the sentence scrolls when it does not fit, to keep them and
+// "Anotar" in place.
+.middle {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  min-height: 88px;
+  overflow-y: auto;
+  padding: 0 20px;
+}
+
+// In the middle by its margins, which unlike align-items never cut its top off.
+.sentence {
+  margin: auto 0;
+  color: var(--tinta-2);
+  font: 600 31px/56px var(--titulo);
+  letter-spacing: -0.02em;
+  overflow-wrap: anywhere;
+
+  button {
+    padding: 1px 10px;
+    border-radius: 12px;
+    background: var(--azul-claro);
+    color: var(--azul);
+    font-weight: 700;
+    line-height: inherit;
+  }
+
+  .amount {
+    padding: 0 2px;
+    color: var(--tinta);
+    font-size: 44px;
+    font-weight: 700;
+    white-space: nowrap;
+  }
+}
+
+// "O que foi?" or the notes, and the button that swaps them.
+.line {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  margin: 0 20px 8px;
+}
+
+// No box, only a line under it. Letters of 16px or more, or an iPhone zooms in on it.
+.what {
+  box-sizing: border-box;
+  flex: 1;
+  min-width: 0;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-bottom: 1px solid var(--linha-2);
+  border-radius: 0;
+  outline: none;
+  background: none;
+  font-size: max(16px, 1rem);
+
+  &::placeholder {
+    color: var(--tinta-2);
+  }
+
+  &:focus {
+    border-bottom: 2px solid var(--azul);
+  }
+}
+
+// Of one line too: the other lines of the notes scroll.
+textarea.what {
+  padding-top: 10px;
+  line-height: 22px;
+  resize: none;
+}
+
+.noting {
+  position: relative;
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 14px;
+  background: none;
+  color: var(--tinta-2);
+  cursor: pointer;
+
+  &:focus-visible {
+    outline: 2px solid var(--azul);
+    outline-offset: 2px;
+  }
+
+  // A dot says that there are notes, also to who does not tell the colors apart.
+  &.filled {
+    color: var(--azul);
+
+    &::after {
+      content: '';
+      position: absolute;
+      top: 9px;
+      right: 9px;
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--azul);
+    }
+  }
+
+  &[aria-pressed='true'] {
+    background: var(--azul-claro);
+    color: var(--azul);
+  }
+}
+
+.notice {
+  margin: 0;
+  padding: 0 20px 8px;
+}
+
+.failure {
+  color: var(--mat-sys-error);
+}
+
+// One line that scrolls sideways, just above the keys.
+.options {
+  display: flex;
+  flex: none;
+  gap: 8px;
+  min-height: 44px;
+  overflow-x: auto;
+  padding: 4px 20px 14px;
+  scrollbar-width: none;
+}
+
+.option {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  height: 44px;
+  padding: 0 14px;
+  border-radius: 14px;
+  box-shadow: inset 0 0 0 1px var(--linha-2);
+  font-size: 15px;
+  font-weight: 500;
+
+  &[aria-pressed='true'],
+  &.on {
+    background: var(--azul-claro);
+    box-shadow: inset 0 0 0 2px var(--azul);
+    font-weight: 600;
+  }
+}
+
+.other {
+  position: relative;
+
+  &:focus-within {
+    outline: 2px solid var(--azul);
+    outline-offset: 2px;
+  }
+
+  input {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    opacity: 0;
+  }
+}
+
+.keys {
+  display: grid;
+  flex: none;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
+  padding: 0 16px;
+
+  button {
+    height: 54px;
+    border-radius: 16px;
+    font: 500 25px var(--titulo);
+    touch-action: manipulation;
+
+    &:active {
+      background: var(--azul-claro);
+    }
+  }
+}
+
+.bottom {
+  flex: none;
+  padding: 10px 20px calc(26px + env(safe-area-inset-bottom));
+
+  button {
+    width: 100%;
+    height: 54px;
+    border-radius: 18px;
+    font-size: 17px;
+  }
+}
+
+// A short phone, such as 360 x 640: less air, smaller letters and keys.
+@media (max-height: 669.98px) {
+  .top {
+    padding-top: 4px;
+  }
+
+  .sentence {
+    font-size: 26px;
+    line-height: 44px;
+
+    .amount {
+      font-size: 36px;
+    }
+  }
+
+  .line {
+    margin-bottom: 4px;
+  }
+
+  .options {
+    padding-bottom: 8px;
+  }
+
+  .keys button {
+    height: 48px;
+  }
+
+  .bottom {
+    padding-top: 8px;
+    padding-bottom: calc(10px + env(safe-area-inset-bottom));
+
+    button {
+      height: 48px;
+    }
+  }
+}
+
+// Shorter still, such as 320 x 568. Nothing tapped goes under 44px.
+@media (max-height: 599px) {
+  .sentence {
+    font-size: 23px;
+    line-height: 38px;
+
+    .amount {
+      font-size: 30px;
+    }
+  }
+
+  .keys button {
+    height: 44px;
+  }
+}

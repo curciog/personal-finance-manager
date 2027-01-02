@@ -2,13 +2,13 @@ import { HttpTestingController } from '@angular/common/http/testing';
 import { Type } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { FormGroup } from '@angular/forms';
+import { MatDialog } from '@angular/material/dialog';
 import { By } from '@angular/platform-browser';
 import { Router } from '@angular/router';
 import { App } from './app';
 import { openApp, request } from './app.fake';
 import { AccountFormPage } from './features/accounts/account-form.page';
 import { CategoryFormPage } from './features/categories/category-form.page';
-import { TransactionFormPage } from './features/transactions/transaction-form.page';
 import { fakeScreen } from './shared/screen.fake';
 
 // The top of each page, which on a phone stays while it scrolls.
@@ -17,7 +17,12 @@ describe('the top of the pages', () => {
   let api: HttpTestingController;
   let screen: ReturnType<typeof fakeScreen>;
 
-  afterEach(() => TestBed.resetTestingModule());
+  afterEach(async () => {
+    // A sheet left open would give the focus back after the module is gone.
+    TestBed.inject(MatDialog).closeAll();
+    await vi.waitFor(() => expect(document.querySelector('mat-dialog-container')).toBeNull());
+    TestBed.resetTestingModule();
+  });
 
   const open = async (url: string, width = 375): Promise<void> => {
     screen = fakeScreen(width);
@@ -286,7 +291,7 @@ describe('the top of the pages', () => {
   });
 
   // jsdom scrolls nothing, so what can be checked is the rule that holds the top in place.
-  it.each(['/transactions', '/accounts/new'])(
+  it.each(['/accounts', '/accounts/new'])(
     'stays at the top of %s while the page scrolls',
     async (url) => {
       await open(url);
@@ -323,17 +328,15 @@ describe('the top of the pages', () => {
   it.each([
     ['/accounts', 'Contas', 'Adicionar conta', '/accounts/new'],
     ['/categories', 'Categorias', 'Nova categoria', '/categories/new'],
-    ['/transactions', 'Lançamentos', 'Novo lançamento', '/transactions/new'],
   ])('has on the list at %s the button to add', async (url, heading, label, href) => {
     await open(url);
 
     const top = await phoneTop(heading);
     // After the title, at whose right the style puts it.
-    const button = top.querySelector('.title + .actions > a')!;
+    const button = top.querySelector('.title ~ .actions > a')!;
     expect(button.textContent!.trim()).toBe(label);
     expect(button.getAttribute('href')).toBe(href);
-    // Only the lists of Ajustes have somewhere to go back to: the other is a tab.
-    expect(back() === null).toBe(url === '/transactions');
+    expect(back()).not.toBeNull();
   });
 
   it.each([
@@ -357,16 +360,8 @@ describe('the top of the pages', () => {
     ['/accounts/a1/edit', 'Editar conta', '/accounts'],
     ['/categories/new', 'Nova categoria', '/categories'],
     ['/categories/c1/edit', 'Editar categoria', '/categories'],
-    ['/transactions/new', 'Novo lançamento', '/transactions'],
-    ['/transactions/t1/edit', 'Editar lançamento', '/transactions'],
-    // The list comes back with the filters and the page it had.
-    [
-      '/transactions/new?type=EXPENSE&page=2',
-      'Novo lançamento',
-      '/transactions?type=EXPENSE&page=2',
-    ],
-    // Sent here by the form of a transaction, it goes back there, as "Cancelar" does.
-    ['/accounts/new?returnTo=%2Ftransactions%2Fnew', 'Nova conta', '/transactions/new'],
+    // Sent here to add the account a transaction needs, it goes back there, as "Cancelar" does.
+    ['/accounts/new?returnTo=%2Ftransactions%2Fnew', 'Nova conta', '/transactions'],
   ])('has on %s an arrow back', async (url, heading, list) => {
     await open(url);
 
@@ -381,7 +376,6 @@ describe('the top of the pages', () => {
   it.each([
     ['/accounts/a1/edit', '/api/v1/accounts/a1', 'A conta não carregou.'],
     ['/categories/c1/edit', '/api/v1/categories/c1', 'A categoria não carregou.'],
-    ['/transactions/new', '/api/v1/accounts', 'O formulário não carregou.'],
   ])('keeps the arrow back on %s when the form does not load', async (url, asked, said) => {
     await open(url);
     (await request(asked)).flush(null, { status: 500, statusText: 'Error' });
@@ -394,18 +388,9 @@ describe('the top of the pages', () => {
   it.each<[string, Type<unknown>, object]>([
     ['/accounts/new', AccountFormPage, { name: 'Wallet', type: 'CASH' }],
     ['/categories/new', CategoryFormPage, { name: 'Pets', type: 'EXPENSE', icon: 'pets' }],
-    [
-      '/transactions/new',
-      TransactionFormPage,
-      { accountId: 'a1', categoryId: 'c1', description: 'Food', amount: '10' },
-    ],
   ])('does not leave the form at %s while it saves', async (url, page, values) => {
     await open(url);
     await vi.waitFor(() => expect(back()).not.toBeNull());
-    if (page === TransactionFormPage) {
-      (await request('/api/v1/accounts')).flush([]);
-      (await request('/api/v1/categories')).flush([]);
-    }
     await vi.waitFor(() => expect(find('main form')).not.toBeNull());
     const form: FormGroup = (
       fixture.debugElement.query(By.directive(page)).componentInstance as { form: FormGroup }
@@ -420,7 +405,7 @@ describe('the top of the pages', () => {
 
     // A save that fails leaves the person free to go.
     api
-      .expectOne((asked) => asked.method === 'POST')
+      .expectOne((asked) => asked.method !== 'GET')
       .flush(null, { status: 500, statusText: 'Error' });
     await fixture.whenStable();
     expect(back().disabled).toBe(false);

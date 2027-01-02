@@ -1,10 +1,10 @@
 <app-brand />
 
 <!-- Gold in the dark theme, as whatever writes an entry. -->
-<a mat-flat-button class="anota add" routerLink="/transactions/new">
+<button mat-flat-button type="button" class="anota add" aria-haspopup="dialog" (click)="write()">
   <app-icon matButtonIcon name="add" [size]="20" />
   Anotar
-</a>
+</button>
 
 <nav aria-label="Principal">
   <a

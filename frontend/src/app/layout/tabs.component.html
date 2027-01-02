@@ -10,23 +10,10 @@
     <span>Resumo</span>
   </a>
   <!-- Only a drawing, so it is named. -->
-  <a
-    class="add"
-    routerLink="/transactions/new"
-    routerLinkActive
-    #adding="routerLinkActive"
-    ariaCurrentWhenActive="page"
-    aria-label="Anotar"
-  >
+  <button class="add" type="button" aria-haspopup="dialog" aria-label="Anotar" (click)="write()">
     <app-icon name="pencil" [size]="27" />
-  </a>
-  <!-- Under its address is also the one of a new transaction, which is of the button before. -->
-  <a
-    class="tab"
-    routerLink="/transactions"
-    routerLinkActive
-    [ariaCurrentWhenActive]="adding.isActive ? undefined : 'page'"
-  >
+  </button>
+  <a class="tab" routerLink="/transactions" routerLinkActive ariaCurrentWhenActive="page">
     <app-icon name="transactions" [size]="20" />
     <span>Extrato</span>
   </a>

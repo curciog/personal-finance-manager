@@ -1,0 +1,8 @@
+@use '../../shared/bones';
+
+.sheet {
+  padding: 8px 20px;
+  border-radius: var(--app-card-radius);
+  background: var(--folha);
+  box-shadow: var(--sombra);
+}

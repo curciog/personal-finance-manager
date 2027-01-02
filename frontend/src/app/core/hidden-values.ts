@@ -17,6 +17,12 @@ export class HiddenValues {
   private readonly state = signal(kept());
   readonly hidden = this.state.asReadonly();
 
+  // What was typed, as a notice may say it back: without its amounts while hidden. The numbers of a
+  // date, like 15/01, stay.
+  redact(typed: string): string {
+    return this.hidden() ? typed.replace(/(?<![\d/])\d+(?:[.,]\d+)*(?![\d/])/g, '••••') : typed;
+  }
+
   toggle(): void {
     this.state.update((hidden) => !hidden);
     try {

@@ -1,4 +1,4 @@
-import { DecimalPipe, formatDate } from '@angular/common';
+import { DecimalPipe } from '@angular/common';
 import { Component, DestroyRef, inject, LOCALE_ID, signal } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
@@ -6,8 +6,8 @@ import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 import { catchError, combineLatest, Observable, of, startWith, Subscription } from 'rxjs';
-import { CategoryIconComponent } from '../../shared/category-icon.component';
-import { today } from '../../shared/today';
+import { CategoryIconComponent, categoryLook } from '../../shared/category-icon.component';
+import { shortDay, today } from '../../shared/today';
 import { Account, AccountService } from '../accounts/account.service';
 import { Category, CategoryService } from '../categories/category.service';
 import { Transaction, TransactionService } from '../transactions/transaction.service';
@@ -47,7 +47,7 @@ export class RecentTransactionsCard {
 
   constructor() {
     inject(DestroyRef).onDestroy(() => this.request?.unsubscribe());
-    // As on the stone: a transaction can be saved after its form is left.
+    // As on the stone: a transaction can be saved after the place that sent it is left.
     this.accountService.balancesChanged.pipe(takeUntilDestroyed()).subscribe(() => this.load());
     this.load();
   }
@@ -56,8 +56,6 @@ export class RecentTransactionsCard {
     this.request?.unsubscribe();
     this.status.set('loading');
     const now = today();
-    const [year, month, day] = now.split('-').map(Number);
-    const yesterday = formatDate(new Date(year, month - 1, day - 1), 'yyyy-MM-dd', 'en-US');
 
     // A list that may be missing: empty until it arrives, and if it fails.
     const optional = <T>(list: Observable<T[]>) =>
@@ -78,24 +76,11 @@ export class RecentTransactionsCard {
         const names = new Map(accounts.map(({ id, name }) => [id, name]));
         this.rows.set(
           page.items.map((transaction) => {
-            const look = looks.get(transaction.categoryId);
-            const date = transaction.transactionDate;
             return {
               ...transaction,
-              // Without the category, the drawing of Outros, or of Receita, in the gray of Outros.
-              category: {
-                type: transaction.type,
-                icon: look?.icon ?? '',
-                color: look?.color ?? '#757575',
-              },
+              category: categoryLook(transaction.type, looks.get(transaction.categoryId)),
               account: names.get(transaction.accountId),
-              day:
-                date === now
-                  ? 'Hoje'
-                  : date === yesterday
-                    ? 'Ontem'
-                    : // Like "qua, 13 jan": without the dots the locale puts after each.
-                      formatDate(date, 'EEE, d MMM', this.locale).replaceAll('.', ''),
+              day: shortDay(transaction.transactionDate, now, this.locale),
             };
           }),
         );

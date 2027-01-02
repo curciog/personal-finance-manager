@@ -1,0 +1,23 @@
+// The .caixa of the Lazuri kit.
+:host {
+  display: block;
+  padding: 24px;
+}
+
+.top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 16px;
+
+  button {
+    margin: -8px -8px -8px 0;
+  }
+}
+
+h2 {
+  margin: 0;
+  font: 700 24px/30px var(--titulo);
+  letter-spacing: -0.015em;
+}

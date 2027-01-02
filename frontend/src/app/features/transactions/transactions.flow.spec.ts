@@ -6,17 +6,14 @@ import {
   TestRequest,
 } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { MatSnackBar } from '@angular/material/snack-bar';
-import { By } from '@angular/platform-browser';
 import { provideRouter, Router } from '@angular/router';
 import { App } from '../../app';
 import { routes } from '../../app.routes';
 import { authInterceptor } from '../../core/http/auth.interceptor';
 import { fakeScreen } from '../../shared/screen.fake';
-import { TransactionFormPage } from './transaction-form.page';
 
-// The whole app, going from the list to the form and back.
-describe('going from the transaction list to the form and back', () => {
+// The whole app, on the list of transactions and what opens over it.
+describe('the transaction list in the app', () => {
   let fixture: ComponentFixture<App>;
   let api: HttpTestingController;
   let location: Location;
@@ -50,10 +47,14 @@ describe('going from the transaction list to the form and back', () => {
     transactionDate: '2026-12-24',
     notes: null,
   };
-  const filtered = '/transactions?accountId=a1&type=EXPENSE&page=2';
-  const askedForFiltered = { accountId: 'a1', type: 'EXPENSE', page: '1', size: '20' };
+  const november = '/transactions?month=2026-11&type=EXPENSE&q=lun';
+  const days = (from: string, to: string) => ({ from, to, page: '0', size: '100' });
+  const askedForNovember = days('2026-11-01', '2026-11-30');
+  const askedForDecember = days('2026-12-01', '2026-12-31');
 
   beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(2026, 11, 15));
     screen = fakeScreen();
     TestBed.configureTestingModule({
       providers: [
@@ -68,6 +69,7 @@ describe('going from the transaction list to the form and back', () => {
   });
 
   afterEach(() => {
+    vi.useRealTimers();
     // A failed check must not leave the test module behind for the next test.
     try {
       api.verify();
@@ -78,31 +80,20 @@ describe('going from the transaction list to the form and back', () => {
 
   // Waits, because the router loads the pages before they ask for anything.
   const request = (url: string): Promise<TestRequest> => vi.waitFor(() => api.expectOne(url));
-  // The accounts and the categories, which the list and the form ask for to name things.
+  // The accounts and the categories, which name things.
   const receiveNames = async (): Promise<void> => {
     (await request('/api/v1/accounts')).flush([wallet]);
     (await request('/api/v1/categories')).flush([food]);
   };
   // Answers the list, and tells what it asked for.
-  const receiveList = async (
-    items: object[] = [lunch],
-    totalElements = 45,
-  ): Promise<Record<string, string>> => {
+  const receiveList = async (items: object[] = [lunch]): Promise<Record<string, string>> => {
     const list = await vi.waitFor(() =>
       api.expectOne((r) => r.method === 'GET' && r.url === '/api/v1/transactions'),
     );
-    list.flush({ items, page: 0, size: 20, totalElements, totalPages: 3 });
+    list.flush({ items, page: 0, size: 100, totalElements: items.length, totalPages: 1 });
     await fixture.whenStable();
     return Object.fromEntries(new URL(list.request.urlWithParams, 'http://localhost').searchParams);
   };
-  const receiveForm = async (edited: boolean): Promise<void> => {
-    await receiveNames();
-    if (edited) {
-      (await request('/api/v1/transactions/t1')).flush(lunch);
-    }
-    await fixture.whenStable();
-  };
-
   const open = async (url: string): Promise<void> => {
     location.go(url);
     fixture = TestBed.createComponent(App);
@@ -110,7 +101,7 @@ describe('going from the transaction list to the form and back', () => {
     (await request('/api/v1/auth/refresh')).flush({ accessToken: 'token' });
     (await request('/api/v1/users/me')).flush({ id: '1', name: 'Ana', email: 'ana@example.com' });
   };
-  const openList = async (url = filtered): Promise<void> => {
+  const openList = async (url = november): Promise<void> => {
     await open(url);
     await receiveNames();
     await receiveList();
@@ -127,251 +118,204 @@ describe('going from the transaction list to the form and back', () => {
     });
     found.click();
   };
-  const inPage = (label: string): Promise<void> => {
-    const element = [...fixture.nativeElement.querySelectorAll('.content a, .content button')].find(
-      (item: HTMLElement) => item.textContent!.trim() === label,
-    ) as HTMLElement;
-    element.click();
-    return Promise.resolve();
-  };
-  // A computer has a button for it, and a phone takes a touch on the row.
-  const edit = async (table: boolean): Promise<void> => {
-    if (table) {
-      await inPage('Editar');
-    } else {
-      fixture.nativeElement.querySelector('.content li a').click();
-    }
-  };
   const menu = (): Promise<void> => click('Lançamentos', 'app-sidebar');
-  const fillNew = (): void => {
-    const page: TransactionFormPage = fixture.debugElement.query(
-      By.directive(TransactionFormPage),
-    ).componentInstance;
-    page.form.patchValue({
-      accountId: 'a1',
-      categoryId: 'c1',
-      description: 'Dinner',
-      amount: '20',
-    });
-  };
-
-  it.each([
-    ['a computer', 1280, true],
-    ['a phone', 390, false],
-  ])('keeps the filters and the page after saving an edit on %s', async (_, width, table) => {
-    screen.resize(width);
-    await openList();
-    expect(fixture.nativeElement.querySelector('.content table') !== null).toBe(table);
-    await edit(table);
-    await receiveForm(true);
-
-    await inPage('Salvar');
-    (await request('/api/v1/transactions/t1')).flush(lunch);
+  const row = (): HTMLButtonElement => fixture.nativeElement.querySelector('.content li .row');
+  const openSheet = async (part = '.name'): Promise<void> => {
+    fixture.nativeElement.querySelector(`.content li ${part}`).click();
     await receiveNames();
+    await receiveList([]);
+  };
+  // A click of the test, like a tap on an iPhone, leaves the row without the focus.
+  const onTheRow = (): Promise<void> =>
+    vi.waitFor(() => {
+      expect(document.querySelector('app-entry-sheet')).toBeNull();
+      expect(document.activeElement).toBe(row());
+    });
 
-    expect(await receiveList()).toEqual(askedForFiltered);
-    expect(location.path()).toBe(filtered);
-  });
-
-  it.each(['.name', '.value', '.details span'])(
-    'opens the form from a touch on the %s of a row, on a phone',
+  it.each(['.name', '.value', '.account'])(
+    'opens the sheet from a touch on the %s of a row, and "back" closes it over the same list',
     async (part) => {
       screen.resize(390);
       await openList();
 
-      fixture.nativeElement.querySelector(`.content li ${part}`).click();
-      await receiveForm(true);
+      await openSheet(part);
+      expect(document.querySelector('app-entry-sheet h2')!.textContent).toContain('Lunch');
 
-      expect(location.path()).toBe(form);
+      location.back();
+
+      await onTheRow();
+      expect(location.path()).toBe(november);
     },
   );
 
-  it('deletes from the form of a phone and returns to the filtered page', async () => {
-    await openFormOnPhone();
-
-    await deleteLunch();
-    await receiveNames();
-
-    expect(await receiveList()).toEqual(askedForFiltered);
-    expect(location.path()).toBe(filtered);
-  });
-
-  it('stays on the form of a phone when the deletion fails, and can try again', async () => {
-    await openFormOnPhone();
-    const notice = vi.spyOn(TestBed.inject(MatSnackBar), 'open');
-
-    (await askToDelete()).flush(null, { status: 500, statusText: 'Error' });
-    await fixture.whenStable();
-    expect(notice).toHaveBeenCalledWith('O lançamento não foi excluído. Tente de novo.', 'Fechar', {
-      duration: 5000,
-    });
-    expect(location.path()).toBe(form);
-
-    await deleteLunch();
-    await receiveNames();
-    expect(await receiveList()).toEqual(askedForFiltered);
-    expect(location.path()).toBe(filtered);
-  });
-
-  it('goes back a page after a phone deletes the only transaction of one', async () => {
-    await openFormOnPhone();
-
-    await deleteLunch();
-    await receiveNames();
-
-    // The page the form was opened from has nothing left, so the one before it is asked for.
-    expect(await receiveList([], 20)).toEqual(askedForFiltered);
-    expect(await receiveList([lunch], 20)).toEqual({ ...askedForFiltered, page: '0' });
-    expect(location.path()).toBe('/transactions?accountId=a1&type=EXPENSE');
-  });
-
-  it('keeps the filters when a phone deletes the only transaction they find', async () => {
-    await openFormOnPhone('/transactions?type=EXPENSE');
-
-    await deleteLunch();
-    await receiveNames();
-    expect(await receiveList([], 0)).toEqual({ type: 'EXPENSE', page: '0', size: '20' });
-
-    expect(fixture.nativeElement.textContent).toContain('Nenhum lançamento com esses filtros.');
-    expect(location.path()).toBe('/transactions?type=EXPENSE');
-  });
-
-  it.each([
-    ['Editar', true],
-    ['Novo lançamento', false],
-  ])('keeps the filters and the page on Cancel, after %s', async (link, edited) => {
-    await openList();
-    await inPage(link);
-    await receiveForm(edited);
-
-    await inPage('Cancelar');
-    await receiveNames();
-
-    expect(await receiveList()).toEqual(askedForFiltered);
-    expect(location.path()).toBe(filtered);
-  });
-
-  it('opens the list without filters after saving a new transaction', async () => {
-    await openList();
-    await inPage('Novo lançamento');
-    await receiveForm(false);
-    fillNew();
-
-    await inPage('Salvar');
-    (await request('/api/v1/transactions')).flush({ ...lunch, id: 't2' });
-    await receiveNames();
-
-    expect(await receiveList()).toEqual({ page: '0', size: '20' });
-    expect(location.path()).toBe('/transactions');
-  });
-
-  it('still knows the list after the edit form is reloaded', async () => {
-    await open('/transactions/t1/edit?accountId=a1&type=EXPENSE&page=2');
-    await receiveForm(true);
-
-    await inPage('Cancelar');
-    await receiveNames();
-
-    expect(await receiveList()).toEqual(askedForFiltered);
-    expect(location.path()).toBe(filtered);
-  });
-
-  it('keeps the filters on the way back from a transaction that is gone', async () => {
-    await open('/transactions/t9/edit?page=2');
-    await receiveNames();
-    (await request('/api/v1/transactions/t9')).flush(null, {
-      status: 404,
-      statusText: 'Not Found',
-    });
-    await fixture.whenStable();
-
-    await inPage('Voltar para os lançamentos');
-    await receiveNames();
-
-    expect(await receiveList()).toEqual({ page: '1', size: '20' });
-    expect(location.path()).toBe('/transactions?page=2');
-  });
-
-  // Excluir, on the row or on the form, and then on the confirmation. Gives back what it sends.
-  const askToDelete = async (): Promise<TestRequest> => {
-    await inPage('Excluir');
-    // The buttons of the dialog answer only once it is drawn.
-    await fixture.whenStable();
-    await click('Excluir', 'mat-dialog-container');
-    const deletion = await request('/api/v1/transactions/t1');
-    expect(deletion.request.method).toBe('DELETE');
-    return deletion;
-  };
-  // Deletes the only transaction on screen, which leaves the page where it was.
-  const deleteLunch = async (): Promise<void> => (await askToDelete()).flush(null);
-  // On a phone, from the list to the form of its transaction.
-  const openFormOnPhone = async (url = filtered): Promise<void> => {
+  it('gives the focus back to the row after "Salvar", also when the reload moves it', async () => {
     screen.resize(390);
-    await openList(url);
-    await edit(false);
-    await receiveForm(true);
-  };
-  const form = '/transactions/t1/edit?accountId=a1&type=EXPENSE&page=2';
-
-  it.each([
-    ['a computer', 1280, 'app-sidebar'],
-    ['a phone', 390, 'app-tabs'],
-  ])('saves what "Anotar" opens on %s', async (_, width, menuOf) => {
-    screen.resize(width);
-    await openList('/transactions');
-
-    await click('Anotar', menuOf);
-    await receiveForm(false);
-    expect(location.path()).toBe('/transactions/new');
-    fillNew();
-    await inPage('Salvar');
-    (await request('/api/v1/transactions')).flush({ ...lunch, id: 't2' });
-    // Only the list asks for the accounts: afterEach fails if a menu did too.
-    await receiveNames();
-    await receiveList();
-
-    expect(location.path()).toBe('/transactions');
-  });
-
-  it('opens the clean list from the menu, on the filtered list', async () => {
     await openList();
-
-    await menu();
-
-    expect(await receiveList()).toEqual({ page: '0', size: '20' });
-    expect(location.path()).toBe('/transactions');
-  });
-
-  it('opens the clean list from the menu, on the form', async () => {
-    await openList();
-    await inPage('Editar');
-    await receiveForm(true);
-
-    await menu();
-    await receiveNames();
-
-    expect(await receiveList()).toEqual({ page: '0', size: '20' });
-    expect(location.path()).toBe('/transactions');
-  });
-
-  it.each([
-    ['on the clean list', '/transactions'],
-    ['on its second page', '/transactions?page=2'],
-  ])('drops what was typed and not applied when the menu is clicked %s', async (_, url) => {
-    await openList(url);
-    const from: HTMLInputElement = fixture.nativeElement.querySelector(
-      'input[formControlName=from]',
-    );
-    from.value = '2026-01-01';
-    from.dispatchEvent(new Event('input'));
-
-    await menu();
-    if (url !== '/transactions') {
-      await receiveList();
-    }
+    await openSheet();
+    const key = document.querySelector<HTMLElement>('app-entry-sheet .keys button')!;
+    key.click();
     await fixture.whenStable();
 
-    expect(from.value).toBe('');
+    document.querySelector<HTMLElement>('app-entry-sheet .bottom button')!.click();
+    const moved = { ...lunch, amount: 105.01, transactionDate: '2026-11-03' };
+    (await request('/api/v1/transactions/t1')).flush(moved);
+    await onTheRow();
+    const before = row();
+    await receiveList([moved]);
+
+    // Drawn anew, under its new day.
+    expect(row()).not.toBe(before);
+    await onTheRow();
+    expect(location.path()).toBe(november);
+  });
+
+  it('closes the confirmation along with the sheet on "back", and deletes nothing', async () => {
+    screen.resize(390);
+    await open(november);
+    // Archived, which is what is asked about.
+    (await request('/api/v1/accounts')).flush([{ ...wallet, active: false }]);
+    (await request('/api/v1/categories')).flush([food]);
+    await receiveList();
+    await openSheet();
+    document.querySelector<HTMLElement>('app-entry-sheet .remove')!.click();
+    await vi.waitFor(() =>
+      expect(document.querySelector('app-delete-transaction-dialog')).not.toBeNull(),
+    );
+
+    location.back();
+
+    await vi.waitFor(() => expect(document.querySelector('mat-dialog-container')).toBeNull());
+    await vi.waitFor(() => expect(document.activeElement).toBe(row()));
+    expect(location.path()).toBe(november);
+  });
+
+  // Old links to the form, which is gone.
+  it.each([
+    ['a computer', 1280],
+    ['a phone', 390],
+  ])('opens the list of the same month at the address of the old form, on %s', async (_, width) => {
+    screen.resize(width);
+    await open('/transactions/t9/edit?month=2026-11&type=EXPENSE&q=lun');
+    await receiveNames();
+
+    expect(await receiveList()).toEqual(askedForNovember);
+    expect(location.path()).toBe(november);
+  });
+
+  it.each([
+    ['a computer', 1280, true],
+    ['a phone', 390, false],
+  ])(
+    'brings back the search with the back button of the browser, on %s',
+    async (_, width, table) => {
+      screen.resize(width);
+      await openList();
+      await TestBed.inject(Router).navigateByUrl('/accounts');
+      (await request('/api/v1/accounts')).flush([wallet]);
+
+      location.back();
+      await receiveNames();
+
+      expect(await receiveList()).toEqual(askedForNovember);
+      const found = (selector: string): HTMLElement =>
+        fixture.nativeElement.querySelector(selector);
+      expect((found('input[type=search]') as HTMLInputElement).value).toBe('lun');
+      expect(found('[aria-pressed=true]').textContent!.trim()).toBe('Saídas');
+      // The title of a phone leaves the current year out.
+      expect(found(table ? '.month' : 'h1').textContent!.trim()).toBe(
+        table ? 'Novembro 2026' : 'Novembro',
+      );
+      expect(location.path()).toBe(november);
+    },
+  );
+
+  // Open with the focus on its field, and then closed by Esc, which leaves it on the button of the menu.
+  const closePhraseWindow = async (): Promise<void> => {
+    await vi.waitFor(() =>
+      expect(document.activeElement?.closest('app-phrase-dialog input')).toBeTruthy(),
+    );
+    document.activeElement!.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Escape', keyCode: 27, bubbles: true }),
+    );
+    await vi.waitFor(() => {
+      expect(document.querySelector('app-phrase-dialog')).toBeNull();
+      expect(document.activeElement).toBe(document.querySelector('app-sidebar .add'));
+    });
+  };
+
+  // Answers all that is being asked for, and tells what it was.
+  const answerAll = (): string[] =>
+    api
+      .match(() => true)
+      .map((asked) => {
+        const { url } = asked.request;
+        const page = { items: [lunch], page: 0, size: 100, totalElements: 1, totalPages: 1 };
+        asked.flush(
+          url.endsWith('accounts') ? [wallet] : url.endsWith('categories') ? [food] : page,
+        );
+        return url;
+      });
+  // What the window asks for when it opens.
+  const windowAsks = ['/api/v1/accounts', '/api/v1/categories', '/api/v1/transactions'];
+
+  it('writes from the pencil over the list, which stays and shows the new row', async () => {
+    screen.resize(390);
+    await openList();
+
+    await click('Anotar', 'app-tabs');
+    await vi.waitFor(() => expect(document.querySelector('app-entry-sheet')).not.toBeNull());
+    expect(answerAll()).toEqual(windowAsks);
+    await fixture.whenStable();
+    await click('1', 'app-entry-sheet .keys');
+    await fixture.whenStable();
+    await click('Anotar', 'app-entry-sheet .bottom');
+    const post = await request('/api/v1/transactions');
+    expect(post.request.body).toMatchObject({ description: 'Food', amount: 0.01 });
+    post.flush({ ...lunch, id: 't2' });
+
+    await receiveList([lunch, { ...lunch, id: 't2' }]);
+    await vi.waitFor(() => expect(document.querySelector('app-entry-sheet')).toBeNull());
+    expect(location.path()).toBe(november);
+    expect(fixture.nativeElement.querySelectorAll('.content li.fresh').length).toBe(1);
+  });
+
+  // Old links, and the way back from the account form.
+  it.each(['/transactions/new', '/transactions/new?month=2026-11&type=EXPENSE'])(
+    'opens the list with "Anote numa frase" at %s, on a computer',
+    async (url) => {
+      await open(url);
+      await vi.waitFor(() =>
+        expect(document.querySelector('app-transactions-page')).not.toBeNull(),
+      );
+      // Those of the window and those of the list.
+      expect(answerAll().length).toBe(6);
+
+      await closePhraseWindow();
+      expect(location.path()).toBe(url.replace('/new', ''));
+    },
+  );
+
+  it('opens "Anote numa frase" over the list, without leaving it nor asking again', async () => {
+    await open(november);
+    await receiveNames();
+    await receiveList([]);
+
+    // The one of the empty month: the field above has a button of the same name.
+    fixture.nativeElement.querySelector('.content .nothing a').click();
+
+    await vi.waitFor(() => expect(document.querySelector('app-phrase-dialog')).not.toBeNull());
+    // Only those of the window: the list was not loaded again.
+    expect(answerAll()).toEqual(windowAsks);
+    await closePhraseWindow();
+    expect(location.path()).toBe(november);
+  });
+
+  it('opens the current month from the menu, on another one', async () => {
+    await openList();
+
+    await menu();
+
+    expect(await receiveList()).toEqual(askedForDecember);
     expect(location.path()).toBe('/transactions');
   });
 });

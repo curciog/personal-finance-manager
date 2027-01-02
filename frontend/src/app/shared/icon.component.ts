@@ -12,7 +12,11 @@ export type IconName =
   | 'drawer'
   | 'previous'
   | 'next'
-  | 'eye';
+  | 'search'
+  | 'close'
+  | 'eye'
+  | 'trash'
+  | 'note';
 
 // The drawings of the menu and the arrows, those of the prototype of the Lazuri kit. It has none for
 // the drawer and the way out: theirs are of the first kit, brought to the same grid of 24. They take
@@ -63,6 +67,9 @@ export type IconName =
             d="M9.75 3.75h-4.5a1.5 1.5 0 0 0-1.5 1.5v13.5a1.5 1.5 0 0 0 1.5 1.5h4.5M15.75 7.5l4.5 4.5-4.5 4.5M20.25 12H9.75"
           />
         }
+        @case ('close') {
+          <svg:path d="M6 6l12 12M18 6 6 18" />
+        }
         @case ('drawer') {
           <svg:rect x="3" y="4.5" width="18" height="15" rx="2.25" />
           <svg:path d="M9.75 4.5v15" />
@@ -73,6 +80,15 @@ export type IconName =
         }
         @case ('next') {
           <svg:path d="M9.5 5.5 16 12l-6.5 6.5" />
+        }
+        @case ('search') {
+          <svg:path d="M10.5 4a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13zM15.5 15.5 20 20" />
+        }
+        @case ('trash') {
+          <svg:path d="M5 7h14M10 7V4.5h4V7M7 7l1 12.5h8L17 7" />
+        }
+        @case ('note') {
+          <svg:path d="M6 3.5h8.5L19 8v12.5H6zM14.5 3.5V8H19M9 12.5h7M9 16h5" />
         }
         @case ('eye') {
           <svg:path
@@ -91,6 +107,7 @@ export type IconName =
 })
 export class IconComponent {
   readonly name = input.required<IconName>();
-  // 16 on a computer, 20 on a phone and on the menu, 27 on the button of the tabs.
-  readonly size = input<16 | 20 | 27>(16);
+  // 16 on a computer, 18 on the trash can of a row, 20 on a phone and on the menu, 27 on the button
+  // of the tabs.
+  readonly size = input<16 | 18 | 20 | 27>(16);
 }

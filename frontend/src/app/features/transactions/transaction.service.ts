@@ -1,6 +1,6 @@
 import { HttpClient } from '@angular/common/http';
-import { inject, Injectable } from '@angular/core';
-import { Observable } from 'rxjs';
+import { inject, Injectable, signal } from '@angular/core';
+import { forkJoin, map, Observable, of, switchMap } from 'rxjs';
 import { AccountService } from '../accounts/account.service';
 import { CategoryType } from '../categories/category.service';
 
@@ -31,15 +31,14 @@ export interface PageResponse<T> {
   totalPages: number;
 }
 
-// An empty filter is one left out, null or ''.
+// Days like 2026-12-24, both included. One left out does not limit that side.
 export interface TransactionFilters {
-  // Days like 2026-12-24, both included.
-  from?: string | null;
-  to?: string | null;
-  accountId?: string | null;
-  categoryId?: string | null;
-  type?: CategoryType | '' | null;
+  from?: string;
+  to?: string;
 }
+
+// The most the API gives at once.
+const MAX_PAGE_SIZE = 100;
 
 // Copies field by field because a whole Transaction is also accepted as TransactionData, and its
 // id and type would go along.
@@ -48,10 +47,56 @@ function requestBody(data: TransactionData): TransactionData {
   return { accountId, categoryId, description, amount, transactionDate, notes };
 }
 
+export interface Unrestored {
+  userId: string | undefined;
+  data: TransactionData;
+  // Why the last try failed, if one did.
+  reason?: string;
+  sending: boolean;
+}
+
+// A transaction with corrections of its fields still to be saved, in the order they were made.
+export interface Correction {
+  // As the API last had it.
+  saved: Transaction;
+  changes: Partial<TransactionData>[];
+  // Set once the server did not take them: what was written in the ones that wait to be sent again.
+  unsaved?: string[];
+  // While they are on their way again.
+  sending?: boolean;
+}
+
 @Injectable({ providedIn: 'root' })
 export class TransactionService {
   private readonly http = inject(HttpClient);
   private readonly accounts = inject(AccountService);
+  // The id of the one just written from a phrase, until the list shows it.
+  readonly written = signal<string | null>(null);
+  // What was left unfinished, for the next time: in the sheet of a phone, or in the window of a
+  // computer left to add an account. Gone on signing out, and whose it is goes with it, as a session
+  // may also end by itself.
+  readonly draft = signal<{
+    userId: string | undefined;
+    // Of the window of a computer.
+    text?: string;
+    // Of the sheet of a phone.
+    cents?: number;
+    income?: boolean;
+    description?: string;
+    notes?: string;
+    // None for today.
+    date?: string;
+    categoryId?: string | null;
+    accountId?: string | null;
+  } | null>(null);
+
+  // What was corrected in the table and is not saved yet, by transaction. Here, and not in the page,
+  // for what the server did not take to be there still on coming back to it.
+  readonly corrections = signal<ReadonlyMap<string, Correction>>(new Map());
+
+  // Deleted ones that "Desfazer" has yet to write again, which exist nowhere but here. Kept through
+  // a sign-out, and shown to nobody else.
+  readonly unrestored = signal<readonly Unrestored[]>([]);
 
   // Newest first. The API accepts a size from 1 to 100.
   list(
@@ -59,14 +104,23 @@ export class TransactionService {
     size: number,
     filters: TransactionFilters = {},
   ): Observable<PageResponse<Transaction>> {
-    const filled = Object.entries(filters).filter(([, value]) => value);
     return this.http.get<PageResponse<Transaction>>('/api/v1/transactions', {
-      params: { ...Object.fromEntries(filled), page, size },
+      params: { ...filters, page, size },
     });
   }
 
-  get(id: string): Observable<Transaction> {
-    return this.http.get<Transaction>(`/api/v1/transactions/${id}`);
+  // All that the filters find, newest first: the first page says how many others to ask for.
+  listAll(filters: TransactionFilters): Observable<Transaction[]> {
+    const page = (index: number) => this.list(index, MAX_PAGE_SIZE, filters);
+    return page(0).pipe(
+      switchMap((first) => {
+        const others = Array.from({ length: first.totalPages - 1 }, (_, i) => page(i + 1));
+        // forkJoin of nothing would answer nothing.
+        return (others.length > 0 ? forkJoin(others) : of([])).pipe(
+          map((rest) => [first, ...rest].flatMap(({ items }) => items)),
+        );
+      }),
+    );
   }
 
   create(data: TransactionData): Observable<Transaction> {
@@ -75,9 +129,11 @@ export class TransactionService {
     );
   }
 
-  update(id: string, data: TransactionData): Observable<Transaction> {
+  // `by` is who already shows the change, and need not load it again.
+  update(id: string, data: TransactionData, by?: object): Observable<Transaction> {
     return this.accounts.announcingBalanceChange(
       this.http.put<Transaction>(`/api/v1/transactions/${id}`, requestBody(data)),
+      by,
     );
   }
 

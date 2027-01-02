@@ -1,49 +1,184 @@
-@use '../../shared/item-list';
+@use '@angular/material' as mat;
 
+// Beside the title, leaving the button to add at the other end.
+.months {
+  display: flex;
+  align-items: center;
+  margin-right: auto;
+}
+
+// The top of a phone, as drawn: the month, and the arrows at the other end.
+.month-top {
+  display: flex;
+  align-items: center;
+  padding: calc(16px + env(safe-area-inset-top)) 0 12px;
+  --mat-icon-button-icon-color: var(--tinta);
+
+  h1 {
+    flex: 1;
+    margin: 0;
+    font-family: var(--titulo);
+    font-size: 1.875rem;
+    font-weight: 700;
+    line-height: 1.2;
+    letter-spacing: -0.015em;
+  }
+
+  button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+}
+
+// Wide enough for the longest name, so the buttons stay put from one month to the next.
+.month {
+  min-width: 10em;
+  font: var(--mat-sys-title-medium);
+  text-align: center;
+}
+
+// The chips and the search of the Lazuri kit, one at each end.
 .filters {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
+  justify-content: space-between;
   gap: 12px;
   margin-bottom: var(--app-section-gap);
+}
 
-  mat-form-field {
-    flex: 1 1 150px;
-    max-width: 200px;
+.chips {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 15px;
+  background: color-mix(in srgb, var(--tinta) 6%, transparent);
+}
+
+.chip {
+  height: 38px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--tinta-2);
+  font: inherit;
+  font-weight: 500;
+  cursor: pointer;
+
+  &:hover {
+    color: var(--tinta);
+  }
+
+  // As the screen being shown, in the menu.
+  &[aria-pressed='true'] {
+    background: var(--item-aberto);
+    box-shadow: var(--item-aberto-sombra);
+    color: var(--item-aberto-texto);
+    font-weight: 600;
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--azul);
+    outline-offset: 1px;
   }
 }
 
-.buttons {
-  display: flex;
-  gap: 8px;
+.search {
+  flex: 0 1 280px;
+
+  app-icon {
+    margin: 0 8px 0 12px;
+  }
+
+  @media (max-width: 768px) {
+    flex-basis: 100%;
+  }
 }
 
-// Close to the filters it is about, inside the space that follows them.
-.error {
-  margin: -20px 0 var(--app-section-gap);
-  color: var(--mat-sys-error);
+.totals {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 32px;
+  margin: 0;
+
+  dt {
+    color: var(--tinta-2);
+    font-size: 0.8125rem;
+  }
+
+  dd {
+    margin: 0;
+    font-family: var(--titulo);
+    font-size: 1.25rem;
+    font-weight: 700;
+  }
+
+  .over dt,
+  .over dd {
+    color: var(--erro);
+  }
+
+  // A sheet with the two side by side, one below the other when large values do not fit.
+  @media (max-width: 768px) {
+    gap: 12px;
+    margin-bottom: 16px;
+    padding: 18px;
+    border-radius: var(--app-card-radius);
+    background: var(--folha);
+    box-shadow: var(--sombra);
+
+    > div {
+      flex: 1;
+    }
+  }
 }
 
-.message {
-  display: flex;
-  flex-direction: column;
+// Said where the rows would be, so that no screen is left blank.
+.nothing {
   align-items: center;
-  gap: 8px;
-  padding: 48px 16px;
+  gap: 16px;
+  padding: 56px 24px;
   text-align: center;
+
+  p {
+    margin: 0;
+    overflow-wrap: anywhere;
+  }
 }
 
-// The link takes the whole row, from one side of the screen to the other, to be an easy target.
-.items > li {
-  padding: 0;
+// A sheet for each day.
+.items {
+  margin: 0 0 18px;
+  padding: 4px 16px;
+  list-style: none;
+  border-radius: var(--app-card-radius);
+  background: var(--folha);
+  box-shadow: var(--sombra);
+}
+
+// The button takes the whole row, from one side of the sheet to the other, to be an easy target.
+.items > li + li {
+  border-top: 1px solid var(--linha);
 }
 
 .row {
-  display: block;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 58px;
+  width: calc(100% + 32px);
   margin: 0 -16px;
   padding: 8px 16px;
+  border: 0;
+  background: none;
   color: inherit;
-  text-decoration: none;
+  font: inherit;
+  font-size: 1rem;
+  text-align: left;
+  cursor: pointer;
 
   &:active {
     background: color-mix(in srgb, var(--tinta) 5%, transparent);
@@ -52,18 +187,50 @@
   &:focus-visible {
     outline: 2px solid var(--azul);
     outline-offset: -2px;
+    border-radius: 12px;
   }
 }
 
-// Above the rows of a day on a small screen, smaller than what it gathers.
-.day {
-  margin: 0;
-  padding: 16px 0 6px;
-  border-bottom: 1px solid var(--mat-sys-outline-variant);
-  color: var(--tinta-2);
-  font-size: 0.8125rem;
+// The description and, below it, the account.
+.what-and-where {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  overflow-wrap: anywhere;
+
+  .name {
+    font-weight: 600;
+  }
+
+  .account {
+    color: var(--tinta-2);
+    font-size: 0.8125rem;
+    line-height: 18px;
+  }
+}
+
+.value {
   font-weight: 600;
-  line-height: 18px;
+  white-space: nowrap;
+}
+
+// Above the cards of a day.
+.day {
+  margin: 0 4px 8px;
+  color: var(--tinta-2);
+  font-size: 0.875rem;
+  font-weight: 600;
+  line-height: 20px;
+}
+
+// Tells apart, on a phone, what is still to come from what happened.
+.part {
+  margin: 0 4px 12px;
+  font-family: var(--titulo);
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 24px;
 }
 
 // The table is as wide as the room for it, so that Edit and Delete are always in sight. Only an amount
@@ -74,8 +241,60 @@
   container-type: inline-size;
 }
 
-.actions {
-  white-space: nowrap;
+// Taller than the other tables, with the letters of the Lazuri kit: each row has the tile of its
+// category.
+table {
+  @include mat.table-overrides(
+    (
+      // The color of the sheet under it.
+      background-color: transparent,
+      header-headline-size: 13px,
+      row-item-container-height: 54px,
+      row-item-label-text-size: 15px,
+    )
+  );
+}
+
+mat-card + mat-card {
+  margin-top: 16px;
+}
+
+// The name of the sheet and, at the other end, what is said about it.
+.sheet-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 12px;
+  margin-bottom: 8px;
+  color: var(--tinta-2);
+
+  h2 {
+    margin: 0;
+    color: var(--tinta);
+    font-family: var(--titulo);
+    font-size: 18px;
+    font-weight: 700;
+    line-height: 24px;
+  }
+}
+
+// The tile and the description, which alone is cut short.
+.what {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-weight: 600;
+
+  .named {
+    flex: 1;
+    min-width: 0;
+  }
+}
+
+.date,
+.quiet {
+  color: var(--tinta-2);
 }
 
 .date,
@@ -84,6 +303,7 @@
 }
 
 .number {
+  font-weight: 600;
   text-align: right;
 }
 
@@ -91,4 +311,14 @@
 // these are cut shorter too, or they would push the actions out.
 .name-cell {
   max-width: clamp(5em, 50cqi - 260px, 12em);
+}
+
+// The row just written from a phrase. A color, and not a movement, which some ask to be spared.
+.mat-mdc-row > .mat-mdc-cell {
+  transition: background-color 0.6s;
+}
+
+li.fresh,
+.mat-mdc-row.fresh > .mat-mdc-cell {
+  background: var(--azul-claro);
 }

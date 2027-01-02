@@ -114,18 +114,15 @@ describe('ShellLayout', () => {
       expect(drawer().opened).toBe(false);
     });
 
-    it.each(['/', '/transactions', '/accounts', '/transactions/new'])(
-      'closes when "%s" is chosen',
-      async (address) => {
-        await openDrawer();
+    it.each(['/', '/transactions', '/accounts'])('closes when "%s" is chosen', async (address) => {
+      await openDrawer();
 
-        find(`app-sidebar a[href="${address}"]`)!.click();
-        await fixture.whenStable();
+      find(`app-sidebar a[href="${address}"]`)!.click();
+      await fixture.whenStable();
 
-        expect(drawer().opened).toBe(false);
-        await vi.waitFor(() => expect(TestBed.inject(Router).url).toBe(address));
-      },
-    );
+      expect(drawer().opened).toBe(false);
+      await vi.waitFor(() => expect(TestBed.inject(Router).url).toBe(address));
+    });
 
     it('closes when the screen already shown is chosen', async () => {
       await openDrawer('/accounts');
@@ -222,7 +219,7 @@ describe('ShellLayout', () => {
   it('draws on a phone larger icons, and only the pencil on "Anotar"', async () => {
     await open('/', 375);
 
-    expect(drawings('app-tabs a')).toEqual([
+    expect(drawings('app-tabs a, app-tabs button')).toEqual([
       ['Resumo', ['summary', '20px', '1.7']],
       ['', ['pencil', '27px', '1.7']],
       ['Extrato', ['transactions', '20px', '1.7']],
@@ -248,12 +245,11 @@ describe('ShellLayout', () => {
 
       expect([...find('app-sidebar')!.children].map((child) => child.tagName)).toEqual([
         'APP-BRAND',
-        'A',
+        'BUTTON',
         'NAV',
         'DIV',
       ]);
       expect(links()).toEqual([
-        ['Anotar', '/transactions/new'],
         ['Resumo', '/'],
         ['Lançamentos', '/transactions'],
         ['Ajustes', '/accounts'],
@@ -316,8 +312,8 @@ describe('ShellLayout', () => {
 
     it.each([
       ['/', 'Resumo'],
-      ['/transactions?type=EXPENSE&page=2', 'Lançamentos'],
-      ['/transactions?accountId=1', 'Lançamentos'],
+      ['/transactions?month=2026-11&type=EXPENSE', 'Lançamentos'],
+      ['/transactions?q=food', 'Lançamentos'],
       ['/transactions/new', 'Lançamentos'],
       // The three pages of Ajustes, and their forms.
       ['/accounts', 'Ajustes'],
@@ -334,14 +330,34 @@ describe('ShellLayout', () => {
       await vi.waitFor(() => expect(current()).toEqual([label]));
     });
 
-    it('opens a new transaction with "Anotar", and moves the mark', async () => {
-      await open('/accounts');
+    it.each([1280, 900])(
+      'opens "Anote numa frase" with "Anotar" over the page, and gives the focus back, at %s px',
+      async (width) => {
+        await open('/accounts', width);
+        menuButton()?.click();
+        await fixture.whenStable();
+        const button = find('app-sidebar .add')!;
+        const dialog = (): HTMLElement | null => document.querySelector('mat-dialog-container');
 
-      find('app-sidebar a[href="/transactions/new"]')!.click();
+        // Not focused first, as Safari leaves what is clicked.
+        button.click();
 
-      await vi.waitFor(() => expect(current()).toEqual(['Lançamentos']));
-      expect(TestBed.inject(Router).url).toBe('/transactions/new');
-    });
+        await vi.waitFor(() =>
+          expect(document.activeElement).toBe(dialog()?.querySelector('input')),
+        );
+        expect(dialog()!.textContent).toContain('Anote numa frase');
+        expect(TestBed.inject(Router).url).toBe('/accounts');
+
+        document.activeElement!.dispatchEvent(
+          new KeyboardEvent('keydown', { key: 'Escape', keyCode: 27, bubbles: true }),
+        );
+
+        await vi.waitFor(() => expect(dialog()).toBeNull());
+        await vi.waitFor(() => expect(document.activeElement).toBe(button));
+        // What the window asked for, cancelled with it.
+        api.match(() => true);
+      },
+    );
   });
 
   // jsdom lays nothing out, so what can be checked is the rule that keeps the page in its place.
@@ -364,9 +380,11 @@ describe('ShellLayout', () => {
       async (width) => {
         await open('/', width);
 
-        expect(all('app-tabs a').map((tab) => [label(tab), tab.getAttribute('href')])).toEqual([
+        expect(
+          all('app-tabs a, app-tabs button').map((tab) => [label(tab), tab.getAttribute('href')]),
+        ).toEqual([
           ['Resumo', '/'],
-          ['Anotar', '/transactions/new'],
+          ['Anotar', null],
           ['Extrato', '/transactions'],
         ]);
         expect(fixture.nativeElement.lastElementChild.tagName).toBe('APP-TABS');
@@ -380,16 +398,14 @@ describe('ShellLayout', () => {
       await open('/', 375);
 
       expect(find('mat-toolbar')).toBeNull();
-      // The way out is on the page of the profile.
-      expect(find('button')).toBeNull();
+      // The way out is on the page of the profile: the only button is that of the tabs.
+      expect(all('button').map((button) => button.getAttribute('aria-label'))).toEqual(['Anotar']);
     });
 
     it.each([
       ['/', 'Resumo'],
       ['/transactions', 'Extrato'],
-      ['/transactions?accountId=1&page=2', 'Extrato'],
-      ['/transactions/t1/edit', 'Extrato'],
-      ['/transactions/new', 'Anotar'],
+      ['/transactions?month=2026-11&q=food', 'Extrato'],
     ])('marks on %s only the tab "%s"', async (url, tab) => {
       await open(url, 375);
 
@@ -407,13 +423,23 @@ describe('ShellLayout', () => {
       },
     );
 
-    it('opens a new transaction with "Anotar", and moves the mark', async () => {
-      await open('/transactions', 375);
+    it('opens the sheet with the pencil over the page, and gives the focus back', async () => {
+      await open('/accounts', 375);
+      const pencil = find('app-tabs .add')!;
+      const sheet = (): Element | null => document.querySelector('app-entry-sheet');
 
-      find('app-tabs a[href="/transactions/new"]')!.click();
+      pencil.click();
+      await vi.waitFor(() => expect(document.activeElement?.closest('.entry-sheet')).toBeTruthy());
+      expect(TestBed.inject(Router).url).toBe('/accounts');
 
-      await vi.waitFor(() => expect(currentTabs()).toEqual(['Anotar']));
-      expect(TestBed.inject(Router).url).toBe('/transactions/new');
+      document.activeElement!.dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'Escape', keyCode: 27, bubbles: true }),
+      );
+
+      await vi.waitFor(() => expect(sheet()).toBeNull());
+      await vi.waitFor(() => expect(document.activeElement).toBe(pencil));
+      // What the sheet asked for, cancelled with it.
+      api.match(() => true);
     });
 
     it('takes an open drawer away with the window narrowed to a phone', async () => {

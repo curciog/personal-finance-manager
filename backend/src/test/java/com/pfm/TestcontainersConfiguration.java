@@ -10,6 +10,8 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 @TestConfiguration(proxyBeanMethods = false)
 public class TestcontainersConfiguration {
 
+    // "resource": Spring closes the container, which is a bean, along with the context
+    @SuppressWarnings("resource")
     @Bean
     @ServiceConnection
     PostgreSQLContainer postgresContainer() {

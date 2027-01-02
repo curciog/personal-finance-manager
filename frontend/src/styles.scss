@@ -115,6 +115,31 @@ html {
   );
 }
 
+// "Anote numa frase": the .caixa of the kit, over its .veu, which hides what is on the screen.
+.phrase-window {
+  @include mat.dialog-overrides(
+    (
+      container-color: var(--folha),
+      container-shape: 28px,
+    )
+  );
+}
+
+.phrase-backdrop {
+  background: var(--veu);
+  backdrop-filter: blur(7px);
+}
+
+// The sheet of a phone takes the whole screen.
+.entry-sheet {
+  @include mat.dialog-overrides(
+    (
+      container-color: var(--folha),
+      container-shape: 0,
+    )
+  );
+}
+
 // The notice at the bottom of the screen.
 html {
   @include mat.snack-bar-overrides(
@@ -162,12 +187,6 @@ html {
     @include mat.select-overrides(
       (
         trigger-text-size: max(16px, 1rem),
-      )
-    );
-    // The page size of a list, which the paginator writes smaller than the other fields.
-    @include mat.paginator-overrides(
-      (
-        select-trigger-text-size: max(16px, 1rem),
       )
     );
   }
@@ -291,6 +310,19 @@ body {
 // there are some.
 body:has(app-tabs) .mat-mdc-snack-bar-container {
   margin-bottom: calc(var(--app-tabs-height) + var(--app-tabs-overhang) + 8px);
+}
+
+// Over the sheet of a phone they go to the top, below its × and "Excluir": at the bottom one that
+// arrives with the sheet open would lie over "Salvar".
+body:has(app-entry-sheet) .mat-mdc-snack-bar-container {
+  position: fixed;
+  top: 64px;
+  right: 0;
+  left: 0;
+  // Material gives a phone the width of the screen, which with the margins, and out of the flow,
+  // would go past the edge. Its rule is the more specific one.
+  width: auto !important;
+  margin-bottom: 0;
 }
 
 // A field that the browser filled in. Each browser paints it with a color of its own, which may leave

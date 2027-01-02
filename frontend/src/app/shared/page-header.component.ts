@@ -1,6 +1,6 @@
 import { Component, input } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
-import { QueryParamsHandling, RouterLink, UrlTree } from '@angular/router';
+import { RouterLink, UrlTree } from '@angular/router';
 import { IconComponent } from './icon.component';
 import { SettingsTabsComponent } from './settings-tabs.component';
 import { injectSmallScreen } from './small-screen';
@@ -24,7 +24,6 @@ import { injectSmallScreen } from './small-screen';
           class="back"
           aria-label="Voltar"
           [routerLink]="address"
-          [queryParamsHandling]="backParams()"
           [disabled]="backDisabled()"
         >
           <app-icon name="previous" [size]="20" />
@@ -36,6 +35,8 @@ import { injectSmallScreen } from './small-screen';
           <p>{{ subtitle() }}</p>
         }
       </div>
+      <!-- Right after the title, such as the arrows of a month and its totals. -->
+      <ng-content select="[beside-title]" />
       <div class="actions">
         <ng-content />
       </div>
@@ -109,9 +110,8 @@ export class PageHeaderComponent {
   readonly heading = input.required<string>();
   // A line below the title.
   readonly subtitle = input('');
-  // The list a form goes back to, and what it takes of the address along.
+  // The list a form goes back to.
   readonly back = input<string | UrlTree>();
-  readonly backParams = input<QueryParamsHandling>('');
   readonly backDisabled = input(false);
   // For the three pages of Ajustes.
   readonly settingsTabs = input(false);

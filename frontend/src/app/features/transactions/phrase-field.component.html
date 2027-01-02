@@ -1,0 +1,116 @@
+<form [class.on-page]="!dialogRef" (submit)="save($event)">
+  <div class="field">
+    @if (!dialogRef) {
+      <app-icon name="pencil" [size]="20" />
+    }
+    <!-- Read only while it saves, so that the next one is not mixed with what is on its way. -->
+    <input
+      [attr.aria-label]="dialogRef ? 'O que foi, quanto e quando' : 'Anotar um lançamento'"
+      [placeholder]="(dialogRef ? '' : 'Anote numa frase: ') + 'mercado 87,40 ontem'"
+      autocomplete="off"
+      #box
+      [value]="text()"
+      [readOnly]="saving()"
+      (focus)="load()"
+      (input)="write(box.value)"
+    />
+    @if (!dialogRef) {
+      <ng-container [ngTemplateOutlet]="send" />
+    }
+  </div>
+
+  @if (failure()) {
+    <p class="notice failure" role="alert">{{ failure() }}</p>
+  }
+
+  @if (failed() && !quiet()) {
+    <p class="notice" role="alert">
+      Não deu para carregar suas contas e categorias.
+      <button mat-button type="button" (click)="load()">Tentar de novo</button>
+    </p>
+  }
+
+  <div class="tags" aria-live="polite">
+    @if (lists() && !quiet()) {
+      <span class="tag" [class.missing]="descriptionProblem()">
+        {{ descriptionProblem() || read().description }}
+      </span>
+
+      <span class="tag" [class.missing]="read().amount === null">
+        @if (read().amount === null) {
+          Falta o valor
+        } @else {
+          {{ read().type === 'INCOME' ? '+ ' : '' }}{{ read().amount | currency: 'BRL' }}
+        }
+      </span>
+
+      <mat-select
+        class="tag"
+        aria-label="Categoria"
+        placeholder="Falta a categoria"
+        panelWidth=""
+        [class.missing]="!categoryId()"
+        [value]="categoryId()"
+      >
+        @for (category of categoryOptions(); track category.id) {
+          <!-- Of the option, which also tells when the one already shown is chosen. -->
+          <mat-option
+            [value]="category.id"
+            (onSelectionChange)="$event.isUserInput && pickedCategory.set(category.id)"
+          >
+            {{ category.name }}
+          </mat-option>
+        }
+      </mat-select>
+
+      <span class="tag" [class.missing]="dateProblem()">{{ dateProblem() || day() }}</span>
+
+      <mat-select
+        class="tag"
+        aria-label="Conta"
+        placeholder="Falta a conta"
+        panelWidth=""
+        [class.missing]="!accountId()"
+        [value]="accountId()"
+      >
+        @for (account of accountOptions(); track account.id) {
+          <!-- Of the option, which also tells when the one already shown is chosen. -->
+          <mat-option
+            [value]="account.id"
+            (onSelectionChange)="$event.isUserInput && pickedAccount.set(account.id)"
+          >
+            {{ account.name }}
+          </mat-option>
+        }
+      </mat-select>
+    }
+  </div>
+
+  @if (lists() && accountOptions().length === 0 && !quiet()) {
+    <p class="notice">
+      Você não tem nenhuma conta em uso.
+      <!-- Comes back to the address that opens this window. -->
+      <a
+        mat-button
+        (click)="addAccount()"
+        routerLink="/accounts/new"
+        [queryParams]="{ returnTo: '/transactions/new' }"
+      >
+        Adicionar conta
+      </a>
+    </p>
+  }
+
+  @if (dialogRef) {
+    <div class="bottom">
+      <ng-container [ngTemplateOutlet]="send" />
+    </div>
+  }
+</form>
+
+<!-- Drawn inside the form, where the outlets are, so that it submits it. -->
+<ng-template #send>
+  <button mat-flat-button type="submit" class="anota" [disabled]="!ready()">
+    {{ saving() ? 'Anotando...' : 'Anotar' }}
+  </button>
+</ng-template>

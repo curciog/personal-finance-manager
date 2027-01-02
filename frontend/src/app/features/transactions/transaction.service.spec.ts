@@ -39,35 +39,55 @@ describe('TransactionService', () => {
     expect(sentParams()).toEqual({ page: '0', size: '20' });
   });
 
-  it('sends every filled filter', () => {
-    const filters = {
-      from: '2026-12-01',
-      to: '2026-12-31',
-      accountId: 'a1',
-      categoryId: 'c1',
-      type: 'EXPENSE' as const,
-    };
+  it('sends the days it is given', () => {
+    const days = { from: '2026-12-01', to: '2026-12-31' };
 
-    service.list(2, 10, filters).subscribe();
+    service.list(2, 10, days).subscribe();
 
-    expect(sentParams()).toEqual({ ...filters, page: '2', size: '10' });
+    expect(sentParams()).toEqual({ ...days, page: '2', size: '10' });
   });
 
-  it('leaves out the empty filters', () => {
-    service
-      .list(0, 20, { from: '2026-12-01', to: '', accountId: null, categoryId: undefined, type: '' })
-      .subscribe();
-
-    expect(sentParams()).toEqual({ from: '2026-12-01', page: '0', size: '20' });
-  });
-
-  it('gets one transaction by id', () => {
+  describe('all of a filter', () => {
+    const month = { from: '2026-12-01', to: '2026-12-31' };
     const received = vi.fn();
-    service.get('t1').subscribe(received);
+    const failed = vi.fn();
+    const pageUrl = (page: number) =>
+      `/api/v1/transactions?from=${month.from}&to=${month.to}&page=${page}&size=100`;
+    // Each row tells which page it came in.
+    const answer = (page: number, totalPages: number) =>
+      api.expectOne(pageUrl(page)).flush({ items: [{ ...saved, id: `t${page}` }], totalPages });
+    const ids = () => received.mock.lastCall![0].map(({ id }: Transaction) => id);
 
-    api.expectOne({ method: 'GET', url: '/api/v1/transactions/t1' }).flush(saved);
+    beforeEach(() => {
+      received.mockReset();
+      failed.mockReset();
+      service.listAll(month).subscribe({ next: received, error: failed });
+    });
 
-    expect(received).toHaveBeenCalledExactlyOnceWith(saved);
+    it('asks for the first page, and then for the others, keeping their order', () => {
+      answer(0, 3);
+      expect(received).not.toHaveBeenCalled();
+      // Answered out of order.
+      answer(2, 3);
+      answer(1, 3);
+
+      expect(ids()).toEqual(['t0', 't1', 't2']);
+    });
+
+    it.each([0, 1])('asks for nothing else when there are %s pages', (totalPages) => {
+      answer(0, totalPages);
+
+      expect(ids()).toEqual(['t0']);
+    });
+
+    it('fails as a whole when one page fails', () => {
+      answer(0, 2);
+
+      api.expectOne(pageUrl(1)).flush(null, { status: 500, statusText: 'Server Error' });
+
+      expect(failed).toHaveBeenCalledOnce();
+      expect(received).not.toHaveBeenCalled();
+    });
   });
 
   it('creates a transaction', () => {

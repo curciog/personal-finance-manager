@@ -1,0 +1,142 @@
+@use '@angular/material' as mat;
+
+// The .frase of the Lazuri kit, with what was understood under it.
+:host {
+  display: block;
+}
+
+input {
+  box-sizing: border-box;
+  width: 100%;
+  height: 68px;
+  padding: 0 20px;
+  border: 0;
+  border-radius: 20px;
+  outline: none;
+  background: var(--folha);
+  color: inherit;
+  box-shadow:
+    var(--sombra),
+    inset 0 0 0 1px var(--linha-2);
+  font: inherit;
+  font-size: 20px;
+
+  &:focus {
+    box-shadow:
+      0 0 0 4px var(--azul-claro),
+      inset 0 0 0 2px var(--azul);
+  }
+}
+
+.tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 16px 0 24px;
+}
+
+// On the page, the field is a bar that holds its drawing and "Anotar".
+.on-page {
+  margin-bottom: 16px;
+
+  .field {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 8px 8px 8px 20px;
+    border-radius: 20px;
+    background: var(--folha);
+    box-shadow:
+      var(--sombra),
+      inset 0 0 0 1px var(--linha-2);
+
+    &:focus-within {
+      box-shadow:
+        0 0 0 4px var(--azul-claro),
+        inset 0 0 0 2px var(--azul);
+    }
+  }
+
+  app-icon {
+    flex: none;
+    color: var(--azul);
+  }
+
+  input {
+    flex: 1;
+    min-width: 0;
+    height: 44px;
+    padding: 0;
+    background: transparent;
+    box-shadow: none;
+    font-size: 17px;
+  }
+
+  // Nothing under the bar until something is said.
+  .tags {
+    margin: 0;
+
+    &:has(.tag) {
+      margin-top: 12px;
+    }
+  }
+
+  .notice {
+    margin: 12px 0 0;
+  }
+}
+
+// The .lido of the kit.
+.tag {
+  display: inline-flex;
+  align-items: center;
+  box-sizing: border-box;
+  min-height: 36px;
+  max-width: 100%;
+  padding: 0 12px;
+  border-radius: 12px;
+  background: var(--azul-claro);
+  font-size: 14px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+
+  &.missing {
+    background: transparent;
+    box-shadow: inset 0 0 0 1px var(--linha-2);
+    color: var(--tinta-2);
+    font-weight: 500;
+  }
+}
+
+// The two that open a list, as wide as what they say.
+mat-select.tag {
+  width: auto;
+  gap: 4px;
+  @include mat.select-overrides(
+    (
+      trigger-text-size: 14px,
+      trigger-text-weight: 600,
+      placeholder-text-color: var(--tinta-2),
+    )
+  );
+
+  // Without a field around it, Material draws no sign of the focus.
+  &:focus-visible {
+    outline: 2px solid var(--azul);
+    outline-offset: 2px;
+  }
+}
+
+.notice {
+  margin: 0 0 16px;
+}
+
+.failure {
+  margin-top: 16px;
+  color: var(--mat-sys-error);
+}
+
+.bottom {
+  display: flex;
+  justify-content: flex-end;
+}

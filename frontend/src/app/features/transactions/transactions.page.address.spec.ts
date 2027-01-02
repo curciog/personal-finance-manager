@@ -1,4 +1,3 @@
-import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
 import { Location } from '@angular/common';
 import { HttpRequest, provideHttpClient } from '@angular/common/http';
 import {
@@ -7,8 +6,6 @@ import {
   TestRequest,
 } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
-import { MatPaginatorHarness } from '@angular/material/paginator/testing';
-import { MatSelectHarness } from '@angular/material/select/testing';
 import { provideRouter, Router } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { Account } from '../accounts/account.service';
@@ -55,11 +52,11 @@ describe('TransactionsPage address', () => {
 
   const isList = (request: HttpRequest<unknown>): boolean => request.url === '/api/v1/transactions';
   const expectList = (): TestRequest => api.expectOne(isList);
-  // What the API was asked for.
-  const asked = ({ request }: TestRequest): Record<string, string> =>
-    Object.fromEntries(new URL(request.urlWithParams, 'http://localhost').searchParams);
-  const flush = async (request: TestRequest, items = [lunch], total = 45): Promise<void> => {
-    request.flush({ items, page: 0, size: 20, totalElements: total, totalPages: 1 });
+  // The days the API was asked for.
+  const asked = ({ request }: TestRequest): string =>
+    `${request.params.get('from')} a ${request.params.get('to')}`;
+  const flush = async (request: TestRequest, items = [lunch]): Promise<void> => {
+    request.flush({ items, page: 0, size: 100, totalElements: items.length, totalPages: 1 });
     await harness.fixture.whenStable();
   };
   const receiveNames = (): void => {
@@ -73,46 +70,37 @@ describe('TransactionsPage address', () => {
     TestBed.inject(Router).setUpLocationChangeListener();
     await harness.navigateByUrl(url);
   };
-  const openLoaded = async (total = 45): Promise<void> => {
-    await open();
+  const openLoaded = async (url = '/transactions'): Promise<void> => {
+    await open(url);
     receiveNames();
-    await flush(expectList(), [lunch], total);
-  };
-  const back = async (): Promise<TestRequest> => {
-    location.back();
-    return vi.waitFor(() => expectList());
+    await flush(expectList());
   };
 
   const element = (): HTMLElement => harness.fixture.nativeElement;
   const text = (): string => element().textContent!;
-  const loader = () => TestbedHarnessEnvironment.loader(harness.fixture);
-  const select = (control: string): Promise<MatSelectHarness> =>
-    loader().getHarness(MatSelectHarness.with({ selector: `[formControlName=${control}]` }));
-  const choose = async (control: string, option: string): Promise<void> =>
-    (await select(control)).clickOptions({ text: option });
-  const chosen = async (control: string): Promise<string> => (await select(control)).getValueText();
-  const dateInput = (control: 'from' | 'to'): HTMLInputElement =>
-    element().querySelector(`input[formControlName=${control}]`)!;
-  const setDate = (control: 'from' | 'to', value: string): void => {
-    dateInput(control).value = value;
-    dateInput(control).dispatchEvent(new Event('input'));
-  };
-  const click = async (selector: string): Promise<void> => {
-    element().querySelector<HTMLButtonElement>(selector)!.click();
+  const month = (): string => element().querySelector('.month')!.textContent!.trim();
+  const press = async (label: 'Mês anterior' | 'Próximo mês'): Promise<void> => {
+    element().querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`)!.click();
     await harness.fixture.whenStable();
   };
-  const press = async (label: 'Aplicar' | 'Limpar'): Promise<void> => {
+
+  const box = (): HTMLInputElement => element().querySelector('input[type=search]')!;
+  const type = async (search: string): Promise<void> => {
+    box().value = search;
+    box().dispatchEvent(new Event('input'));
+    await harness.fixture.whenStable();
+  };
+  const pressed = (): string => element().querySelector('[aria-pressed=true]')!.textContent!.trim();
+  const choose = async (label: 'Tudo' | 'Saídas' | 'Entradas'): Promise<void> => {
     [...element().querySelectorAll('button')]
       .find((button) => button.textContent!.trim() === label)!
       .click();
     await harness.fixture.whenStable();
   };
-  const nextPage = (): Promise<void> => click('button[aria-label="Próxima página"]');
-  const previousPage = (): Promise<void> => click('button[aria-label="Página anterior"]');
-  const pageSize = async (size: number): Promise<void> =>
-    (await loader().getHarness(MatPaginatorHarness)).setPageSize(size);
 
   beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(2026, 11, 15));
     TestBed.configureTestingModule({
       providers: [
         provideRouter([{ path: 'transactions', component: TransactionsPage }]),
@@ -125,6 +113,7 @@ describe('TransactionsPage address', () => {
   });
 
   afterEach(() => {
+    vi.useRealTimers();
     // A failed check must not leave the test module behind for the next test.
     try {
       api.verify();
@@ -133,180 +122,169 @@ describe('TransactionsPage address', () => {
     }
   });
 
-  it('fills the fields from the address, and loads what it says', async () => {
-    const url =
-      '/transactions?from=2026-01-01&to=2026-01-31&accountId=a2&categoryId=c2' +
-      '&type=EXPENSE&page=2&size=10';
+  it.each([
+    ['/transactions', '2026-12-01 a 2026-12-31', 'Dezembro 2026'],
+    ['/transactions?month=2026-02', '2026-02-01 a 2026-02-28', 'Fevereiro 2026'],
+    ['/transactions?month=soon', '2026-12-01 a 2026-12-31', 'Dezembro 2026'],
+    ['/transactions?month=2026-13', '2026-12-01 a 2026-12-31', 'Dezembro 2026'],
+    // As the list wrote it before it went by months.
+    [
+      '/transactions?from=2026-01-01&to=2026-01-31&accountId=a1&page=3&size=50',
+      '2026-12-01 a 2026-12-31',
+      'Dezembro 2026',
+    ],
+  ])('shows at %s the month it says', async (url, days, name) => {
     await open(url);
     receiveNames();
 
     const request = expectList();
-    expect(asked(request)).toEqual({
-      from: '2026-01-01',
-      to: '2026-01-31',
-      accountId: 'a2',
-      categoryId: 'c2',
-      type: 'EXPENSE',
-      // The API counts pages from 0.
-      page: '1',
-      size: '10',
-    });
+    expect(asked(request)).toBe(days);
     await flush(request);
 
-    expect([dateInput('from').value, dateInput('to').value]).toEqual(['2026-01-01', '2026-01-31']);
-    expect([await chosen('accountId'), await chosen('categoryId'), await chosen('type')]).toEqual([
-      'Old bank (arquivada)',
-      'Food (arquivada)',
-      'Gasto',
-    ]);
-    expect(text()).toContain('11 – 20 de 45');
-    expect(location.path()).toBe(url);
+    expect(month()).toBe(name);
   });
 
-  it('writes Apply and Clear in the address, without the defaults', async () => {
+  it('goes from month to month, also ahead, writing it in the address', async () => {
     await openLoaded();
 
-    setDate('from', '2026-01-01');
-    await choose('type', 'Receita');
-    await press('Aplicar');
-
-    expect(location.path()).toBe('/transactions?from=2026-01-01&type=INCOME');
+    await press('Mês anterior');
+    expect(location.path()).toBe('/transactions?month=2026-11');
+    expect(month()).toBe('Novembro 2026');
     await flush(expectList());
+    // A month that is over does not stop today.
+    expect(text()).not.toContain('até hoje');
 
-    await press('Limpar');
-
-    expect(location.path()).toBe('/transactions');
-    expect(asked(expectList())).toEqual({ page: '0', size: '20' });
-  });
-
-  it('writes the page and its size in the address', async () => {
-    await openLoaded();
-
-    await nextPage();
-    expect(location.path()).toBe('/transactions?page=2');
-    await flush(expectList());
-
-    // The first row shown is the 21st, which is on the third page of 10.
-    await pageSize(10);
-    expect(location.path()).toBe('/transactions?page=3&size=10');
-    await flush(expectList());
-
-    await previousPage();
-    await flush(expectList());
-    await previousPage();
-    expect(location.path()).toBe('/transactions?size=10');
-    await flush(expectList());
-
-    await pageSize(20);
+    await press('Próximo mês');
+    // The current month is the clean address.
     expect(location.path()).toBe('/transactions');
     await flush(expectList());
+
+    await press('Próximo mês');
+    expect(location.path()).toBe('/transactions?month=2027-01');
+    expect(asked(expectList())).toBe('2027-01-01 a 2027-01-31');
   });
 
-  it('goes back to the page and filters of before with the back button', async () => {
+  it('never shows a month under the name of another', async () => {
     await openLoaded();
-    await choose('type', 'Gasto');
-    await press('Aplicar');
-    await flush(expectList());
-    await nextPage();
-    await flush(expectList());
+    await press('Mês anterior');
+    // The rows of December do not stay under November.
+    expect(element().querySelector('tbody')).toBeNull();
+    const november = expectList();
 
-    let request = await back();
-    expect(asked(request)).toEqual({ type: 'EXPENSE', page: '0', size: '20' });
-    await flush(request);
+    await press('Mês anterior');
 
-    request = await back();
-    expect(asked(request)).toEqual({ page: '0', size: '20' });
-    await flush(request);
-    expect(await chosen('type')).toBe('Todos');
-    expect(location.path()).toBe('/transactions');
+    expect(november.cancelled).toBe(true);
+    await flush(expectList(), [{ ...lunch, description: 'October lunch' }]);
+    expect(month()).toBe('Outubro 2026');
+    expect(text()).toContain('October lunch');
   });
 
-  it('undoes only the last filter with the back button', async () => {
+  it('drops a long month left before its last page arrives', async () => {
     await openLoaded();
-    await choose('type', 'Gasto');
-    await press('Aplicar');
-    await flush(expectList());
-    await choose('accountId', 'Wallet');
-    await press('Aplicar');
-    await flush(expectList());
+    await press('Mês anterior');
+    const items = [{ ...lunch, description: 'November lunch' }];
+    expectList().flush({ items, page: 0, size: 100, totalElements: 101, totalPages: 2 });
+    const rest = expectList();
 
-    const request = await back();
+    await press('Mês anterior');
 
-    expect(asked(request)).toEqual({ type: 'EXPENSE', page: '0', size: '20' });
-    await flush(request);
-    expect([await chosen('accountId'), await chosen('type')]).toEqual(['Todas', 'Gasto']);
-    expect(location.path()).toBe('/transactions?type=EXPENSE');
+    expect(rest.cancelled).toBe(true);
+    await flush(expectList(), [{ ...lunch, description: 'October lunch' }]);
+    expect(text()).toContain('October lunch');
+    expect(text()).not.toContain('November lunch');
   });
 
-  it('keeps what is being edited when only the page changes', async () => {
+  it('shows the rows of a month again when going back to it fails', async () => {
     await openLoaded();
-    setDate('from', '2025-01-01');
+    const fail = async (): Promise<void> => {
+      expectList().flush(null, { status: 500, statusText: 'Server Error' });
+      await harness.fixture.whenStable();
+    };
 
-    await nextPage();
-    await flush(expectList());
+    await press('Próximo mês');
+    await fail();
+    expect(text()).toContain('Não deu para carregar suas contas.');
 
-    expect(dateInput('from').value).toBe('2025-01-01');
+    await press('Mês anterior');
+    await fail();
+    expect(text()).toContain('Lunch');
+    expect(text()).not.toContain('Não deu para carregar suas contas.');
   });
 
-  it('asks again on Apply when the address stays the same', async () => {
-    await openLoaded();
+  it('adds up nothing in a month that is all ahead', async () => {
+    await open('/transactions?month=2027-01');
+    receiveNames();
+    await flush(expectList(), [{ ...lunch, transactionDate: '2027-01-05' }]);
 
-    await press('Aplicar');
-
-    expect(api.match(isList)).toHaveLength(1);
-  });
-
-  it('ignores the values of the address that make no sense, without an error', async () => {
-    await open(
-      '/transactions?from=2026-02-30&to=soon&accountId=nobody&categoryId=c1' +
-        '&type=EXPENSE&page=abc&size=33&colour=red',
+    expect(element().querySelector('h2')!.textContent).toBe('Ainda a lápis');
+    const totals = [...element().querySelectorAll('.totals dd')].map((value) =>
+      value.textContent!.trim(),
     );
-    receiveNames();
+    expect(totals).toEqual(['R$\u00a00,00', 'R$\u00a00,00', 'R$\u00a00,00']);
+  });
 
-    // Salary is not an expense category.
-    const request = expectList();
-    expect(asked(request)).toEqual({ type: 'EXPENSE', page: '0', size: '20' });
+  it('goes back to the month of before with the back button', async () => {
+    await openLoaded();
+    await press('Mês anterior');
+    await flush(expectList());
+
+    location.back();
+    const request = await vi.waitFor(() => expectList());
+
+    expect(asked(request)).toBe('2026-12-01 a 2026-12-31');
     await flush(request);
-
-    expect([await chosen('accountId'), await chosen('categoryId')]).toEqual(['Todas', 'Todas']);
-    expect(element().querySelector('.error')).toBeNull();
-  });
-
-  it('shows everything when nothing in the address can be used', async () => {
-    await open('/transactions?accountId=nobody');
-    receiveNames();
-
-    const request = expectList();
-    expect(asked(request)).toEqual({ page: '0', size: '20' });
-    await flush(request, [], 0);
-
-    expect(text()).toContain('Nenhum lançamento ainda. Comece em Novo lançamento.');
-  });
-
-  it('checks the address again when the names fail to load', async () => {
-    await open('/transactions?accountId=a1');
-    api.expectOne('/api/v1/categories');
-    api.expectOne('/api/v1/accounts').flush(null, { status: 500, statusText: 'Server Error' });
-    await harness.fixture.whenStable();
-
-    await click('[role=alert] button');
-    receiveNames();
-
-    expect(asked(expectList())).toEqual({ accountId: 'a1', page: '0', size: '20' });
-  });
-
-  it('moves back to the last page with rows, without adding to the history', async () => {
-    await openLoaded(21);
-    await harness.navigateByUrl('/transactions?page=5');
-
-    await flush(expectList(), [], 21);
-    const request = expectList();
-    expect(asked(request)).toEqual({ page: '1', size: '20' });
-    await flush(request, [lunch], 21);
-    expect(location.path()).toBe('/transactions?page=2');
-
-    // Going back to the page that does not exist would only bring the user here again.
-    await flush(await back(), [lunch], 21);
     expect(location.path()).toBe('/transactions');
+  });
+
+  it('fills the search and the button from the address', async () => {
+    await openLoaded('/transactions?type=EXPENSE&q=lun');
+
+    expect([box().value, pressed()]).toEqual(['lun', 'Saídas']);
+    expect(text()).toContain('Lunch');
+  });
+
+  it('lists everything for a type that does not exist', async () => {
+    await openLoaded('/transactions?type=soon');
+
+    expect(pressed()).toBe('Tudo');
+  });
+
+  it('writes the search and the button in the address, without asking the API again', async () => {
+    await openLoaded();
+
+    await type('lun');
+    await choose('Saídas');
+    expect(location.path()).toBe('/transactions?type=EXPENSE&q=lun');
+
+    await type('');
+    await choose('Tudo');
+    expect(location.path()).toBe('/transactions');
+    // afterEach fails on a request left unanswered.
+    api.expectNone(isList);
+  });
+
+  it('keeps them from month to month', async () => {
+    await openLoaded('/transactions?type=EXPENSE&q=lun');
+
+    await press('Mês anterior');
+
+    expect(location.path()).toBe('/transactions?month=2026-11&type=EXPENSE&q=lun');
+    await flush(expectList());
+  });
+
+  it('adds no step to the history for each letter', async () => {
+    await openLoaded();
+    await press('Mês anterior');
+    await flush(expectList());
+    await type('l');
+    await type('lu');
+    await choose('Saídas');
+
+    location.back();
+    const request = await vi.waitFor(() => expectList());
+
+    expect(location.path()).toBe('/transactions');
+    await flush(request);
+    expect([box().value, pressed()]).toEqual(['', 'Tudo']);
   });
 });

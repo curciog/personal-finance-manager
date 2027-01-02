@@ -31,6 +31,8 @@ public class JwtConfig {
         return new NimbusJwtEncoder(new ImmutableSecret<>(secretKey(properties)));
     }
 
+    // "unchecked": the validators go as varargs, and Java cannot check an array of a generic type
+    @SuppressWarnings("unchecked")
     @Bean
     JwtDecoder jwtDecoder(JwtProperties properties,
                           OAuth2TokenValidator<Jwt> sessionValidator,

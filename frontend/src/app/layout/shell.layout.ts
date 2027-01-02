@@ -6,6 +6,7 @@ import { RouterOutlet } from '@angular/router';
 import { injectDrawerScreen, injectSmallScreen } from '../shared/small-screen';
 import { SidebarComponent } from './sidebar.component';
 import { TabsComponent } from './tabs.component';
+import { UnrestoredComponent } from './unrestored.component';
 import { IconComponent } from '../shared/icon.component';
 
 @Component({
@@ -17,6 +18,7 @@ import { IconComponent } from '../shared/icon.component';
     MatSidenavModule,
     SidebarComponent,
     TabsComponent,
+    UnrestoredComponent,
   ],
   // Every field of the pages inside with an outline; the rest of its look is in styles.scss. Here,
   // and not in app.config.ts, which would have the fields loaded before the sign-in screen.

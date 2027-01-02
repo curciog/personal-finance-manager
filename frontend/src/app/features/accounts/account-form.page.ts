@@ -21,11 +21,6 @@ import {
 } from './account.service';
 import { PageHeaderComponent } from '../../shared/page-header.component';
 
-// Goes with the navigation back to the page that asked for a new account.
-export interface AccountCreated {
-  createdAccountId: string;
-}
-
 @Component({
   selector: 'app-account-form-page',
   imports: [
@@ -64,8 +59,8 @@ export class AccountFormPage {
     initialBalance: ['0,00', [Validators.required, validAmount]],
   });
 
-  // Set when another page sent the user here to create an account and wants them back, as the
-  // notice of the transaction form does.
+  // Set when another page sent the user here to create an account and wants them back, as the sheet
+  // and the window that write transactions do.
   readonly returnTo: UrlTree | null;
 
   readonly types = Object.keys(ACCOUNT_TYPE_LABELS) as AccountType[];
@@ -74,7 +69,7 @@ export class AccountFormPage {
 
   constructor() {
     const returnTo = this.route.snapshot.queryParamMap.get('returnTo');
-    // Anyone can type an address, so only the transaction form is accepted.
+    // Anyone can type an address, so only one of the transactions is accepted.
     this.returnTo = returnTo?.startsWith('/transactions/') ? this.router.parseUrl(returnTo) : null;
     inject(DestroyRef).onDestroy(() => {
       this.view++;
@@ -159,10 +154,7 @@ export class AccountFormPage {
     const view = this.view;
     const navigation = this.returnTo
       ? // Takes the place of this form in the history, so that "back" does not offer it again.
-        this.router.navigateByUrl(this.returnTo, {
-          replaceUrl: true,
-          info: { createdAccountId: accountId } satisfies AccountCreated,
-        })
+        this.router.navigateByUrl(this.returnTo, { replaceUrl: true })
       : this.router.navigate(['/accounts']);
     const opened = await navigation.catch(() => false);
     if (!opened && view === this.view) {
