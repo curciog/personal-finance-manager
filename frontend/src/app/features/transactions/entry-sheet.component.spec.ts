@@ -682,6 +682,51 @@ describe('EntrySheetComponent', () => {
       );
     });
 
+    // Or the next "Anotar" would open with an old transaction.
+    it.each(Object.keys(leave) as (keyof typeof leave)[])(
+      'drops what was changed on leaving by %s, and leaves the draft as it was',
+      async (way) => {
+        const draft = { userId: undefined, cents: 500, description: 'Padaria' };
+        TestBed.inject(TransactionService).draft.set(draft);
+        await correct();
+        await digits(['Apagar']);
+        const what = sheet().querySelector<HTMLInputElement>('.what')!;
+        what.value = 'Outra coisa';
+        what.dispatchEvent(new Event('input'));
+
+        leave[way]();
+        await closed();
+
+        expect(TestBed.inject(TransactionService).draft()).toBe(draft);
+        await correct();
+        expect(sentence()).toContain('R$ 214,35');
+        expect(sheet().querySelector<HTMLInputElement>('.what')!.value).toBe('Mercado');
+        await tap('Fechar', '.top');
+        await closed();
+        await open();
+        expect(sentence()).toContain('R$ 5,00');
+        expect(sheet().querySelector<HTMLInputElement>('.what')!.value).toBe('Padaria');
+      },
+    );
+
+    it('says that it was not saved when left while saving, with no draft of it', async () => {
+      const notice = vi.spyOn(TestBed.inject(MatSnackBar), 'open');
+      await correct();
+      await digits(['Apagar']);
+      save().click();
+      const request = put();
+
+      location().back();
+      await closed();
+      request.flush(null, { status: 500, statusText: 'Error' });
+
+      expect(TestBed.inject(TransactionService).draft()).toBeNull();
+      expect(notice).toHaveBeenLastCalledWith(
+        expect.stringContaining('A correção de Mercado não foi salva.'),
+        'Fechar',
+      );
+    });
+
     // "api.verify" fails on anything sent.
     it.each([
       ['as usual', {}],
