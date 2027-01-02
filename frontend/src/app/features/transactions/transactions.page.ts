@@ -6,7 +6,6 @@ import {
   NgTemplateOutlet,
   TitleCasePipe,
 } from '@angular/common';
-import { HttpErrorResponse } from '@angular/common/http';
 import {
   afterNextRender,
   Component,
@@ -22,29 +21,13 @@ import {
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
-import { MatDialog } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatSelect, MatSelectModule } from '@angular/material/select';
-import { MatSnackBar, MatSnackBarRef, TextOnlySnackBar } from '@angular/material/snack-bar';
 import { MatTableModule } from '@angular/material/table';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import {
-  catchError,
-  concatMap,
-  defer,
-  EMPTY,
-  forkJoin,
-  groupBy,
-  mergeMap,
-  Observable,
-  of,
-  Subject,
-  Subscription,
-  tap,
-} from 'rxjs';
+import { forkJoin, of, Subscription } from 'rxjs';
 import { AMOUNT_PATTERN, toAmountText, toNumber } from '../../shared/amount';
-import { HiddenValues } from '../../core/hidden-values';
 import { CategoryIconComponent, categoryLook } from '../../shared/category-icon.component';
 import { IconComponent } from '../../shared/icon.component';
 import { LoadFailureComponent } from '../../shared/load-failure.component';
@@ -56,18 +39,11 @@ import { injectSmallScreen } from '../../shared/small-screen';
 import { shortDay, today } from '../../shared/today';
 import { Account, AccountService } from '../accounts/account.service';
 import { Category, CategoryService, CategoryType } from '../categories/category.service';
-import { DeleteTransactionDialog } from './delete-transaction.dialog';
+import { Change, CorrectionQueueService } from './correction-queue.service';
 import { openEntrySheet } from './entry-sheet.component';
 import { PhraseFieldComponent } from './phrase-field.component';
 import { readPhrase } from './read-phrase';
-import { EntryService } from './entry.service';
-import { saveFailure, UNUSABLE } from './save-failure';
-import {
-  Correction,
-  Transaction,
-  TransactionData,
-  TransactionService,
-} from './transaction.service';
+import { Transaction, TransactionService } from './transaction.service';
 import { TransactionsLoadingComponent } from './transactions-loading.component';
 
 // A transaction as its row shows it.
@@ -114,29 +90,6 @@ interface OpenCell {
   typed?: string;
   // Why that is not taken.
   error?: string;
-}
-
-// What a cell changes in its transaction.
-type Change = Partial<TransactionData>;
-
-// A change to send, and how to say it should it fail.
-interface Save {
-  id: string;
-  change: Change;
-  written: string;
-  description: string;
-  // For "Desfazer": the transaction as the correction being undone left it.
-  undoes?: Transaction;
-  // For "Tentar de novo": nothing of its own, but what was not saved before it.
-  again?: boolean;
-}
-
-// A row to delete, as it was on the screen, which is what "Desfazer" writes again.
-interface Removal {
-  id: string;
-  removed: Row;
-  // With no way back, and so no "Desfazer".
-  final: boolean;
 }
 
 // The buttons above the list. '' lists both types.
@@ -193,6 +146,7 @@ function nameById(items: { id: string; name: string }[]): Map<string, string> {
     TransactionsLoadingComponent,
     MatTableModule,
   ],
+  providers: [CorrectionQueueService],
   templateUrl: './transactions.page.html',
   // The cells apart, to keep each file within the budget of the build.
   styleUrls: ['./transactions.page.scss', './transactions-cells.scss'],
@@ -201,12 +155,7 @@ export class TransactionsPage {
   private readonly transactionService = inject(TransactionService);
   private readonly accountService = inject(AccountService);
   private readonly categoryService = inject(CategoryService);
-  private readonly dialog = inject(MatDialog);
-  private readonly snackBar = inject(MatSnackBar);
-  private readonly entries = inject(EntryService);
-  private readonly values = inject(HiddenValues);
-  // The notice of what was not saved, while it is on screen.
-  private failure?: MatSnackBarRef<TextOnlySnackBar>;
+  readonly queue = inject(CorrectionQueueService);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly locale = inject(LOCALE_ID);
@@ -230,7 +179,6 @@ export class TransactionsPage {
   readonly month = signal('');
   // Those of the month, as the API has them.
   private readonly items = signal<Transaction[]>([]);
-  private readonly saves = new Subject<Save | Removal>();
   // Those whose date was corrected here, which may have taken them to another month.
   private readonly redated = new Set<string>();
   // With what is on its way already in them.
@@ -239,7 +187,7 @@ export class TransactionsPage {
     const categories = new Map(this.lists?.categories.map((category) => [category.id, category]));
     const now = today();
     const open = this.cell();
-    const deleting = this.deleting();
+    const deleting = this.queue.deleting();
     const rows = this.items().map((item) => {
       const pending = this.transactionService.corrections().get(item.id);
       const shown: Transaction = pending ? Object.assign({}, item, ...pending.changes) : item;
@@ -325,8 +273,6 @@ export class TransactionsPage {
   });
   // Whether the totals stop today, in the middle of the month.
   readonly current = computed(() => this.month() === currentMonth());
-  // Ids of the transactions deleted, or being deleted, which are off the screen.
-  readonly deleting = signal<ReadonlySet<string>>(new Set());
 
   readonly cell = signal<OpenCell | null>(null);
   // The list of the open cell, when it is one.
@@ -342,6 +288,34 @@ export class TransactionsPage {
   readonly columns = ['description', 'date', 'account', 'category', 'amount', 'actions'];
 
   constructor() {
+    this.queue.connect({
+      held: (id) => this.items().find((item) => item.id === id),
+      replace: (saved, redated) => {
+        if (redated) {
+          this.redated.add(saved.id);
+        }
+        this.items.update((items) => items.map((item) => (item.id === saved.id ? saved : item)));
+      },
+      drop: (id) => {
+        if (this.cell()?.id === id) {
+          this.cell.set(null);
+        }
+        this.items.update((items) => items.filter((item) => item.id !== id));
+      },
+      onScreen: (id) => this.onScreen(id),
+      keepingFocus: (change) => this.keepingFocus(change),
+      catchUp: (id) => {
+        // A load still on its way may have been answered from before this save, and a month loaded
+        // without this one may be the one it is back in.
+        if ((this.request && !this.request.closed) || !this.onScreen(id)) {
+          this.load();
+        }
+      },
+      standOut: (id) => this.standOut(id),
+      reloadNames: () => this.reloadNames(),
+      lists: () => this.lists!,
+      leaving: (id) => this.leaving(id),
+    });
     this.destroyRef.onDestroy(() => {
       this.warnUnsaved();
       this.request?.unsubscribe();
@@ -365,19 +339,7 @@ export class TransactionsPage {
     // But for what was corrected here, which the rows have already.
     this.accountService.balancesChanged
       .pipe(takeUntilDestroyed())
-      .subscribe((by) => by !== this && this.load());
-    // One at a time for each row, so that none arrives after a newer one and undoes it. Not stopped
-    // with the page: what was corrected is still sent after leaving it.
-    this.saves
-      .pipe(
-        groupBy(({ id }) => id),
-        mergeMap((row) =>
-          row.pipe(
-            concatMap((next) => ('removed' in next ? this.sendRemoval(next) : this.send(next))),
-          ),
-        ),
-      )
-      .subscribe();
+      .subscribe((by) => by !== this.queue && this.load());
   }
 
   load(): void {
@@ -467,7 +429,7 @@ export class TransactionsPage {
   correctOnSheet(row: Row): void {
     openEntrySheet(this.injector, {
       transaction: row,
-      remove: () => this.confirmDelete(row),
+      remove: () => this.queue.confirmDelete(row),
       refused: () => this.reloadNames(),
     });
   }
@@ -628,7 +590,7 @@ export class TransactionsPage {
       }
       if (Object.entries(change).some(([key, value]) => row[key as keyof Change] !== value)) {
         const chosen = cell.options?.find(({ id }) => id === written)?.name;
-        this.save({
+        this.queue.save({
           id: row.id,
           change,
           written: chosen ?? (written.trim() ? written : 'observação apagada'),
@@ -678,108 +640,10 @@ export class TransactionsPage {
     }
   }
 
-  // Shows the change at once, and sends it in its turn.
-  private save(save: Save): void {
-    this.correct(save.id, (correction) => {
-      const { saved, changes, ...rest } = correction ?? {
-        // A month loaded since may be without what is being undone.
-        saved: this.items().find(({ id }) => id === save.id) ?? save.undoes!,
-        changes: [],
-      };
-      return { ...rest, saved, changes: [...changes, save.change] };
-    });
-    this.saves.next(save);
-  }
-
-  // A change of nothing, which takes along what was not saved, as the row has it by then.
-  sendAgain({ id, description }: Row): void {
-    this.correct(id, (correction) => ({ ...correction!, sending: true }));
-    this.save({ id, change: {}, written: '', description, again: true });
+  sendAgain(row: Row): void {
+    this.queue.sendAgain(row);
     // The button goes away with the warning.
-    this.focusCell(id, 'description');
-  }
-
-  private send(save: Save): Observable<unknown> {
-    const { id, change, written, description, undoes, again } = save;
-    return defer(() => {
-      const correction = this.transactionService.corrections().get(id);
-      // Dropped meanwhile, as one before it was refused.
-      if (!correction?.changes.includes(change)) {
-        return EMPTY;
-      }
-      // As the API has it: newer in the row, after a load, or else as it was last answered.
-      const had = this.items().find((item) => item.id === id) ?? correction.saved;
-      // With the earlier ones that were not saved, which this takes along.
-      const taken = correction.changes.slice(0, correction.changes.indexOf(change) + 1);
-      // What "Desfazer" gives back: the fields of this correction, as they were before it. What is
-      // sent again gives back all that it takes.
-      const before: Transaction = again ? had : Object.assign({}, had, ...taken.slice(0, -1));
-      const back: Change = Object.fromEntries(
-        Object.keys(again ? Object.assign({}, ...taken) : change).map((key) => [
-          key,
-          before[key as keyof Change],
-        ]),
-      );
-      // The whole of it, notes included.
-      return this.transactionService.update(id, Object.assign({}, had, ...taken), this).pipe(
-        tap((saved) => {
-          this.keepingFocus(() => this.answered(id, taken, saved));
-          // A load still on its way may have been answered from before this save, and a month
-          // loaded without this one may be the one it is back in.
-          if ((this.request && !this.request.closed) || !this.onScreen(id)) {
-            this.load();
-          }
-          if (again) {
-            this.standOut(id);
-          }
-          this.tell(() =>
-            undoes
-              ? this.entries.notify(`Desfeito: ${saved.description}.`)
-              : this.entries.announceCorrection(
-                  saved,
-                  () => this.undo(saved, back),
-                  again ? 'Salvo' : 'Corrigido',
-                ),
-          );
-        }),
-        catchError((error: HttpErrorResponse) => {
-          // Without an answer, or with an error of the service, it is kept, to be sent again.
-          const kept = error.status === 0 || error.status >= 500;
-          const detail: string = error.error?.detail ?? '';
-          const field = UNUSABLE[detail];
-          const typed =
-            again && !field
-              ? correction.unsaved!.filter(Boolean).map((text) => `“${this.values.redact(text)}”`)
-              : [];
-          this.keepingFocus(() => {
-            if (kept) {
-              this.keep(save);
-            } else if (detail === 'Transaction not found') {
-              this.remove(id);
-            } else if (field) {
-              this.refuse(id, taken, field);
-            } else {
-              this.answered(id, again ? taken : [change]);
-            }
-          });
-          if (field && !this.destroyRef.destroyed) {
-            this.reloadNames();
-          }
-          // The row says it, when it is there to be seen.
-          if (kept && !this.destroyRef.destroyed && this.onScreen(id)) {
-            return EMPTY;
-          }
-          const what = undoes
-            ? `Não deu para desfazer “${description}”.`
-            : again
-              ? `Não foi salvo em ${description}${typed.length ? `: ${typed.join(', ')}` : ''}.`
-              : `“${this.values.redact(written)}” não foi salvo em ${description}.`;
-          // It has what was typed, which the row may no longer show.
-          this.alarm(`${what} ${saveFailure(error)}`);
-          return EMPTY;
-        }),
-      );
-    });
+    this.focusCell(row.id, 'description');
   }
 
   // For the lists to offer what there is now.
@@ -793,129 +657,10 @@ export class TransactionsPage {
     return this.shownMonth === this.month() && this.items().some((item) => item.id === id);
   }
 
-  // Their rows are about to leave the screen, which would look as if all had gone well.
   private warnUnsaved(): void {
-    const unsaved =
-      this.shownMonth === this.month() ? this.rows().filter((row) => row.unsaved) : [];
-    if (unsaved.length > 0) {
-      this.alarm(
-        unsaved.length === 1
-          ? `A correção de ${unsaved[0].description} não foi salva.`
-          : `${unsaved.length} correções não foram salvas.`,
-      );
+    if (this.shownMonth === this.month()) {
+      this.queue.warnUnsaved(this.rows().filter((row) => row.unsaved));
     }
-  }
-
-  // Stays until closed, and holds back the notices of what went well.
-  private alarm(message: string): void {
-    const failure = this.snackBar.open(message, 'Fechar');
-    this.failure = failure;
-    const closed = (): void => {
-      if (this.failure === failure) {
-        this.failure = undefined;
-      }
-    };
-    // Already on "Fechar": what is said while it leaves the screen would wait for nothing.
-    failure.onAction().subscribe(closed);
-    failure.afterDismissed().subscribe(closed);
-  }
-
-  // Only what the correction changed, in the turn of its row like any other.
-  private undo(saved: Transaction, change: Change): void {
-    const { id, description } = saved;
-    this.save({ id, change, written: '', description, undoes: saved });
-  }
-
-  // What failed stays on screen until closed: the next word waits for that.
-  private tell(say: () => void): void {
-    if (this.failure) {
-      this.failure.onAction().subscribe(say);
-    } else {
-      say();
-    }
-  }
-
-  // What the server did not take stays in the row, with what was written in it.
-  private keep({ id, change, written, again }: Save): void {
-    // None when it was corrected meanwhile on the sheet.
-    this.correct(
-      id,
-      (correction) =>
-        correction && {
-          ...correction,
-          sending: false,
-          changes: again
-            ? correction.changes.filter((other) => other !== change)
-            : correction.changes,
-          unsaved: again ? correction.unsaved : [...(correction.unsaved ?? []), written],
-        },
-    );
-  }
-
-  // Takes the refused account or category out of what was sent. The rest that went along is kept,
-  // to be sent again. With none of it changing that one, it was changed elsewhere: all of it goes.
-  private refuse(id: string, taken: Change[], field: 'accountId' | 'categoryId'): void {
-    const own = taken.some((change) => field in change);
-    taken.forEach((change) =>
-      (own ? [field] : (Object.keys(change) as (keyof Change)[])).forEach(
-        (key) => delete change[key],
-      ),
-    );
-    this.correct(id, (correction) => {
-      if (!correction) {
-        return undefined;
-      }
-      const { saved, unsaved = [] } = correction;
-      const changes = correction.changes.filter(
-        (change) => !taken.includes(change) || Object.keys(change).length > 0,
-      );
-      const left = changes.some((change) => taken.includes(change));
-      return changes.length > 0
-        ? { saved, changes, unsaved: left ? unsaved : undefined }
-        : undefined;
-    });
-  }
-
-  // Excluded elsewhere: there is no row left to keep anything in.
-  private remove(id: string): void {
-    if (this.cell()?.id === id) {
-      this.cell.set(null);
-    }
-    this.items.update((items) => items.filter((item) => item.id !== id));
-    this.correct(id, () => undefined);
-  }
-
-  // Takes out what is done with: saved, or refused, which leaves the row as the API has it.
-  private answered(id: string, done: Change[], saved?: Transaction): void {
-    if (saved) {
-      if (done.some((change) => change.transactionDate)) {
-        this.redated.add(id);
-      }
-      this.items.update((items) => items.map((item) => (item.id === id ? saved : item)));
-    }
-    this.correct(id, (correction) => {
-      const changes = correction?.changes.filter((other) => !done.includes(other)) ?? [];
-      // Saved, or refused on being sent again, none of those that failed is left.
-      const over = saved || correction?.sending;
-      return changes.length === 0
-        ? undefined
-        : over
-          ? { saved: saved ?? correction!.saved, changes }
-          : { ...correction!, changes };
-    });
-  }
-
-  private correct(id: string, to: (correction?: Correction) => Correction | undefined): void {
-    this.transactionService.corrections.update((all) => {
-      const rest = new Map(all);
-      const correction = to(all.get(id));
-      if (correction) {
-        rest.set(id, correction);
-      } else {
-        rest.delete(id);
-      }
-      return rest;
-    });
   }
 
   // A row that changes place takes the focus off its cell, or off itself on a phone, which is given
@@ -971,80 +716,16 @@ export class TransactionsPage {
     }));
   }
 
-  confirmDelete(row: Row): void {
-    // The API writes none anew with an archived account or category: deleting such a row has no way
-    // back, and is asked about first.
-    const { accounts, categories } = this.lists!;
-    const archived = [
-      accounts.find(({ id }) => id === row.accountId),
-      categories.find(({ id }) => id === row.categoryId),
-    ].some((used) => used?.active === false);
-    if (!archived) {
-      this.delete(row, false);
-      return;
-    }
-    // The focus takes a moment to reach the dialog, and until then a second Enter clicks
-    // the same button again.
-    if (this.dialog.getDialogById('delete')) {
-      return;
-    }
-    this.dialog
-      .open<DeleteTransactionDialog, Transaction, boolean>(DeleteTransactionDialog, {
-        id: 'delete',
-        data: row,
-        role: 'alertdialog',
-      })
-      .afterClosed()
-      .subscribe((confirmed) => {
-        if (confirmed) {
-          this.delete(row, true);
-        }
-      });
-  }
-
-  // The row leaves at once, and the focus goes to the trash can of the next one, or of the one before
-  // the last; on a phone, to the row itself. Sent in the turn of the row, after what was corrected
-  // in it.
-  private delete(row: Row, final: boolean): void {
-    if (this.deleting().has(row.id)) {
-      return;
-    }
+  // The focus goes to the trash can of the next row, or of the one before the last; on a phone, to
+  // the row itself.
+  private leaving(id: string): () => void {
     // The trash cans of a table, or the rows of a phone, which have none.
     const all = [...this.host.nativeElement.querySelectorAll<HTMLElement>('.lixo, .items .row')];
-    const at = all.findIndex((other) => other.dataset['cell']?.startsWith(`${row.id} `));
+    const at = all.findIndex((other) => other.dataset['cell']?.startsWith(`${id} `));
     const next = (all[at + 1] ?? all[at - 1])?.dataset['cell'];
-    // Deleted from the sheet, which has nothing left to show.
-    this.dialog.getDialogById('entry')?.close();
-    this.deleting.update((ids) => new Set(ids).add(row.id));
-    this.saves.next({ id: row.id, removed: row, final });
-    this.afterRender(() =>
-      this.host.nativeElement.querySelector<HTMLElement>(`[data-cell="${next}"]`)?.focus(),
-    );
-  }
-
-  private sendRemoval({ id, removed, final }: Removal): Observable<unknown> {
-    // The change is announced, which reloads the month.
-    return this.transactionService.delete(id).pipe(
-      tap(() => {
-        this.remove(id);
-        this.tell(() =>
-          final
-            ? this.entries.notify(`Excluído: ${removed.description}.`)
-            : this.entries.announceRemoval(removed.description, () =>
-                this.entries.restore(removed),
-              ),
-        );
-      }),
-      catchError(({ status }: HttpErrorResponse) => {
-        if (status === 404) {
-          this.remove(id);
-          this.entries.notify('Esse lançamento já tinha sido excluído.');
-        } else {
-          this.deleting.update((ids) => new Set([...ids].filter((item) => item !== id)));
-          this.entries.notify('O lançamento não foi excluído. Tente de novo.');
-        }
-        return EMPTY;
-      }),
-    );
+    return () =>
+      this.afterRender(() =>
+        this.host.nativeElement.querySelector<HTMLElement>(`[data-cell="${next}"]`)?.focus(),
+      );
   }
 }

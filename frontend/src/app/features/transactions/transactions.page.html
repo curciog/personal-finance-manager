@@ -271,7 +271,7 @@
             title="Excluir"
             [attr.aria-label]="'Excluir ' + row.description"
             [attr.data-cell]="row.id + ' delete'"
-            (click)="$event.detail > 1 || confirmDelete(row)"
+            (click)="$event.detail > 1 || queue.confirmDelete(row)"
             (keydown)="$event.repeat ? $event.preventDefault() : null"
           >
             <app-icon name="trash" [size]="18" />
