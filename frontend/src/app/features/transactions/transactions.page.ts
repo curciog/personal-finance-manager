@@ -515,7 +515,9 @@ export class TransactionsPage {
       const list = this.list();
       if (list) {
         list.focus();
-        list.open();
+        // It learns which option is chosen only a microtask after it is created: opened before that,
+        // it shows the start of the list.
+        queueMicrotask(() => list.open());
         return;
       }
       const input = this.editor();

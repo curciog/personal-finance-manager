@@ -591,6 +591,34 @@ describe('TransactionsPage', () => {
       await answer(request, [pay, { ...lunch, categoryId: 'c3' }]);
     });
 
+    // Neither is the first of its list.
+    it.each([
+      ['Editar categoria de December pay', 'Salary'],
+      ['Editar conta de Lunch', 'Old bank (arquivada)'],
+    ])('opens the list of "%s" on "%s", the one it has', async (name, current) => {
+      await open(name);
+
+      // The one highlighted is the one the panel is scrolled to.
+      const active = document.querySelector('mat-option.mat-mdc-option-active');
+      expect(active?.textContent!.trim()).toBe(current);
+    });
+
+    it.each(['Escape', 'Enter', 'Tab'])(
+      'sends nothing when %s closes a list on an option that is not the first',
+      async (key) => {
+        for (const name of ['Editar categoria de December pay', 'Editar conta de Lunch']) {
+          await open(name);
+          await press(key);
+          // Tab goes on to the next cell, which is left as it was.
+          if (editor()) {
+            await press('Escape');
+          }
+          expect(editor()).toBeNull();
+        }
+        // verify() in afterEach fails on any request.
+      },
+    );
+
     it.each(['Escape', 'Enter'])('sends nothing when a list closes by %s alone', async (key) => {
       await open('Editar categoria de Lunch');
 
