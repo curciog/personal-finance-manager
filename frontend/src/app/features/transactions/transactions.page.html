@@ -258,6 +258,7 @@
       [attr.data-cell]="row.id + ' ' + field"
       [attr.aria-label]="'Editar ' + cellName(field) + ' de ' + row.description"
       [attr.aria-describedby]="field + '-' + row.id"
+      (mousedown)="$event.preventDefault()"
       (click)="openCell(row, field)"
     >
       <!-- Still said to a screen reader, whose name for the button is the one above. -->

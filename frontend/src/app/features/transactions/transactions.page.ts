@@ -35,6 +35,8 @@ import {
   defer,
   EMPTY,
   forkJoin,
+  groupBy,
+  mergeMap,
   Observable,
   of,
   Subject,
@@ -200,12 +202,14 @@ export class TransactionsPage {
   // What was corrected in the table and not yet answered, by transaction.
   private readonly pending = signal<ReadonlyMap<string, Pending>>(new Map());
   private readonly saves = new Subject<Save>();
+  // Those whose date was corrected here, which may have taken them to another month.
+  private readonly redated = new Set<string>();
   // With what is on its way already in them.
   readonly rows = computed<Row[]>(() => {
     const accounts = nameById(this.lists?.accounts ?? []);
     const categories = new Map(this.lists?.categories.map((category) => [category.id, category]));
     const now = today();
-    return this.items().map((item) => {
+    const rows = this.items().map((item) => {
       const pending = this.pending().get(item.id);
       const shown: Transaction = pending
         ? Object.assign({}, pending.saved, ...pending.changes)
@@ -224,6 +228,16 @@ export class TransactionsPage {
         ahead: shown.transactionDate > now,
       };
     });
+    // The month is not loaded again after a correction, so it is put in order here, newest first. A
+    // row taken to another month leaves once its cell is closed, for Tab to go on meanwhile.
+    return rows
+      .filter(
+        ({ id, transactionDate }) =>
+          !this.redated.has(id) ||
+          transactionDate.startsWith(this.month()) ||
+          this.cell()?.id === id,
+      )
+      .sort((a, b) => b.transactionDate.localeCompare(a.transactionDate));
   });
   // The button and the search of the address.
   readonly type = signal<CategoryType | ''>('');
@@ -308,10 +322,18 @@ export class TransactionsPage {
       }
     });
     // Whatever was saved or deleted, here or by a form left before the answer came.
-    this.accountService.balancesChanged.pipe(takeUntilDestroyed()).subscribe(() => this.load());
-    // One at a time, so that each takes the one before along. Not stopped with the page: what was
-    // corrected is still sent after leaving it.
-    this.saves.pipe(concatMap((save) => this.send(save))).subscribe();
+    // But for what was corrected here, which the rows have already.
+    this.accountService.balancesChanged
+      .pipe(takeUntilDestroyed())
+      .subscribe((by) => by !== this && this.load());
+    // One at a time for each row, so that none arrives after a newer one and undoes it. Not stopped
+    // with the page: what was corrected is still sent after leaving it.
+    this.saves
+      .pipe(
+        groupBy(({ id }) => id),
+        mergeMap((row) => row.pipe(concatMap((save) => this.send(save)))),
+      )
+      .subscribe();
   }
 
   load(): void {
@@ -333,15 +355,12 @@ export class TransactionsPage {
     }).subscribe({
       next: ({ items, lists }) => {
         this.lists = lists;
-        // A row that changes place takes the focus off its cell.
-        const focused = this.host.nativeElement.querySelector<HTMLElement>('.cell :focus');
-        this.items.set(items);
-        this.shownMonth = month;
-        this.status.set('ready');
-        this.highlight(items);
-        if (focused) {
-          this.afterRender(() => focused.focus());
-        }
+        this.keepingFocus(() => {
+          this.items.set(items);
+          this.shownMonth = month;
+          this.status.set('ready');
+          this.highlight(items);
+        });
       },
       // The error screen is only for a month with nothing to show: old rows are better than none.
       error: () =>
@@ -404,10 +423,20 @@ export class TransactionsPage {
   }
 
   openCell(row: Row, field: CellField): void {
-    // What was not taken is not thrown away for another cell: it waits to be fixed, or for Esc.
-    if (this.cell()?.error) {
-      this.host.nativeElement.querySelector<HTMLElement>('input.edita')?.focus();
-      return;
+    // Another still open is saved here, not as it loses the focus: a row that moves between the
+    // press and the release of the button loses the click. What is not taken is not thrown away: it
+    // waits to be fixed, or for Esc.
+    const open = this.cell();
+    const editor = this.host.nativeElement.querySelector<HTMLInputElement>('input.edita');
+    if (open && editor) {
+      // A cell of the same row is opened with what was just saved.
+      const sameRow = open.id === row.id;
+      if (!this.finish(editor.value, sameRow ? field : undefined)) {
+        editor.focus();
+      }
+      if (sameRow || this.cell()) {
+        return;
+      }
     }
     // The year is written only when it is not the current one.
     const day = row.transactionDate.startsWith(today().slice(0, 4)) ? 'dd/MM' : 'dd/MM/yyyy';
@@ -518,15 +547,13 @@ export class TransactionsPage {
         });
       }
     }
+    // As it is now, and taken with the cell still open, which keeps it listed.
+    const now = this.rows().find(({ id }) => id === cell.id);
     this.cell.set(null);
     if (then === 'stay') {
       this.focusCell(cell.id, cell.field);
-    } else if (then) {
-      // As it is now, with what was just saved.
-      this.openCell(
-        this.rows().find(({ id }) => id === cell.id)!,
-        then,
-      );
+    } else if (then && now) {
+      this.openCell(now, then);
     }
     return true;
   }
@@ -561,6 +588,9 @@ export class TransactionsPage {
 
   // Shows the change at once, and sends it in its turn.
   private save(save: Save): void {
+    if (save.change.transactionDate) {
+      this.redated.add(save.id);
+    }
     this.pending.update((all) => {
       const pending = all.get(save.id) ?? {
         saved: this.items().find(({ id }) => id === save.id)!,
@@ -571,14 +601,20 @@ export class TransactionsPage {
     this.saves.next(save);
   }
 
-  // The API takes a whole transaction: as it last had it, with this change.
   private send({ id, change, written, description }: Save): Observable<unknown> {
     return defer(() =>
-      this.transactionService.update(id, { ...this.pending().get(id)!.saved, ...change }),
+      // The whole of it, as the API last had it, notes included.
+      this.transactionService.update(id, { ...this.pending().get(id)!.saved, ...change }, this),
     ).pipe(
-      tap((saved) => this.answered(id, change, saved)),
+      tap((saved) => {
+        this.keepingFocus(() => this.answered(id, change, saved));
+        // A load still on its way may have been answered from before this save.
+        if (this.request && !this.request.closed) {
+          this.load();
+        }
+      }),
       catchError((error: HttpErrorResponse) => {
-        this.answered(id, change);
+        this.keepingFocus(() => this.answered(id, change));
         // Stays until closed: it has what was typed, which the row no longer shows.
         this.snackBar.open(
           `“${written}” não foi salvo em ${description}. ${saveFailure(error)}`,
@@ -605,6 +641,15 @@ export class TransactionsPage {
       }
       return rest;
     });
+  }
+
+  // A row that changes place takes the focus off its cell, which is given back.
+  private keepingFocus(change: () => void): void {
+    const focused = this.host.nativeElement.querySelector<HTMLElement>('.cell :focus');
+    change();
+    if (focused) {
+      this.afterRender(() => focused.focus());
+    }
   }
 
   private focusCell(id: string, field: CellField): void {

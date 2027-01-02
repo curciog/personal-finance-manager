@@ -50,21 +50,22 @@ export type AccountData = Omit<Account, 'id' | 'currentBalance' | 'active'>;
 @Injectable({ providedIn: 'root' })
 export class AccountService {
   private readonly http = inject(HttpClient);
-  private readonly changes = new Subject<void>();
+  private readonly changes = new Subject<object | undefined>();
 
   // Emits each time something a balance comes from may have changed, for the balances that stay on
-  // screen.
+  // screen. With who made the change, when it has it on screen already.
   readonly balancesChanged = this.changes.asObservable();
 
   // A change that fails can still have happened: with no answer or an error of the service, nobody
   // knows, and what is not found was already changed elsewhere. A refusal changes nothing.
-  announcingBalanceChange<T>(request: Observable<T>): Observable<T> {
+  // A failure names nobody: who asked does not know what happened either.
+  announcingBalanceChange<T>(request: Observable<T>, by?: object): Observable<T> {
     return request.pipe(
       tap({
-        next: () => this.changes.next(),
+        next: () => this.changes.next(by),
         error: ({ status }: HttpErrorResponse) => {
           if (status === 0 || status === 404 || status >= 500) {
-            this.changes.next();
+            this.changes.next(undefined);
           }
         },
       }),

@@ -105,9 +105,11 @@ export class TransactionService {
     );
   }
 
-  update(id: string, data: TransactionData): Observable<Transaction> {
+  // `by` is who already shows the change, and need not load it again.
+  update(id: string, data: TransactionData, by?: object): Observable<Transaction> {
     return this.accounts.announcingBalanceChange(
       this.http.put<Transaction>(`/api/v1/transactions/${id}`, requestBody(data)),
+      by,
     );
   }
 

@@ -287,10 +287,9 @@ describe('TransactionsPage', () => {
       )!;
     const expectPut = (id = 't2'): TestRequest =>
       api.expectOne({ method: 'PUT', url: `/api/v1/transactions/${id}` });
-    // Answers a save, and the reload of the month that it causes.
+    // Answers a save with the transaction as saved. The month is not asked again.
     const answer = async (request: TestRequest, items: Transaction[]): Promise<void> => {
       request.flush(items.find(({ id }) => request.request.url.endsWith(id))!);
-      expectMonth().flush(pageOf(items));
       await fixture.whenStable();
     };
     const sent = {
@@ -332,7 +331,7 @@ describe('TransactionsPage', () => {
       expect(label()).toBe('Data de Dinner');
       expect(document.activeElement).toBe(editor());
       await answer(expectPut(), [pay, { ...lunch, description: 'Dinner' }]);
-      // The reload leaves the open cell as it was, with the focus.
+      // The answer leaves the open cell as it was, with the focus.
       expect(document.activeElement).toBe(editor());
 
       write('02/01/2026');
@@ -566,25 +565,25 @@ describe('TransactionsPage', () => {
       await open('Editar descrição de Lunch');
       write('Dinner');
       await press('Tab');
-      write('02/01/2026');
+      write('02/12/2026');
       await press('Enter');
 
       const first = expectPut();
-      expect(cells(2).slice(0, 2)).toEqual(['Dinner', 'sex, 2 jan']);
+      expect(cells(2).slice(0, 2)).toEqual(['Dinner', 'qua, 2 dez']);
       api.expectNone({ method: 'PUT', url: '/api/v1/transactions/t2' });
       await answer(first, [pay, { ...lunch, description: 'Dinner' }]);
-      // Still shown, over what the reload brought.
-      expect(cells(2)[1]).toBe('sex, 2 jan');
+      // Still shown, over what the first answer brought.
+      expect(cells(2)[1]).toBe('qua, 2 dez');
 
       const second = expectPut();
       expect(second.request.body).toEqual({
         ...sent,
         description: 'Dinner',
-        transactionDate: '2026-01-02',
+        transactionDate: '2026-12-02',
       });
       await answer(second, [
         pay,
-        { ...lunch, description: 'Dinner', transactionDate: '2026-01-02' },
+        { ...lunch, description: 'Dinner', transactionDate: '2026-12-02' },
       ]);
     });
 
@@ -593,7 +592,7 @@ describe('TransactionsPage', () => {
       await open('Editar descrição de Lunch');
       write('Dinner');
       await press('Tab');
-      write('02/01/2026');
+      write('02/12/2026');
       await press('Enter');
 
       expectPut().flush(null, { status: 409, statusText: 'Conflict' });
@@ -606,8 +605,100 @@ describe('TransactionsPage', () => {
       expect(cells(2)[0]).toBe('Lunch');
       // The next one goes without what failed.
       const second = expectPut();
-      expect(second.request.body).toEqual({ ...sent, transactionDate: '2026-01-02' });
-      await answer(second, [pay, { ...lunch, transactionDate: '2026-01-02' }]);
+      expect(second.request.body).toEqual({ ...sent, transactionDate: '2026-12-02' });
+      await answer(second, [pay, { ...lunch, transactionDate: '2026-12-02' }]);
+    });
+
+    it('does not hold one row for another', async () => {
+      await open('Editar valor de Lunch');
+      write('20');
+      await press('Enter');
+      await open('Editar valor de December pay');
+      write('30');
+      await press('Enter');
+
+      const first = expectPut('t2');
+      const second = expectPut('t1');
+
+      await answer(second, [{ ...pay, amount: 30 }]);
+      await answer(first, [{ ...lunch, amount: 20 }]);
+      expect(fixture.nativeElement.textContent).toContain('+ 30,00');
+      expect(fixture.nativeElement.textContent).toContain('20,00');
+    });
+
+    it('sends the notes along, which no cell shows', async () => {
+      const noted = { ...lunch, notes: 'With Bia' };
+      TestBed.inject(TransactionService).create(noted).subscribe();
+      api.expectOne({ method: 'POST', url: '/api/v1/transactions' }).flush(noted);
+      expectMonth().flush(pageOf([pay, noted]));
+      await fixture.whenStable();
+
+      await open('Editar descrição de Lunch');
+      write('Dinner');
+      await press('Tab');
+      write('02/12/2026');
+      await press('Enter');
+
+      const first = expectPut();
+      expect(first.request.body.notes).toBe('With Bia');
+      await answer(first, [{ ...noted, description: 'Dinner' }]);
+      expect(expectPut().request.body.notes).toBe('With Bia');
+    });
+
+    it('moves the row to its place, and out of the month once the cell closes', async () => {
+      await open('Editar data de Lunch');
+      write('30/12/2026');
+      await press('Tab');
+
+      // Newest first, with the open cell and the focus in its new place.
+      expect(cells(1)[0]).toBe('Lunch');
+      expect(label()).toBe('Conta de Lunch');
+      await answer(expectPut(), [{ ...lunch, transactionDate: '2026-12-30' }]);
+      await press('Escape');
+
+      await open('Editar data de Lunch');
+      write('02/01/2027');
+      await press('Tab');
+      // Gone to January, and still there for Tab to go on.
+      expect(label()).toBe('Conta de Lunch');
+      await answer(expectPut(), [{ ...lunch, transactionDate: '2027-01-02' }]);
+      expect(label()).toBe('Conta de Lunch');
+
+      await press('Escape');
+      expect(fixture.nativeElement.textContent).not.toContain('Lunch');
+      expect(fixture.nativeElement.querySelectorAll('tbody tr').length).toBe(1);
+    });
+
+    it('asks again for a month that was on its way when a save was answered', async () => {
+      await open('Editar valor de Lunch');
+      write('20');
+      await press('Enter');
+      const save = expectPut();
+      TestBed.inject(TransactionService).create(pay).subscribe();
+      api.expectOne({ method: 'POST', url: '/api/v1/transactions' }).flush(pay);
+      const stale = expectMonth();
+
+      save.flush({ ...lunch, amount: 20 });
+      await fixture.whenStable();
+
+      expect(stale.cancelled).toBe(true);
+      expectMonth().flush(pageOf([pay, { ...lunch, amount: 20 }]));
+      await fixture.whenStable();
+      expect(fixture.nativeElement.textContent).toContain('20,00');
+    });
+
+    it('saves the open cell on the click on another, which keeps the focus till then', async () => {
+      await open('Editar descrição de Lunch');
+      write('Dinner');
+      const other = button('Editar valor de December pay');
+      const down = new MouseEvent('mousedown', { bubbles: true, cancelable: true });
+      other.dispatchEvent(down);
+      expect(down.defaultPrevented).toBe(true);
+      other.click();
+      await fixture.whenStable();
+
+      expect(label()).toBe('Valor de December pay');
+      expect(expectPut().request.body.description).toBe('Dinner');
     });
 
     it('does not show as saved what the connection lost', async () => {
