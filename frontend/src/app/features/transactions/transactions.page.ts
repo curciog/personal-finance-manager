@@ -139,6 +139,8 @@ interface Save {
 interface Removal {
   id: string;
   removed: Row;
+  // With no way back, and so no "Desfazer".
+  final: boolean;
 }
 
 // The buttons above the list. '' lists both types.
@@ -924,7 +926,7 @@ export class TransactionsPage {
       categories.find(({ id }) => id === row.categoryId),
     ].some((used) => used?.active === false);
     if (!archived) {
-      this.delete(row);
+      this.delete(row, false);
       return;
     }
     // The focus takes a moment to reach the dialog, and until then a second Enter clicks
@@ -940,14 +942,14 @@ export class TransactionsPage {
       .afterClosed()
       .subscribe((confirmed) => {
         if (confirmed) {
-          this.delete(row);
+          this.delete(row, true);
         }
       });
   }
 
   // The row leaves at once, and the focus goes to the trash can of the next one, or of the one before
   // the last. Sent in the turn of the row, after what was corrected in it.
-  private delete(row: Row): void {
+  private delete(row: Row, final: boolean): void {
     if (this.deleting().has(row.id)) {
       return;
     }
@@ -955,19 +957,23 @@ export class TransactionsPage {
     const at = cans.findIndex((can) => can.dataset['cell'] === `${row.id} delete`);
     const next = (cans[at + 1] ?? cans[at - 1])?.dataset['cell'];
     this.deleting.update((ids) => new Set(ids).add(row.id));
-    this.saves.next({ id: row.id, removed: row });
+    this.saves.next({ id: row.id, removed: row, final });
     this.afterRender(() =>
       this.host.nativeElement.querySelector<HTMLElement>(`[data-cell="${next}"]`)?.focus(),
     );
   }
 
-  private sendRemoval({ id, removed }: Removal): Observable<unknown> {
+  private sendRemoval({ id, removed, final }: Removal): Observable<unknown> {
     // The change is announced, which reloads the month.
     return this.transactionService.delete(id).pipe(
       tap(() => {
         this.remove(id);
         this.tell(() =>
-          this.entries.announceRemoval(removed.description, () => this.entries.restore(removed)),
+          final
+            ? this.entries.notify(`Excluído: ${removed.description}.`)
+            : this.entries.announceRemoval(removed.description, () =>
+                this.entries.restore(removed),
+              ),
         );
       }),
       catchError(({ status }: HttpErrorResponse) => {

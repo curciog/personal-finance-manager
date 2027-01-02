@@ -1842,6 +1842,20 @@ describe('TransactionsPage', () => {
     };
     const expectDelete = (id: string): TestRequest =>
       api.expectOne({ method: 'DELETE', url: `/api/v1/transactions/${id}` });
+    // Lunch has both archived.
+    it.each([
+      ['account', { accountId: 'a2', categoryId: 'c3' }],
+      ['category', { accountId: 'a1', categoryId: 'c2' }],
+    ])('asks first with an archived %s, and offers no "Desfazer"', async (_, used) => {
+      await receiveMonth([pay, { ...lunch, ...used }]);
+      const notice = vi.spyOn(TestBed.inject(MatSnackBar), 'open');
+
+      await confirmDelete(1);
+      await remove(expectDelete('t2'));
+
+      expect(notice.mock.calls).toEqual([['Excluído: Lunch.', 'Fechar', { duration: 5000 }]]);
+      expectMonth().flush(pageOf([pay]));
+    });
     const fail = async (request: TestRequest, status: number): Promise<void> => {
       request.flush(null, { status, statusText: 'Error' });
       await fixture.whenStable();
