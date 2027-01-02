@@ -804,6 +804,8 @@ describe('TransactionsPage', () => {
         { detail: 'Account is inactive' },
         { status: 400, statusText: 'Bad Request' },
       );
+      expectMonth().flush(pageOf([pay, { ...lunch, amount: 20 }]));
+      receiveNames();
       await fixture.whenStable();
 
       expect(notice).toHaveBeenLastCalledWith(
@@ -919,6 +921,98 @@ describe('TransactionsPage', () => {
         'Não foi salvo em Lunch: “99”. O lançamento não foi salvo. Confira os dados e tente de novo.',
         'Fechar',
       );
+    });
+
+    // A save refused for good, and what is asked again after it.
+    const refuse = async (request: TestRequest, status: number, detail: string): Promise<void> => {
+      request.flush({ detail }, { status, statusText: 'Refused' });
+      // On a 404 the month is asked twice, the second taking the place of the first.
+      const months = api.match((asked) => asked.url === '/api/v1/transactions');
+      months
+        .filter((month) => !month.cancelled)
+        .forEach((month) => month.flush(pageOf([pay, lunch])));
+      if (detail !== 'Transaction not found') {
+        receiveNames();
+      }
+      await fixture.whenStable();
+    };
+
+    it.each([
+      [409, 'Account is inactive', 'Essa conta foi arquivada. Escolha outra.'],
+      [404, 'Account not found', 'Essa conta não existe mais. Escolha outra.'],
+    ])('puts the row back on a %s "%s", and says why', async (status, detail, reason) => {
+      const notice = noticed();
+      await open('Editar conta de Lunch');
+      option('Wallet').click();
+      await fixture.whenStable();
+
+      await refuse(expectPut(), status, detail);
+
+      expect(cells(2)[2]).toBe('Old bank');
+      expect(warning()).toBeUndefined();
+      expect(said(notice)).toEqual([`“Wallet” não foi salvo em Lunch. ${reason}`]);
+    });
+
+    it.each([
+      [409, 'Category is inactive', 'Essa categoria foi arquivada. Escolha outra.'],
+      [404, 'Category not found', 'Essa categoria não existe mais. Escolha outra.'],
+    ])('puts the row back on a %s "%s", sent again', async (status, detail, reason) => {
+      const notice = noticed();
+      await open('Editar categoria de Lunch');
+      option('Salary').click();
+      await fixture.whenStable();
+      await lose(expectPut());
+
+      await sendAgain();
+      await refuse(expectPut(), status, detail);
+
+      expect(cells(2)[3]).toBe('Food');
+      expect(warning()).toBeUndefined();
+      expect(notice).toHaveBeenLastCalledWith(`Não foi salvo em Lunch. ${reason}`, 'Fechar');
+    });
+
+    it('keeps what went along with a refused account, to be sent again', async () => {
+      await correct('Editar valor de Lunch', '99');
+      await lose(expectPut());
+      await open('Editar conta de Lunch');
+      option('Wallet').click();
+      await fixture.whenStable();
+
+      await refuse(expectPut(), 409, 'Account is inactive');
+
+      expect([cells(2)[2], cells(2)[4]]).toEqual(['Old bank', '99,00']);
+      await sendAgain();
+      const again = expectPut();
+      expect(again.request.body).toMatchObject({ accountId: 'a2', amount: 99 });
+      await answer(again, [{ ...lunch, amount: 99 }]);
+    });
+
+    it('still sends what was corrected after the refused one', async () => {
+      await open('Editar conta de Lunch');
+      option('Wallet').click();
+      await fixture.whenStable();
+      await correct('Editar valor de Lunch', '99');
+
+      await refuse(expectPut(), 409, 'Account is inactive');
+
+      const next = expectPut();
+      expect(next.request.body).toMatchObject({ accountId: 'a2', amount: 99 });
+      await answer(next, [{ ...lunch, amount: 99 }]);
+    });
+
+    it('takes out the row excluded meanwhile, and sends nothing more of it', async () => {
+      const notice = noticed();
+      await correct('Editar valor de Lunch', '99');
+      await correct('Editar descrição de Lunch', 'Dinner');
+      await open('Editar data de Dinner');
+
+      await refuse(expectPut(), 404, 'Transaction not found');
+
+      expect(editor()).toBeNull();
+      expect(button('Editar valor de Dinner')).toBeNull();
+      expect(said(notice)).toEqual([
+        '“99” não foi salvo em Lunch. Esse lançamento foi excluído. Volte para os lançamentos.',
+      ]);
     });
 
     it('keeps listed what was not saved, out of the totals of another month', async () => {

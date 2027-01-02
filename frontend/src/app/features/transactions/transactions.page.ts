@@ -115,6 +115,14 @@ interface OpenCell {
 // What a cell changes in its transaction.
 type Change = Partial<TransactionData>;
 
+// What the API refuses for its account or category, which no second try would change.
+const UNUSABLE: Record<string, 'accountId' | 'categoryId'> = {
+  'Account not found': 'accountId',
+  'Account is inactive': 'accountId',
+  'Category not found': 'categoryId',
+  'Category is inactive': 'categoryId',
+};
+
 // A change to send, and how to say it should it fail.
 interface Save {
   id: string;
@@ -208,6 +216,8 @@ export class TransactionsPage {
   private freshTimer?: ReturnType<typeof setTimeout>;
   // The month of the rows, to tell a reload of it from the load of another.
   private shownMonth = '';
+  // Whether an account or category turned out to be other than the names say.
+  private staleNames = false;
   readonly smallScreen = injectSmallScreen();
 
   readonly status = signal<'loading' | 'error' | 'ready'>('loading');
@@ -364,15 +374,17 @@ export class TransactionsPage {
     }
     this.request = forkJoin({
       items: this.transactionService.listAll(monthDays(month)),
-      lists: this.lists
-        ? of(this.lists)
-        : forkJoin({
-            accounts: this.accountService.list(),
-            categories: this.categoryService.list(),
-          }),
+      lists:
+        this.lists && !this.staleNames
+          ? of(this.lists)
+          : forkJoin({
+              accounts: this.accountService.list(),
+              categories: this.categoryService.list(),
+            }),
     }).subscribe({
       next: ({ items, lists }) => {
         this.lists = lists;
+        this.staleNames = false;
         this.keepingFocus(() => {
           this.items.set(items);
           this.shownMonth = month;
@@ -637,7 +649,11 @@ export class TransactionsPage {
   private send(save: Save): Observable<unknown> {
     const { id, change, written, description, undoes, again } = save;
     return defer(() => {
-      const correction = this.transactionService.corrections().get(id)!;
+      const correction = this.transactionService.corrections().get(id);
+      // Dropped meanwhile, as one before it was refused.
+      if (!correction?.changes.includes(change)) {
+        return EMPTY;
+      }
       // As the API has it: newer in the row, after a load, or else as it was last answered.
       const had = this.items().find((item) => item.id === id) ?? correction.saved;
       // With the earlier ones that were not saved, which this takes along.
@@ -676,10 +692,26 @@ export class TransactionsPage {
         catchError((error: HttpErrorResponse) => {
           // Without an answer, or with an error of the service, it is kept, to be sent again.
           const kept = error.status === 0 || error.status >= 500;
-          const typed = again ? correction.unsaved!.filter(Boolean).map((text) => `“${text}”`) : [];
-          this.keepingFocus(() =>
-            kept ? this.keep(save) : this.answered(id, again ? taken : [change]),
-          );
+          const detail: string = error.error?.detail ?? '';
+          const field = UNUSABLE[detail];
+          const typed =
+            again && !field ? correction.unsaved!.filter(Boolean).map((text) => `“${text}”`) : [];
+          this.keepingFocus(() => {
+            if (kept) {
+              this.keep(save);
+            } else if (detail === 'Transaction not found') {
+              this.remove(id);
+            } else if (field) {
+              this.refuse(id, taken, field);
+            } else {
+              this.answered(id, again ? taken : [change]);
+            }
+          });
+          // For the lists to offer what there is now.
+          if (field && !this.destroyRef.destroyed) {
+            this.staleNames = true;
+            this.load();
+          }
           // The row says it, when it is there to be seen.
           if (kept && !this.destroyRef.destroyed && this.onScreen(id)) {
             return EMPTY;
@@ -687,7 +719,7 @@ export class TransactionsPage {
           const what = undoes
             ? `Não deu para desfazer “${description}”.`
             : again
-              ? `Não foi salvo em ${description}: ${typed.join(', ')}.`
+              ? `Não foi salvo em ${description}${typed.length ? `: ${typed.join(', ')}` : ''}.`
               : `“${written}” não foi salvo em ${description}.`;
           // Stays until closed: it has what was typed, which the row may no longer show.
           const failure = this.snackBar.open(`${what} ${saveFailure(error)}`, 'Fechar');
@@ -732,6 +764,36 @@ export class TransactionsPage {
         : correction!.changes,
       unsaved: again ? correction!.unsaved : [...(correction!.unsaved ?? []), written],
     }));
+  }
+
+  // Takes the refused account or category out of what was sent. The rest that went along is kept,
+  // to be sent again. With none of it changing that one, it was changed elsewhere: all of it goes.
+  private refuse(id: string, taken: Change[], field: 'accountId' | 'categoryId'): void {
+    const own = taken.some((change) => field in change);
+    taken.forEach((change) =>
+      (own ? [field] : (Object.keys(change) as (keyof Change)[])).forEach(
+        (key) => delete change[key],
+      ),
+    );
+    this.correct(id, (correction) => {
+      const { saved, unsaved = [] } = correction!;
+      const changes = correction!.changes.filter(
+        (change) => !taken.includes(change) || Object.keys(change).length > 0,
+      );
+      const left = changes.some((change) => taken.includes(change));
+      return changes.length > 0
+        ? { saved, changes, unsaved: left ? unsaved : undefined }
+        : undefined;
+    });
+  }
+
+  // Excluded elsewhere: there is no row left to keep anything in.
+  private remove(id: string): void {
+    if (this.cell()?.id === id) {
+      this.cell.set(null);
+    }
+    this.items.update((items) => items.filter((item) => item.id !== id));
+    this.correct(id, () => undefined);
   }
 
   // Takes out what is done with: saved, or refused, which leaves the row as the API has it.
