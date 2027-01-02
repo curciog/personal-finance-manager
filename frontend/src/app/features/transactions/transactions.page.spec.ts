@@ -645,28 +645,55 @@ describe('TransactionsPage', () => {
       expect(expectPut().request.body.notes).toBe('With Bia');
     });
 
-    it('moves the row to its place, and out of the month once the cell closes', async () => {
+    it('moves the row only once none of its cells is open', async () => {
+      const first = (): string => cells(1)[0];
       await open('Editar data de Lunch');
       write('30/12/2026');
       await press('Tab');
 
-      // Newest first, with the open cell and the focus in its new place.
-      expect(cells(1)[0]).toBe('Lunch');
-      expect(label()).toBe('Conta de Lunch');
+      // Ahead of today now, and still where it was.
+      expect(first()).toBe('December pay');
+      expect(fixture.nativeElement.textContent).not.toContain('Ainda a lápis');
       await answer(expectPut(), [{ ...lunch, transactionDate: '2026-12-30' }]);
-      await press('Escape');
+      expect(first()).toBe('December pay');
 
+      await press('Escape');
+      expect(fixture.nativeElement.textContent).toContain('Ainda a lápis');
+      expect(first()).toBe('Lunch');
+    });
+
+    it('gives the focus that left the row back to it, in the other card', async () => {
       await open('Editar data de Lunch');
+      write('30/12/2026');
+      fixture.nativeElement.querySelector('button[aria-label="Excluir Lunch"]').focus();
+      await fixture.whenStable();
+
+      expect(fixture.nativeElement.textContent).toContain('Ainda a lápis');
+      expect(document.activeElement).toBe(button('Excluir Lunch'));
+      expectPut();
+    });
+
+    it('keeps a row of another month, or out of the search, while a cell is open', async () => {
+      fixture.componentInstance.search.set('lunch');
+      await open('Editar descrição de Lunch');
+      write('Dinner');
+      await press('Tab');
       write('02/01/2027');
       await press('Tab');
-      // Gone to January, and still there for Tab to go on.
-      expect(label()).toBe('Conta de Lunch');
-      await answer(expectPut(), [{ ...lunch, transactionDate: '2027-01-02' }]);
-      expect(label()).toBe('Conta de Lunch');
+
+      expect(label()).toBe('Conta de Dinner');
+      const save = expectPut();
+      await answer(save, [{ ...lunch, description: 'Dinner' }]);
+      expectPut().flush({ ...lunch, description: 'Dinner', transactionDate: '2027-01-02' });
+      await fixture.whenStable();
+      expect(label()).toBe('Conta de Dinner');
 
       await press('Escape');
-      expect(fixture.nativeElement.textContent).not.toContain('Lunch');
-      expect(fixture.nativeElement.querySelectorAll('tbody tr').length).toBe(1);
+      expect(button('Editar conta de Dinner')).toBeNull();
+      fixture.componentInstance.search.set('');
+      await fixture.whenStable();
+      expect(button('Editar conta de Dinner')).toBeNull();
+      expect(button('Editar conta de December pay')).not.toBeNull();
     });
 
     it('asks again for a month that was on its way when a save was answered', async () => {

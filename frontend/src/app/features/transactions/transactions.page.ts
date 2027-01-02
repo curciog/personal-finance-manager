@@ -70,6 +70,9 @@ type Row = Transaction & {
   day: string;
   // Dated after today: still in pencil, and out of the totals.
   ahead: boolean;
+  // The day it is placed by, in the order and in its card: its own, or, while a cell of it is open,
+  // the one it had when that began, so that it does not move from under the person.
+  at: string;
 };
 
 // The columns corrected in the table itself, as the button of each cell says them.
@@ -86,6 +89,8 @@ const CELL_NAMES: Record<CellField, string> = {
 // The one open to be corrected.
 interface OpenCell {
   id: string;
+  // Where its row stays, until none of its cells is open.
+  at: string;
   field: CellField;
   // As written in its field, or the id chosen in its list.
   value: string;
@@ -127,10 +132,10 @@ function byDay(rows: Row[]) {
   const days: { date: string; label: string; rows: Row[] }[] = [];
   for (const row of rows) {
     const last = days.at(-1);
-    if (last?.date === row.transactionDate) {
+    if (last?.date === row.at) {
       last.rows.push(row);
     } else {
-      days.push({ date: row.transactionDate, label: row.day, rows: [row] });
+      days.push({ date: row.at, label: row.day, rows: [row] });
     }
   }
   return days;
@@ -209,6 +214,7 @@ export class TransactionsPage {
     const accounts = nameById(this.lists?.accounts ?? []);
     const categories = new Map(this.lists?.categories.map((category) => [category.id, category]));
     const now = today();
+    const open = this.cell();
     const rows = this.items().map((item) => {
       const pending = this.pending().get(item.id);
       const shown: Transaction = pending
@@ -226,18 +232,16 @@ export class TransactionsPage {
         day: shortDay(shown.transactionDate, now, this.locale),
         // Days like 2026-12-24 compare correctly as text.
         ahead: shown.transactionDate > now,
+        at: open?.id === item.id ? open.at : shown.transactionDate,
       };
     });
-    // The month is not loaded again after a correction, so it is put in order here, newest first. A
-    // row taken to another month leaves once its cell is closed, for Tab to go on meanwhile.
+    // The month is not loaded again after a correction, so it is put in order here, newest first,
+    // without those taken to another month.
     return rows
       .filter(
-        ({ id, transactionDate }) =>
-          !this.redated.has(id) ||
-          transactionDate.startsWith(this.month()) ||
-          this.cell()?.id === id,
+        ({ id, at }) => !this.redated.has(id) || open?.id === id || at.startsWith(this.month()),
       )
-      .sort((a, b) => b.transactionDate.localeCompare(a.transactionDate));
+      .sort((a, b) => b.at.localeCompare(a.at));
   });
   // The button and the search of the address.
   readonly type = signal<CategoryType | ''>('');
@@ -246,19 +250,21 @@ export class TransactionsPage {
   readonly listed = computed(() => {
     const type = this.type();
     const wanted = plain(this.search().trim());
+    // With a cell open, it stays though it no longer matches.
     return this.rows().filter(
       (row) =>
-        (!type || row.type === type) &&
-        [row.description, row.accountName, row.categoryName].some((text) =>
-          plain(text).includes(wanted),
-        ),
+        row.id === this.cell()?.id ||
+        ((!type || row.type === type) &&
+          [row.description, row.accountName, row.categoryName].some((text) =>
+            plain(text).includes(wanted),
+          )),
     );
   });
   // The listed ones that have happened, and those still ahead, the nearest first.
-  readonly happened = computed(() => this.listed().filter((row) => !row.ahead));
+  readonly happened = computed(() => this.listed().filter((row) => row.at <= today()));
   readonly upcoming = computed(() =>
     this.listed()
-      .filter((row) => row.ahead)
+      .filter((row) => row.at > today())
       .reverse(),
   );
   readonly days = computed(() => byDay(this.happened()));
@@ -447,7 +453,8 @@ export class TransactionsPage {
       category: row.categoryId,
       amount: toAmountText(row.amount),
     }[field];
-    this.cell.set({ id: row.id, field, value, options: this.cellOptions(row, field) });
+    const options = this.cellOptions(row, field);
+    this.cell.set({ id: row.id, at: row.at, field, value, options });
     this.tabbed = null;
     this.afterRender(() => {
       const list = this.list();
@@ -482,8 +489,12 @@ export class TransactionsPage {
   }
 
   // Clicking outside saves. Later, as a row moved by a reload loses the focus only until it is given
-  // back, and the window left for another keeps it.
-  leaveCell(id: string, field: CellField, input: HTMLInputElement): void {
+  // back, and the window left for another keeps it. Where the focus went, as by Tab out of the row,
+  // may be in the row that now moves, which would take the focus away.
+  leaveCell(id: string, field: CellField, input: HTMLInputElement, to: EventTarget | null): void {
+    if (to instanceof HTMLElement) {
+      this.afterRender(() => this.giveBackFocus(to));
+    }
     queueMicrotask(() => {
       if (this.isOpen(id, field) && document.activeElement !== input) {
         this.finish(input.value);
@@ -547,7 +558,7 @@ export class TransactionsPage {
         });
       }
     }
-    // As it is now, and taken with the cell still open, which keeps it listed.
+    // As it is now, and taken with the cell still open, which keeps it listed and in its place.
     const now = this.rows().find(({ id }) => id === cell.id);
     this.cell.set(null);
     if (then === 'stay') {
@@ -649,6 +660,16 @@ export class TransactionsPage {
     change();
     if (focused) {
       this.afterRender(() => focused.focus());
+    }
+  }
+
+  private giveBackFocus(to: HTMLElement): void {
+    if (document.activeElement === document.body) {
+      // Drawn anew, when its row went to the other card.
+      const again = to.isConnected
+        ? to
+        : this.host.nativeElement.querySelector<HTMLElement>(`[data-cell="${to.dataset['cell']}"]`);
+      again?.focus();
     }
   }
 

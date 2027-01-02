@@ -226,6 +226,7 @@
             [routerLink]="['/transactions', row.id, 'edit']"
             queryParamsHandling="preserve"
             [attr.aria-label]="'Editar ' + row.description"
+            [attr.data-cell]="row.id + ' edit'"
           >
             Editar
           </a>
@@ -234,6 +235,7 @@
             type="button"
             [disabled]="deleting().has(row.id)"
             [attr.aria-label]="'Excluir ' + row.description"
+            [attr.data-cell]="row.id + ' delete'"
             (click)="confirmDelete(row)"
           >
             Excluir
@@ -328,7 +330,7 @@
           [value]="cell()!.typed ?? cell()!.value"
           (keydown)="inputKey($event, input)"
           (input)="typeInCell(input.value)"
-          (blur)="leaveCell(row.id, field, input)"
+          (blur)="leaveCell(row.id, field, input, $event.relatedTarget)"
         />
         @if (cell()!.error; as error) {
           <span id="cell-error" class="erro-cel" role="alert">{{ error }}</span>
