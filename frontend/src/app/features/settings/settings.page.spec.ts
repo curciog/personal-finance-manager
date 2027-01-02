@@ -6,7 +6,7 @@ import { provideRouter, Router } from '@angular/router';
 import { AuthService } from '../../core/auth/auth.service';
 import { chooseTheme } from '../../core/theme';
 import { fakeScreen } from '../../shared/screen.fake';
-import { TransactionService } from '../transactions/transaction.service';
+import { Correction, TransactionService } from '../transactions/transaction.service';
 import { SettingsPage } from './settings.page';
 
 describe('SettingsPage', () => {
@@ -92,11 +92,13 @@ describe('SettingsPage', () => {
     await onAPhone();
     const transactions = TestBed.inject(TransactionService);
     transactions.draft.set({ userId: '1', cents: 500 });
+    transactions.corrections.set(new Map([['t1', {} as Correction]]));
 
     signOutButton()!.click();
     api.expectOne('/api/v1/auth/logout').flush(null);
 
     expect(transactions.draft()).toBeNull();
+    expect(transactions.corrections().size).toBe(0);
     expect(navigate).toHaveBeenCalledWith(['/login'], expect.anything());
     expect(TestBed.inject(AuthService).accessToken).toBeNull();
   });

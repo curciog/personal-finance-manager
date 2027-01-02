@@ -15,6 +15,7 @@ export function injectSignOut(): () => void {
     auth.logout().subscribe({
       next: () => {
         transactions.draft.set(null);
+        transactions.corrections.set(new Map());
         void router.navigate(['/login'], { info: SIGNED_OUT });
       },
       error: () =>

@@ -47,6 +47,17 @@ function requestBody(data: TransactionData): TransactionData {
   return { accountId, categoryId, description, amount, transactionDate, notes };
 }
 
+// A transaction with corrections of its fields still to be saved, in the order they were made.
+export interface Correction {
+  // As the API last had it.
+  saved: Transaction;
+  changes: Partial<TransactionData>[];
+  // Set once the server did not take them: what was written in the ones that wait to be sent again.
+  unsaved?: string[];
+  // While they are on their way again.
+  sending?: boolean;
+}
+
 @Injectable({ providedIn: 'root' })
 export class TransactionService {
   private readonly http = inject(HttpClient);
@@ -69,6 +80,10 @@ export class TransactionService {
     categoryId?: string | null;
     accountId?: string | null;
   } | null>(null);
+
+  // What was corrected in the table and is not saved yet, by transaction. Here, and not in the page,
+  // for what the server did not take to be there still on coming back to it.
+  readonly corrections = signal<ReadonlyMap<string, Correction>>(new Map());
 
   // Newest first. The API accepts a size from 1 to 100.
   list(

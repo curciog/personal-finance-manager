@@ -60,7 +60,12 @@ import { PhraseFieldComponent } from './phrase-field.component';
 import { readPhrase } from './read-phrase';
 import { EntryService } from './entry.service';
 import { saveFailure } from './save-failure';
-import { Transaction, TransactionData, TransactionService } from './transaction.service';
+import {
+  Correction,
+  Transaction,
+  TransactionData,
+  TransactionService,
+} from './transaction.service';
 import { TransactionsLoadingComponent } from './transactions-loading.component';
 
 // A transaction as its row shows it.
@@ -74,6 +79,9 @@ type Row = Transaction & {
   // The day it is placed by, in the order and in its card: its own, or, while a cell of it is open,
   // the one it had when that began, so that it does not move from under the person.
   at: string;
+  // Kept on screen until saved, and said so while not on its way again.
+  unsaved: boolean;
+  warn: boolean;
 };
 
 // The columns corrected in the table itself, as the button of each cell says them.
@@ -107,12 +115,6 @@ interface OpenCell {
 // What a cell changes in its transaction.
 type Change = Partial<TransactionData>;
 
-// A transaction with changes on their way: as the API last had it, and what is to go over that.
-interface Pending {
-  saved: Transaction;
-  changes: Change[];
-}
-
 // A change to send, and how to say it should it fail.
 interface Save {
   id: string;
@@ -121,6 +123,8 @@ interface Save {
   description: string;
   // For "Desfazer": the transaction as the correction being undone left it.
   undoes?: Transaction;
+  // For "Tentar de novo": nothing of its own, but what was not saved before it.
+  again?: boolean;
 }
 
 // The buttons above the list. '' lists both types.
@@ -195,6 +199,7 @@ export class TransactionsPage {
   private readonly locale = inject(LOCALE_ID);
   private readonly host: ElementRef<HTMLElement> = inject(ElementRef);
   private readonly injector = inject(Injector);
+  private readonly destroyRef = inject(DestroyRef);
   private request?: Subscription;
   // Loaded with the first month and reused by the other ones.
   private lists?: Lists;
@@ -210,8 +215,6 @@ export class TransactionsPage {
   readonly month = signal('');
   // Those of the month, as the API has them.
   private readonly items = signal<Transaction[]>([]);
-  // What was corrected in the table and not yet answered, by transaction.
-  private readonly pending = signal<ReadonlyMap<string, Pending>>(new Map());
   private readonly saves = new Subject<Save>();
   // Those whose date was corrected here, which may have taken them to another month.
   private readonly redated = new Set<string>();
@@ -222,10 +225,8 @@ export class TransactionsPage {
     const now = today();
     const open = this.cell();
     const rows = this.items().map((item) => {
-      const pending = this.pending().get(item.id);
-      const shown: Transaction = pending
-        ? Object.assign({}, pending.saved, ...pending.changes)
-        : item;
+      const pending = this.transactionService.corrections().get(item.id);
+      const shown: Transaction = pending ? Object.assign({}, item, ...pending.changes) : item;
       const category = categories.get(shown.categoryId);
       // It comes with the category, also with one just chosen and not yet answered.
       const type = (pending && category?.type) || shown.type;
@@ -239,13 +240,16 @@ export class TransactionsPage {
         // Days like 2026-12-24 compare correctly as text.
         ahead: shown.transactionDate > now,
         at: open?.id === item.id ? open.at : shown.transactionDate,
+        unsaved: !!pending?.unsaved,
+        warn: !!pending?.unsaved && !pending.sending,
       };
     });
     // The month is not loaded again after a correction, so it is put in order here, newest first,
-    // without those taken to another month.
+    // without those taken to another month. One not saved stays, whatever its month.
     return rows
       .filter(
-        ({ id, at }) => !this.redated.has(id) || open?.id === id || at.startsWith(this.month()),
+        ({ id, at, unsaved }) =>
+          unsaved || !this.redated.has(id) || open?.id === id || at.startsWith(this.month()),
       )
       .sort((a, b) => b.at.localeCompare(a.at));
   });
@@ -256,9 +260,10 @@ export class TransactionsPage {
   readonly listed = computed(() => {
     const type = this.type();
     const wanted = plain(this.search().trim());
-    // With a cell open, it stays though it no longer matches.
+    // With a cell open, or not saved, it stays though it no longer matches.
     return this.rows().filter(
       (row) =>
+        row.unsaved ||
         row.id === this.cell()?.id ||
         ((!type || row.type === type) &&
           [row.description, row.accountName, row.categoryName].some((text) =>
@@ -284,8 +289,9 @@ export class TransactionsPage {
   // whatever is listed. Summed in whole cents, which add up exactly.
   readonly totals = computed(() => {
     const cents = { INCOME: 0, EXPENSE: 0 };
-    for (const { type, amount, ahead } of this.rows()) {
-      if (!ahead) {
+    for (const { type, amount, ahead, unsaved, transactionDate } of this.rows()) {
+      // One not saved may be listed out of its month, whose totals it is not part of.
+      if (!ahead && !(unsaved && !transactionDate.startsWith(this.month()))) {
         cents[type] += Math.round(amount * 100);
       }
     }
@@ -316,7 +322,7 @@ export class TransactionsPage {
   readonly columns = ['description', 'date', 'account', 'category', 'amount', 'actions'];
 
   constructor() {
-    inject(DestroyRef).onDestroy(() => {
+    this.destroyRef.onDestroy(() => {
       this.request?.unsubscribe();
       clearTimeout(this.freshTimer);
     });
@@ -386,7 +392,11 @@ export class TransactionsPage {
       return;
     }
     this.transactionService.written.set(null);
-    this.fresh.set(written);
+    this.standOut(written!);
+  }
+
+  private standOut(id: string): void {
+    this.fresh.set(id);
     clearTimeout(this.freshTimer);
     this.freshTimer = setTimeout(() => this.fresh.set(null), 3000);
   }
@@ -605,63 +615,96 @@ export class TransactionsPage {
 
   // Shows the change at once, and sends it in its turn.
   private save(save: Save): void {
-    if (save.change.transactionDate) {
-      this.redated.add(save.id);
-    }
-    this.pending.update((all) => {
-      const pending = all.get(save.id) ?? {
+    this.correct(save.id, (correction) => {
+      const { saved, changes, ...rest } = correction ?? {
         // A month loaded since may be without what is being undone.
         saved: this.items().find(({ id }) => id === save.id) ?? save.undoes!,
         changes: [],
       };
-      return new Map(all).set(save.id, { ...pending, changes: [...pending.changes, save.change] });
+      return { ...rest, saved, changes: [...changes, save.change] };
     });
     this.saves.next(save);
   }
 
-  private send({ id, change, written, description, undoes }: Save): Observable<unknown> {
+  // A change of nothing, which takes along what was not saved, as the row has it by then.
+  sendAgain({ id, description }: Row): void {
+    this.correct(id, (correction) => ({ ...correction!, sending: true }));
+    this.save({ id, change: {}, written: '', description, again: true });
+    // The button goes away with the warning.
+    this.focusCell(id, 'description');
+  }
+
+  private send(save: Save): Observable<unknown> {
+    const { id, change, written, description, undoes, again } = save;
     return defer(() => {
-      // As the API has it before this change, which is what "Desfazer" gives back.
-      const before = this.pending().get(id)!.saved;
+      const correction = this.transactionService.corrections().get(id)!;
+      // As the API has it: newer in the row, after a load, or else as it was last answered.
+      const had = this.items().find((item) => item.id === id) ?? correction.saved;
+      // With the earlier ones that were not saved, which this takes along.
+      const taken = correction.changes.slice(0, correction.changes.indexOf(change) + 1);
+      // What "Desfazer" gives back: the fields of this correction, as they were before it. What is
+      // sent again gives back all that it takes.
+      const before: Transaction = again ? had : Object.assign({}, had, ...taken.slice(0, -1));
       const back: Change = Object.fromEntries(
-        Object.keys(change).map((key) => [key, before[key as keyof Change]]),
+        Object.keys(again ? Object.assign({}, ...taken) : change).map((key) => [
+          key,
+          before[key as keyof Change],
+        ]),
       );
       // The whole of it, notes included.
-      return this.transactionService.update(id, { ...before, ...change }, this).pipe(
+      return this.transactionService.update(id, Object.assign({}, had, ...taken), this).pipe(
         tap((saved) => {
-          this.keepingFocus(() => this.answered(id, change, saved));
+          this.keepingFocus(() => this.answered(id, taken, saved));
           // A load still on its way may have been answered from before this save, and a month
           // loaded without this one may be the one it is back in.
-          if (
-            (this.request && !this.request.closed) ||
-            !this.items().some((item) => item.id === id)
-          ) {
+          if ((this.request && !this.request.closed) || !this.onScreen(id)) {
             this.load();
+          }
+          if (again) {
+            this.standOut(id);
           }
           this.tell(() =>
             undoes
               ? this.entries.notify(`Desfeito: ${saved.description}.`)
-              : this.entries.announceCorrection(saved, () => this.undo(saved, back)),
+              : this.entries.announceCorrection(
+                  saved,
+                  () => this.undo(saved, back),
+                  again ? 'Salvo' : 'Corrigido',
+                ),
           );
         }),
-      );
-    }).pipe(
-      catchError((error: HttpErrorResponse) => {
-        this.keepingFocus(() => this.answered(id, change));
-        const what = undoes
-          ? `Não deu para desfazer “${description}”.`
-          : `“${written}” não foi salvo em ${description}.`;
-        // Stays until closed: it has what was typed, which the row no longer shows.
-        const failure = this.snackBar.open(`${what} ${saveFailure(error)}`, 'Fechar');
-        this.failure = failure;
-        failure.afterDismissed().subscribe(() => {
-          if (this.failure === failure) {
-            this.failure = undefined;
+        catchError((error: HttpErrorResponse) => {
+          // Without an answer, or with an error of the service, it is kept, to be sent again.
+          const kept = error.status === 0 || error.status >= 500;
+          const typed = again ? correction.unsaved!.filter(Boolean).map((text) => `“${text}”`) : [];
+          this.keepingFocus(() =>
+            kept ? this.keep(save) : this.answered(id, again ? taken : [change]),
+          );
+          // The row says it, when it is there to be seen.
+          if (kept && !this.destroyRef.destroyed && this.onScreen(id)) {
+            return EMPTY;
           }
-        });
-        return EMPTY;
-      }),
-    );
+          const what = undoes
+            ? `Não deu para desfazer “${description}”.`
+            : again
+              ? `Não foi salvo em ${description}: ${typed.join(', ')}.`
+              : `“${written}” não foi salvo em ${description}.`;
+          // Stays until closed: it has what was typed, which the row may no longer show.
+          const failure = this.snackBar.open(`${what} ${saveFailure(error)}`, 'Fechar');
+          this.failure = failure;
+          failure.afterDismissed().subscribe(() => {
+            if (this.failure === failure) {
+              this.failure = undefined;
+            }
+          });
+          return EMPTY;
+        }),
+      );
+    });
+  }
+
+  private onScreen(id: string): boolean {
+    return this.items().some((item) => item.id === id);
   }
 
   // Only what the correction changed, in the turn of its row like any other.
@@ -679,19 +722,46 @@ export class TransactionsPage {
     }
   }
 
-  // A change that failed leaves the row, which goes back to what the API has.
-  private answered(id: string, change: Change, saved?: Transaction): void {
+  // What the server did not take stays in the row, with what was written in it.
+  private keep({ id, change, written, again }: Save): void {
+    this.correct(id, (correction) => ({
+      ...correction!,
+      sending: false,
+      changes: again
+        ? correction!.changes.filter((other) => other !== change)
+        : correction!.changes,
+      unsaved: again ? correction!.unsaved : [...(correction!.unsaved ?? []), written],
+    }));
+  }
+
+  // Takes out what is done with: saved, or refused, which leaves the row as the API has it.
+  private answered(id: string, done: Change[], saved?: Transaction): void {
     if (saved) {
+      if (done.some((change) => change.transactionDate)) {
+        this.redated.add(id);
+      }
       this.items.update((items) => items.map((item) => (item.id === id ? saved : item)));
     }
-    this.pending.update((all) => {
-      const pending = all.get(id)!;
-      const changes = pending.changes.filter((other) => other !== change);
+    this.correct(id, (correction) => {
+      const changes = correction!.changes.filter((other) => !done.includes(other));
+      // Saved, or refused on being sent again, none of those that failed is left.
+      const over = saved || correction!.sending;
+      return changes.length === 0
+        ? undefined
+        : over
+          ? { saved: saved ?? correction!.saved, changes }
+          : { ...correction!, changes };
+    });
+  }
+
+  private correct(id: string, to: (correction?: Correction) => Correction | undefined): void {
+    this.transactionService.corrections.update((all) => {
       const rest = new Map(all);
-      if (changes.length === 0) {
-        rest.delete(id);
+      const correction = to(all.get(id));
+      if (correction) {
+        rest.set(id, correction);
       } else {
-        rest.set(id, { saved: saved ?? pending.saved, changes });
+        rest.delete(id);
       }
       return rest;
     });

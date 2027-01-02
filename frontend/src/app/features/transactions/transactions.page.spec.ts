@@ -833,16 +833,133 @@ describe('TransactionsPage', () => {
       });
     });
 
-    it('does not show as saved what the connection lost', async () => {
-      await open('Editar valor de Lunch');
-      write('99');
+    // A save that the server did not answer, which also has the month asked again.
+    const lose = async (request: TestRequest, status = 0): Promise<void> => {
+      request.flush(null, { status, statusText: 'Lost' });
+      expectMonth().flush(pageOf([pay, lunch]));
+      await fixture.whenStable();
+    };
+    const warning = (): string | undefined =>
+      fixture.nativeElement.querySelector('.unsaved')?.textContent.replace(/\s+/g, ' ').trim();
+    const sendAgain = async (description = 'Lunch'): Promise<void> => {
+      button(`Tentar de novo salvar ${description}`).click();
+      await fixture.whenStable();
+    };
+    const correct = async (cell: string, text: string): Promise<void> => {
+      await open(cell);
+      write(text);
       await press('Enter');
+    };
 
-      expectPut().flush(null, { status: 0, statusText: 'Offline' });
-      expectMonth().flush(null, { status: 0, statusText: 'Offline' });
+    it.each([0, 500, 503])('keeps in the row what was not saved on a %s', async (status) => {
+      const notice = noticed();
+      await correct('Editar valor de Lunch', '99');
+
+      await lose(expectPut(), status);
+
+      expect(cells(2)[4]).toBe('99,00');
+      expect(warning()).toBe('Ainda não foi salvo. Tentar de novo');
+      // The row says it.
+      expect(said(notice)).toEqual([]);
+    });
+
+    it('sends the row as it is on "Tentar de novo", and gives all of it back', async () => {
+      const notice = noticed();
+      await correct('Editar valor de Lunch', '99');
+      await lose(expectPut());
+      // One more while the first waits: it takes that one along.
+      await correct('Editar descrição de Lunch', 'Dinner');
+      const second = expectPut();
+      expect(second.request.body).toMatchObject({ amount: 99, description: 'Dinner' });
+      await lose(second);
+
+      await sendAgain('Dinner');
+      expect(warning()).toBeUndefined();
+      expect(document.activeElement).toBe(button('Editar descrição de Dinner'));
+      const again = expectPut();
+      expect(again.request.body).toMatchObject({ amount: 99, description: 'Dinner', notes: null });
+      await answer(again, [{ ...lunch, amount: 99, description: 'Dinner' }]);
+
+      expect(warning()).toBeUndefined();
+      expect(notice).toHaveBeenLastCalledWith('Salvo: Dinner, em janeiro.', 'Desfazer', {
+        duration: 10000,
+      });
+      await act(notice);
+      const undo = expectPut();
+      expect(undo.request.body).toMatchObject({ amount: 10.5, description: 'Lunch' });
+      await answer(undo, [lunch]);
+    });
+
+    it('warns again when sent again in vain', async () => {
+      await correct('Editar valor de Lunch', '99');
+      await lose(expectPut());
+
+      await sendAgain();
+      await lose(expectPut(), 502);
+
+      expect(warning()).toBe('Ainda não foi salvo. Tentar de novo');
+      expect(cells(2)[4]).toBe('99,00');
+      await sendAgain();
+      await answer(expectPut(), [{ ...lunch, amount: 99 }]);
+      expect(warning()).toBeUndefined();
+    });
+
+    it('gives up, saying what was written, when sent again and refused', async () => {
+      const notice = noticed();
+      await correct('Editar valor de Lunch', '99');
+      await lose(expectPut());
+
+      await sendAgain();
+      expectPut().flush(null, { status: 409, statusText: 'Conflict' });
       await fixture.whenStable();
 
       expect(cells(2)[4]).toBe('10,50');
+      expect(warning()).toBeUndefined();
+      expect(notice).toHaveBeenLastCalledWith(
+        'Não foi salvo em Lunch: “99”. O lançamento não foi salvo. Confira os dados e tente de novo.',
+        'Fechar',
+      );
+    });
+
+    it('keeps listed what was not saved, out of the totals of another month', async () => {
+      const totals = (): string => fixture.nativeElement.querySelector('.totals').textContent;
+      await correct('Editar data de December pay', '02/11/2026');
+      await lose(expectPut('t1'));
+
+      fixture.componentInstance.search.set('lunch');
+      await fixture.whenStable();
+
+      expect(button('Editar data de December pay')).not.toBeNull();
+      expect(warning()).toBe('Ainda não foi salvo. Tentar de novo');
+      expect(totals()).not.toContain('1.234,50');
+    });
+
+    it('still has it on coming back to the page', async () => {
+      await correct('Editar valor de Lunch', '99');
+      await lose(expectPut());
+
+      fixture.destroy();
+      fixture = TestBed.createComponent(TransactionsPage);
+      document.body.append(fixture.nativeElement);
+      await receiveMonth([pay, lunch]);
+
+      expect(cells(2)[4]).toBe('99,00');
+      expect(warning()).toBe('Ainda não foi salvo. Tentar de novo');
+    });
+
+    it('says it in a notice when the page is no longer there', async () => {
+      const notice = noticed();
+      await open('Editar valor de Lunch');
+      write('99');
+      await press('Enter');
+      const request = expectPut();
+
+      fixture.destroy();
+      request.flush(null, { status: 0, statusText: 'Offline' });
+
+      expect(said(notice)).toEqual([
+        '“99” não foi salvo em Lunch. Não foi possível falar com o serviço. Tente de novo daqui a pouco.',
+      ]);
     });
 
     it('keeps the focus in the open cell when a reload moves its row', async () => {

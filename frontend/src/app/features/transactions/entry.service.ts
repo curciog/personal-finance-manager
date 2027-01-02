@@ -48,10 +48,14 @@ export class EntryService {
     this.offerUndo(`Anotado: ${said.join(', ')}.`, () => this.undo(id, description, undone));
   }
 
-  // "Corrigido: …", with the way back, which is the caller's.
-  announceCorrection({ description, transactionDate }: Transaction, undo: () => void): void {
+  // "Corrigido: …", or "Salvo: …" for what was sent again, with the way back, which is the caller's.
+  announceCorrection(
+    { description, transactionDate }: Transaction,
+    undo: () => void,
+    done: 'Corrigido' | 'Salvo' = 'Corrigido',
+  ): void {
     const said = [description, ...this.elsewhere(transactionDate)];
-    this.offerUndo(`Corrigido: ${said.join(', ')}.`, undo);
+    this.offerUndo(`${done}: ${said.join(', ')}.`, undo);
   }
 
   notify(message: string): void {

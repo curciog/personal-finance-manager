@@ -281,8 +281,9 @@ mat-card + mat-card {
   gap: 12px;
   font-weight: 600;
 
-  .cell {
+  .named {
     flex: 1;
+    min-width: 0;
   }
 }
 

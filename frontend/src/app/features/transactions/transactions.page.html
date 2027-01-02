@@ -170,10 +170,24 @@
         <td mat-cell *matCellDef="let row" class="grow">
           <div class="what">
             <app-category-icon [category]="row.look" [pencil]="row.ahead" />
-            <ng-container
-              [ngTemplateOutlet]="cellButton"
-              [ngTemplateOutletContext]="{ $implicit: row, field: 'description' }"
-            />
+            <div class="named">
+              <ng-container
+                [ngTemplateOutlet]="cellButton"
+                [ngTemplateOutletContext]="{ $implicit: row, field: 'description' }"
+              />
+              @if (row.warn) {
+                <p class="unsaved" role="alert">
+                  Ainda não foi salvo.
+                  <button
+                    type="button"
+                    [attr.aria-label]="'Tentar de novo salvar ' + row.description"
+                    (click)="sendAgain(row)"
+                  >
+                    Tentar de novo
+                  </button>
+                </p>
+              }
+            </div>
           </div>
         </td>
       </ng-container>
