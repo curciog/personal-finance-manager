@@ -19,6 +19,7 @@ import { RouterLink } from '@angular/router';
 import { AuthService } from '../../core/auth/auth.service';
 import { IconComponent } from '../../shared/icon.component';
 import { shortDay, today } from '../../shared/today';
+import { HiddenValues } from '../../core/hidden-values';
 import { EntryService, Lists } from './entry.service';
 import { readPhrase } from './read-phrase';
 import { saveFailure } from './save-failure';
@@ -48,6 +49,7 @@ export class PhraseFieldComponent {
   // None on the page, where the field stays for the next one.
   readonly dialogRef = inject(MatDialogRef, { optional: true });
   private readonly snackBar = inject(MatSnackBar);
+  private readonly values = inject(HiddenValues);
   private readonly destroyRef = inject(DestroyRef);
   private readonly locale = inject(LOCALE_ID);
   private readonly user = inject(AuthService).user;
@@ -221,7 +223,8 @@ export class PhraseFieldComponent {
         this.failure.set(reason);
         // Left meanwhile, by the menu or the back button: the phrase goes in the notice, which stays.
         if (this.gone) {
-          this.snackBar.open(`“${phrase}” não foi anotado. ${reason}`, 'Fechar');
+          const said = this.values.redact(phrase);
+          this.snackBar.open(`“${said}” não foi anotado. ${reason}`, 'Fechar');
         }
       },
     });

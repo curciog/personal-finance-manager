@@ -44,6 +44,7 @@ import {
   tap,
 } from 'rxjs';
 import { AMOUNT_PATTERN, toAmountText, toNumber } from '../../shared/amount';
+import { HiddenValues } from '../../core/hidden-values';
 import { CategoryIconComponent, categoryLook } from '../../shared/category-icon.component';
 import { IconComponent } from '../../shared/icon.component';
 import { LoadFailureComponent } from '../../shared/load-failure.component';
@@ -210,6 +211,7 @@ export class TransactionsPage {
   private readonly dialog = inject(MatDialog);
   private readonly snackBar = inject(MatSnackBar);
   private readonly entries = inject(EntryService);
+  private readonly values = inject(HiddenValues);
   // The notice of what was not saved, while it is on screen.
   private failure?: MatSnackBarRef<TextOnlySnackBar>;
   private readonly route = inject(ActivatedRoute);
@@ -742,7 +744,9 @@ export class TransactionsPage {
           const detail: string = error.error?.detail ?? '';
           const field = UNUSABLE[detail];
           const typed =
-            again && !field ? correction.unsaved!.filter(Boolean).map((text) => `“${text}”`) : [];
+            again && !field
+              ? correction.unsaved!.filter(Boolean).map((text) => `“${this.values.redact(text)}”`)
+              : [];
           this.keepingFocus(() => {
             if (kept) {
               this.keep(save);
@@ -767,7 +771,7 @@ export class TransactionsPage {
             ? `Não deu para desfazer “${description}”.`
             : again
               ? `Não foi salvo em ${description}${typed.length ? `: ${typed.join(', ')}` : ''}.`
-              : `“${written}” não foi salvo em ${description}.`;
+              : `“${this.values.redact(written)}” não foi salvo em ${description}.`;
           // It has what was typed, which the row may no longer show.
           this.alarm(`${what} ${saveFailure(error)}`);
           return EMPTY;
@@ -798,11 +802,14 @@ export class TransactionsPage {
   private alarm(message: string): void {
     const failure = this.snackBar.open(message, 'Fechar');
     this.failure = failure;
-    failure.afterDismissed().subscribe(() => {
+    const closed = (): void => {
       if (this.failure === failure) {
         this.failure = undefined;
       }
-    });
+    };
+    // Already on "Fechar": what is said while it leaves the screen would wait for nothing.
+    failure.onAction().subscribe(closed);
+    failure.afterDismissed().subscribe(closed);
   }
 
   // Only what the correction changed, in the turn of its row like any other.

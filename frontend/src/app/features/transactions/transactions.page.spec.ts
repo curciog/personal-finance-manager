@@ -1140,6 +1140,80 @@ describe('TransactionsPage', () => {
       expect(expectPut().request.body.notes).toBeNull();
     });
 
+    const allTotals = (): string[] =>
+      [...fixture.nativeElement.querySelectorAll('.totals dd')].map((total) =>
+        (total as HTMLElement).textContent!.replace(/\s+/g, ' ').trim(),
+      );
+
+    it('leaves Entrou, Gastou and Sobrou alone through a failure, until sent again', async () => {
+      const before = allTotals();
+      expect(before.length).toBe(3);
+      await correct('Editar valor de December pay', '2000');
+      await lose(expectPut('t1'), 500);
+
+      expect(allTotals()).toEqual(before);
+
+      await sendAgain('December pay');
+      expect(allTotals()).toEqual(before);
+      await answer(expectPut('t1'), [{ ...pay, amount: 2000 }]);
+      expect(allTotals()[0]).toContain('2.000,00');
+    });
+
+    describe('with the values hidden', () => {
+      beforeEach(async () => {
+        TestBed.inject(HiddenValues).toggle();
+        await fixture.whenStable();
+      });
+      afterEach(() => localStorage.clear());
+
+      // No notice, nor the warning of a row, may show money.
+      const expectNoMoney = (notice: ReturnType<typeof noticed>): void => {
+        const shown = [...said(notice), warning() ?? ''].join(' ');
+        expect(shown).not.toMatch(/R\$\s*\d|\d,\d\d|(?<![\d/])(99|777)(?![\d/])/);
+      };
+
+      it('says a refused amount without it', async () => {
+        const notice = noticed();
+        await correct('Editar valor de Lunch', '99');
+
+        expectPut().flush(null, { status: 409, statusText: 'Conflict' });
+        await fixture.whenStable();
+
+        expect(said(notice)[0]).toContain('“••••” não foi salvo em Lunch.');
+        expectNoMoney(notice);
+      });
+
+      it('says it without it through a failure, a new try refused, and "Desfazer"', async () => {
+        const notice = noticed();
+        await correct('Editar valor de Lunch', '99');
+        await lose(expectPut());
+        await sendAgain();
+        expectPut().flush(null, { status: 409, statusText: 'Conflict' });
+        await fixture.whenStable();
+        expect(said(notice).at(-1)).toContain('Não foi salvo em Lunch: “••••”.');
+
+        (notice.mock.results.at(-1)!.value as MatSnackBarRef<unknown>).dismissWithAction();
+        await correct('Editar valor de Lunch', '777');
+        await answer(expectPut(), [{ ...lunch, amount: 777 }]);
+        await act(notice);
+        await answer(expectPut(), [lunch]);
+
+        expectNoMoney(notice);
+      });
+
+      it('says it without it once the page is left', async () => {
+        const notice = noticed();
+        await correct('Editar valor de Lunch', '99');
+        const request = expectPut();
+
+        fixture.destroy();
+        request.flush(null, { status: 0, statusText: 'Offline' });
+
+        expect(said(notice)[0]).toContain('“••••” não foi salvo em Lunch.');
+        expectNoMoney(notice);
+      });
+    });
+
     it('warns of what was not saved on leaving the page', async () => {
       await correct('Editar descrição de Lunch', 'Dinner');
       await lose(expectPut());
@@ -2046,6 +2120,19 @@ describe('TransactionsPage', () => {
       await fixture.whenStable();
       expect(notice).toHaveBeenLastCalledWith('Desfeito: Coffee.', 'Fechar', { duration: 5000 });
       expect(fixture.nativeElement.querySelector('tr.fresh').textContent).toContain('Coffee');
+    });
+
+    it('writes the notes again with their line breaks on "Desfazer"', async () => {
+      const notes = 'With Bia\r\n\nand Ana';
+      await receiveMonth([pay, { ...coffee, notes }]);
+      const notice = noticed();
+      await remove1(1);
+      await remove(expectDelete('t3'));
+      expectMonth().flush(pageOf([pay]));
+
+      await act(notice);
+
+      expect(expectPost().request.body.notes).toBe(notes);
     });
 
     it('keeps what could not be written again, out of any notice that another would replace', async () => {

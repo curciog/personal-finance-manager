@@ -241,4 +241,19 @@ describe('PhraseFieldComponent', () => {
 
     expect(notice.mock.lastCall![0]).toContain('“pet 50 no itau” não foi anotado.');
   });
+
+  it('says that phrase without its amount while the values are hidden', async () => {
+    TestBed.inject(HiddenValues).toggle();
+    const notice = vi.spyOn(TestBed.inject(MatSnackBar), 'open');
+    await use();
+    await type('pet 50 no itau');
+    enter();
+    const request = expectSave();
+
+    fixture.destroy();
+    request.flush(null, { status: 0, statusText: 'Error' });
+
+    expect(notice.mock.lastCall![0]).toContain('“pet •••• no itau” não foi anotado.');
+    localStorage.clear();
+  });
 });
