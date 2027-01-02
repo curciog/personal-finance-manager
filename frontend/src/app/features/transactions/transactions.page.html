@@ -239,10 +239,10 @@
             type="button"
             class="lixo"
             title="Excluir"
-            [disabled]="deleting().has(row.id)"
             [attr.aria-label]="'Excluir ' + row.description"
             [attr.data-cell]="row.id + ' delete'"
-            (click)="confirmDelete(row)"
+            (click)="$event.detail > 1 || confirmDelete(row)"
+            (keydown)="$event.repeat ? $event.preventDefault() : null"
           >
             <app-icon name="trash" [size]="18" />
           </button>

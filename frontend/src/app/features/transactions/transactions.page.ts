@@ -135,6 +135,12 @@ interface Save {
   again?: boolean;
 }
 
+// A row to delete, as it was on the screen, which is what "Desfazer" writes again.
+interface Removal {
+  id: string;
+  removed: Row;
+}
+
 // The buttons above the list. '' lists both types.
 const TYPES: { type: CategoryType | ''; label: string }[] = [
   { type: '', label: 'Tudo' },
@@ -225,7 +231,7 @@ export class TransactionsPage {
   readonly month = signal('');
   // Those of the month, as the API has them.
   private readonly items = signal<Transaction[]>([]);
-  private readonly saves = new Subject<Save>();
+  private readonly saves = new Subject<Save | Removal>();
   // Those whose date was corrected here, which may have taken them to another month.
   private readonly redated = new Set<string>();
   // With what is on its way already in them.
@@ -234,6 +240,7 @@ export class TransactionsPage {
     const categories = new Map(this.lists?.categories.map((category) => [category.id, category]));
     const now = today();
     const open = this.cell();
+    const deleting = this.deleting();
     const rows = this.items().map((item) => {
       const pending = this.transactionService.corrections().get(item.id);
       const shown: Transaction = pending ? Object.assign({}, item, ...pending.changes) : item;
@@ -259,7 +266,8 @@ export class TransactionsPage {
     return rows
       .filter(
         ({ id, at, unsaved }) =>
-          unsaved || !this.redated.has(id) || open?.id === id || at.startsWith(this.month()),
+          !deleting.has(id) &&
+          (unsaved || !this.redated.has(id) || open?.id === id || at.startsWith(this.month())),
       )
       .sort((a, b) => b.at.localeCompare(a.at));
   });
@@ -318,7 +326,7 @@ export class TransactionsPage {
   });
   // Whether the totals stop today, in the middle of the month.
   readonly current = computed(() => this.month() === currentMonth());
-  // Ids of the transactions being deleted, so only their buttons are disabled.
+  // Ids of the transactions deleted, or being deleted, which are off the screen.
   readonly deleting = signal<ReadonlySet<string>>(new Set());
 
   readonly cell = signal<OpenCell | null>(null);
@@ -364,7 +372,11 @@ export class TransactionsPage {
     this.saves
       .pipe(
         groupBy(({ id }) => id),
-        mergeMap((row) => row.pipe(concatMap((save) => this.send(save)))),
+        mergeMap((row) =>
+          row.pipe(
+            concatMap((next) => ('removed' in next ? this.sendRemoval(next) : this.send(next))),
+          ),
+        ),
       )
       .subscribe();
   }
@@ -753,9 +765,12 @@ export class TransactionsPage {
   }
 
   // Stays until closed, and holds back the notices of what went well.
-  private alarm(message: string): void {
-    const failure = this.snackBar.open(message, 'Fechar');
+  private alarm(message: string, action = 'Fechar', act?: () => void): void {
+    const failure = this.snackBar.open(message, action);
     this.failure = failure;
+    if (act) {
+      failure.onAction().subscribe(act);
+    }
     failure.afterDismissed().subscribe(() => {
       if (this.failure === failure) {
         this.failure = undefined;
@@ -903,7 +918,18 @@ export class TransactionsPage {
     }));
   }
 
-  confirmDelete(transaction: Transaction): void {
+  confirmDelete(row: Row): void {
+    // The API writes none anew with an archived account or category: deleting such a row has no way
+    // back, and is asked about first.
+    const { accounts, categories } = this.lists!;
+    const archived = [
+      accounts.find(({ id }) => id === row.accountId),
+      categories.find(({ id }) => id === row.categoryId),
+    ].some((used) => used?.active === false);
+    if (!archived) {
+      this.delete(row);
+      return;
+    }
     // The focus takes a moment to reach the dialog, and until then a second Enter clicks
     // the row button again.
     if (this.dialog.openDialogs.length > 0) {
@@ -911,37 +937,69 @@ export class TransactionsPage {
     }
     this.dialog
       .open<DeleteTransactionDialog, Transaction, boolean>(DeleteTransactionDialog, {
-        data: transaction,
+        data: row,
         role: 'alertdialog',
       })
       .afterClosed()
       .subscribe((confirmed) => {
         if (confirmed) {
-          this.delete(transaction.id);
+          this.delete(row);
         }
       });
   }
 
-  private delete(id: string): void {
-    if (this.deleting().has(id)) {
+  // The row leaves at once, and the focus goes to the trash can of the next one, or of the one before
+  // the last. Sent in the turn of the row, after what was corrected in it.
+  private delete(row: Row): void {
+    if (this.deleting().has(row.id)) {
       return;
     }
-    this.deleting.update((ids) => new Set(ids).add(id));
-    // The change is announced, which reloads the month. The button of a row that is gone stays
-    // disabled until the row leaves.
-    this.transactionService.delete(id).subscribe({
-      error: ({ status }: HttpErrorResponse) => {
-        if (status === 404) {
-          this.notify('Esse lançamento já tinha sido excluído.');
-          return;
-        }
-        this.deleting.update((ids) => new Set([...ids].filter((item) => item !== id)));
-        this.notify('O lançamento não foi excluído. Tente de novo.');
-      },
-    });
+    const cans = [...this.host.nativeElement.querySelectorAll<HTMLElement>('.lixo')];
+    const at = cans.findIndex((can) => can.dataset['cell'] === `${row.id} delete`);
+    const next = (cans[at + 1] ?? cans[at - 1])?.dataset['cell'];
+    this.deleting.update((ids) => new Set(ids).add(row.id));
+    this.saves.next({ id: row.id, removed: row });
+    this.afterRender(() =>
+      this.host.nativeElement.querySelector<HTMLElement>(`[data-cell="${next}"]`)?.focus(),
+    );
   }
 
-  private notify(message: string): void {
-    this.snackBar.open(message, 'Fechar', { duration: 5000 });
+  private sendRemoval({ id, removed }: Removal): Observable<unknown> {
+    // The change is announced, which reloads the month.
+    return this.transactionService.delete(id).pipe(
+      tap(() => {
+        this.remove(id);
+        this.tell(() =>
+          this.entries.announceRemoval(removed.description, () => this.restore(removed)),
+        );
+      }),
+      catchError(({ status }: HttpErrorResponse) => {
+        if (status === 404) {
+          this.remove(id);
+          this.entries.notify('Esse lançamento já tinha sido excluído.');
+        } else {
+          this.deleting.update((ids) => new Set([...ids].filter((item) => item !== id)));
+          this.entries.notify('O lançamento não foi excluído. Tente de novo.');
+        }
+        return EMPTY;
+      }),
+    );
+  }
+
+  // Written again with the same data, notes included, and made to stand out once listed. What the
+  // API does not take stays in the notice, to be tried again: it is nowhere else.
+  private restore(removed: Row): void {
+    this.transactionService.create(removed).subscribe({
+      next: ({ id }) => {
+        this.transactionService.written.set(id);
+        this.entries.notify(`Desfeito: ${removed.description}.`);
+      },
+      error: (error: HttpErrorResponse) =>
+        this.alarm(
+          `Não deu para desfazer “${removed.description}”. ${saveFailure(error)}`,
+          'Tentar de novo',
+          () => this.restore(removed),
+        ),
+    });
   }
 }

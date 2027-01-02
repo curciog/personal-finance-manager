@@ -58,6 +58,11 @@ export class EntryService {
     this.offerUndo(`${done}: ${said.join(', ')}.`, undo);
   }
 
+  // "Excluído: …", with the way back, which is the caller's.
+  announceRemoval(description: string, undo: () => void): void {
+    this.offerUndo(`Excluído: ${description}.`, undo);
+  }
+
   notify(message: string): void {
     this.snackBar.open(message, 'Fechar', { duration: 5000 });
   }

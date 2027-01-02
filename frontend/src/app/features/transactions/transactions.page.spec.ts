@@ -1804,6 +1804,26 @@ describe('TransactionsPage', () => {
     const deleteButtons = (): HTMLButtonElement[] => [
       ...fixture.nativeElement.querySelectorAll('tbody .actions button'),
     ];
+    const remove1 = async (row: number): Promise<void> => {
+      deleteButtons()[row].click();
+      await fixture.whenStable();
+    };
+    // Both active, which "Desfazer" can write again. Lunch has neither.
+    const coffee: Transaction = {
+      ...lunch,
+      id: 't3',
+      accountId: 'a1',
+      categoryId: 'c3',
+      description: 'Coffee',
+      notes: 'With Bia',
+    };
+    const noticed = () => vi.spyOn(TestBed.inject(MatSnackBar), 'open');
+    const act = async (notice: ReturnType<typeof noticed>): Promise<void> => {
+      (notice.mock.results.at(-1)!.value as MatSnackBarRef<unknown>).dismissWithAction();
+      await fixture.whenStable();
+    };
+    const expectPost = (): TestRequest =>
+      api.expectOne({ method: 'POST', url: '/api/v1/transactions' });
     const dialog = (): HTMLElement | null => document.querySelector('mat-dialog-container');
     const askToDelete = async (row: number): Promise<void> => {
       deleteButtons()[row].click();
@@ -1831,7 +1851,7 @@ describe('TransactionsPage', () => {
       await fixture.whenStable();
     };
 
-    it('asks first, showing the transaction of the row', async () => {
+    it('asks first for a row of an archived account or category', async () => {
       await receiveMonth([pay, lunch]);
 
       await askToDelete(1);
@@ -1880,23 +1900,114 @@ describe('TransactionsPage', () => {
       expectDelete('t2');
     });
 
-    it('disables only the button of the row being deleted', async () => {
-      await receiveMonth([pay, lunch]);
+    it('deletes at once, and takes the focus to the trash can of the next row', async () => {
+      await receiveMonth([pay, coffee, lunch]);
+      const notice = noticed();
 
-      await confirmDelete(1);
+      await remove1(1);
 
-      expect(deleteButtons().map((button) => button.disabled)).toEqual([false, true]);
-      expectDelete('t2');
+      expect(dialog()).toBeNull();
+      expect(text()).not.toContain('Coffee');
+      expect(document.activeElement?.getAttribute('aria-label')).toBe('Excluir Lunch');
+      // Said once it is done.
+      expect(notice).not.toHaveBeenCalled();
+      await remove(expectDelete('t3'));
+      expect(notice).toHaveBeenLastCalledWith('Excluído: Coffee.', 'Desfazer', { duration: 10000 });
+      expectMonth().flush(pageOf([pay, lunch]));
     });
 
-    it('reloads the month, without the deleted row', async () => {
-      await receiveMonth([pay, lunch]);
+    it('goes back to the row before when the last one is deleted', async () => {
+      await receiveMonth([pay, coffee]);
 
-      await confirmDelete(1);
-      await remove(expectDelete('t2'));
+      await remove1(1);
 
-      // Kept on screen meanwhile, and not to be deleted again.
-      expect(deleteButtons().map((button) => button.disabled)).toEqual([false, true]);
+      expect(document.activeElement?.getAttribute('aria-label')).toBe('Excluir December pay');
+      expectDelete('t3');
+    });
+
+    it('deletes one row only on a double click or on a key held down', async () => {
+      await receiveMonth([pay, coffee]);
+
+      deleteButtons()[0].dispatchEvent(new MouseEvent('click', { detail: 2, bubbles: true }));
+      const held = new KeyboardEvent('keydown', { key: 'Enter', repeat: true, cancelable: true });
+      deleteButtons()[0].dispatchEvent(held);
+
+      expect(held.defaultPrevented).toBe(true);
+      const once = new KeyboardEvent('keydown', { key: 'Enter', cancelable: true });
+      deleteButtons()[0].dispatchEvent(once);
+      // Left to click the button.
+      expect(once.defaultPrevented).toBe(false);
+      api.expectNone((request) => request.method === 'DELETE');
+    });
+
+    it('writes the deleted one again on "Desfazer", with its notes, and makes it stand out', async () => {
+      await receiveMonth([pay, coffee]);
+      const notice = noticed();
+      await remove1(1);
+      await remove(expectDelete('t3'));
+      expectMonth().flush(pageOf([pay]));
+      await fixture.whenStable();
+
+      await act(notice);
+
+      const post = expectPost();
+      expect(post.request.body).toEqual({
+        accountId: 'a1',
+        categoryId: 'c3',
+        description: 'Coffee',
+        amount: 10.5,
+        transactionDate: '2026-01-01',
+        notes: 'With Bia',
+      });
+      post.flush({ ...coffee, id: 't4' });
+      expectMonth().flush(pageOf([pay, { ...coffee, id: 't4' }]));
+      await fixture.whenStable();
+      expect(notice).toHaveBeenLastCalledWith('Desfeito: Coffee.', 'Fechar', { duration: 5000 });
+      expect(fixture.nativeElement.querySelector('tr.fresh').textContent).toContain('Coffee');
+    });
+
+    it('keeps what could not be written again in a notice, to try once more', async () => {
+      await receiveMonth([pay, coffee]);
+      const notice = noticed();
+      await remove1(1);
+      await remove(expectDelete('t3'));
+      expectMonth().flush(pageOf([pay]));
+      await act(notice);
+
+      await fail(expectPost(), 409);
+
+      expect(notice).toHaveBeenLastCalledWith(
+        'Não deu para desfazer “Coffee”. O lançamento não foi salvo. Confira os dados e tente de novo.',
+        'Tentar de novo',
+      );
+      await act(notice);
+      expect(expectPost().request.body.notes).toBe('With Bia');
+    });
+
+    it('deletes after what was being saved in the row', async () => {
+      await receiveMonth([pay, coffee]);
+      fixture.nativeElement.querySelector('button[aria-label="Editar valor de Coffee"]').click();
+      await fixture.whenStable();
+      const input: HTMLInputElement = fixture.nativeElement.querySelector('.edita');
+      input.value = '20';
+      input.blur();
+      await fixture.whenStable();
+
+      await remove1(1);
+      api.expectNone((request) => request.method === 'DELETE');
+      api.expectOne({ method: 'PUT' }).flush({ ...coffee, amount: 20 });
+
+      await remove(expectDelete('t3'));
+      expectMonth().flush(pageOf([pay]));
+    });
+
+    it('takes the row out before the answer, and reloads after it', async () => {
+      await receiveMonth([pay, coffee]);
+
+      await remove1(1);
+      expect(deleteButtons().length).toBe(1);
+      await remove(expectDelete('t3'));
+
       expectMonth().flush(pageOf([pay]));
       await fixture.whenStable();
       expect(deleteButtons().length).toBe(1);
@@ -1915,7 +2026,7 @@ describe('TransactionsPage', () => {
       expectMonth().flush(pageOf([pay]));
     });
 
-    it.each([0, 409, 500])('warns and keeps the row on a %s', async (status) => {
+    it.each([0, 409, 500])('warns and brings the row back on a %s', async (status) => {
       await receiveMonth([pay, lunch]);
       const open = vi.spyOn(TestBed.inject(MatSnackBar), 'open');
 
@@ -1926,7 +2037,7 @@ describe('TransactionsPage', () => {
         duration: 5000,
       });
       expect(cells(2)).toContain('Lunch');
-      expect(deleteButtons().map((button) => button.disabled)).toEqual([false, false]);
+      expect(deleteButtons().length).toBe(2);
       // Without an answer, or with an error of the service, it may have been deleted.
       if (status !== 409) {
         expectMonth();
@@ -1947,7 +2058,7 @@ describe('TransactionsPage', () => {
 
     it('lets the deletion finish after the page is left, without reloading', async () => {
       await receiveMonth([pay]);
-      await confirmDelete(0);
+      await remove1(0);
       const request = expectDelete('t1');
 
       fixture.destroy();
