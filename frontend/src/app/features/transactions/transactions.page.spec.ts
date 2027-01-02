@@ -625,6 +625,34 @@ describe('TransactionsPage', () => {
       expect(active?.textContent!.trim()).toBe(current);
     });
 
+    // jsdom lays nothing out: here every element is 48px high, so a list shows one option at a time.
+    it.each([
+      ['Editar categoria de December pay', 'Salary'],
+      ['Editar conta de Lunch', 'Old bank (arquivada)'],
+    ])('scrolls the list of "%s" down to "%s"', async (name, current) => {
+      const options = (): Element[] => [...document.querySelectorAll('mat-option')];
+      Object.defineProperties(HTMLElement.prototype, {
+        offsetHeight: { configurable: true, get: () => 48 },
+        offsetTop: {
+          configurable: true,
+          get(this: HTMLElement) {
+            return 48 * Math.max(options().indexOf(this), 0);
+          },
+        },
+      });
+      try {
+        await open(name);
+
+        const at = options().findIndex((option) => option.textContent!.trim() === current);
+        expect(at).toBeGreaterThan(0);
+        expect(document.querySelector('.mat-mdc-select-panel')!.scrollTop).toBe(48 * at);
+      } finally {
+        // jsdom has neither of its own.
+        delete (HTMLElement.prototype as { offsetHeight?: number }).offsetHeight;
+        delete (HTMLElement.prototype as { offsetTop?: number }).offsetTop;
+      }
+    });
+
     it.each(['Escape', 'Enter', 'Tab'])(
       'sends nothing when %s closes a list on an option that is not the first',
       async (key) => {
@@ -1666,11 +1694,14 @@ describe('TransactionsPage', () => {
     });
 
     it('keeps the value out of the name of its cell', async () => {
-      await receiveMonth([pay]);
+      await receiveMonth([pay, lunch]);
 
-      expect(readAloud(cellButton(fixture.nativeElement, 'Editar valor de December pay')!)).toBe(
-        'Editar valor de December pay: valor escondido',
-      );
+      for (const description of ['December pay', 'Lunch']) {
+        const label = `Editar valor de ${description}`;
+        expect(readAloud(cellButton(fixture.nativeElement, label)!)).toBe(
+          `${label}: valor escondido`,
+        );
+      }
     });
   });
 
