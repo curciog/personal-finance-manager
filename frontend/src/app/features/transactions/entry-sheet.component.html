@@ -52,20 +52,47 @@
   </p>
 </div>
 
-<!-- Optional, and quiet beside the sentence. The keyboard of the phone opens only when it is tapped. -->
-<input
-  #what
-  class="what"
-  aria-label="O que foi? (opcional)"
-  placeholder="O que foi?"
-  autocomplete="off"
-  enterkeyhint="done"
-  maxlength="150"
-  [value]="description()"
-  [readOnly]="saving()"
-  (input)="describe(what.value)"
-  (keydown.enter)="what.blur()"
-/>
+<!-- Optional, and quiet beside the sentence. The keyboard of the phone opens only when a field is
+     tapped. One line for the two of them: a short phone has no room for another. -->
+<div class="line">
+  @if (noting()) {
+    <textarea
+      #note
+      class="what"
+      rows="1"
+      aria-label="Observação (opcional)"
+      placeholder="Observação"
+      maxlength="500"
+      [value]="notes()"
+      [readOnly]="saving()"
+      (input)="writeNotes(note.value)"
+    ></textarea>
+  } @else {
+    <input
+      #what
+      class="what"
+      aria-label="O que foi? (opcional)"
+      placeholder="O que foi?"
+      autocomplete="off"
+      enterkeyhint="done"
+      maxlength="150"
+      [value]="description()"
+      [readOnly]="saving()"
+      (input)="describe(what.value)"
+      (keydown.enter)="what.blur()"
+    />
+  }
+  <button
+    type="button"
+    class="noting"
+    [class.filled]="notes().trim()"
+    [attr.aria-pressed]="noting()"
+    [attr.aria-label]="notes().trim() ? 'Observação, já escrita' : 'Observação'"
+    (click)="noting.set(!noting())"
+  >
+    <app-icon name="note" [size]="20" />
+  </button>
+</div>
 
 @if (failure()) {
   <p class="notice failure" role="alert">{{ failure() }}</p>

@@ -7,7 +7,8 @@
 }
 
 button,
-input {
+input,
+textarea {
   font: inherit;
   color: inherit;
   -webkit-tap-highlight-color: transparent;
@@ -85,14 +86,25 @@ input {
   }
 }
 
+// "O que foi?" or the notes, and the button that swaps them.
+.line {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  margin: 0 20px 8px;
+}
+
 // No box, only a line under it. Letters of 16px or more, or an iPhone zooms in on it.
 .what {
-  flex: none;
-  min-height: 44px;
-  margin: 0 20px 8px;
+  box-sizing: border-box;
+  flex: 1;
+  min-width: 0;
+  height: 44px;
   padding: 0;
   border: 0;
   border-bottom: 1px solid var(--linha-2);
+  border-radius: 0;
   outline: none;
   background: none;
   font-size: max(16px, 1rem);
@@ -103,6 +115,54 @@ input {
 
   &:focus {
     border-bottom: 2px solid var(--azul);
+  }
+}
+
+// Of one line too: the other lines of the notes scroll.
+textarea.what {
+  padding-top: 10px;
+  line-height: 22px;
+  resize: none;
+}
+
+.noting {
+  position: relative;
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 14px;
+  background: none;
+  color: var(--tinta-2);
+  cursor: pointer;
+
+  &:focus-visible {
+    outline: 2px solid var(--azul);
+    outline-offset: 2px;
+  }
+
+  // A dot says that there are notes, also to who does not tell the colors apart.
+  &.filled {
+    color: var(--azul);
+
+    &::after {
+      content: '';
+      position: absolute;
+      top: 9px;
+      right: 9px;
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--azul);
+    }
+  }
+
+  &[aria-pressed='true'] {
+    background: var(--azul-claro);
+    color: var(--azul);
   }
 }
 
@@ -207,7 +267,7 @@ input {
     }
   }
 
-  .what {
+  .line {
     margin-bottom: 4px;
   }
 

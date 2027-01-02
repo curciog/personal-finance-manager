@@ -304,8 +304,8 @@ describe('EntrySheetComponent', () => {
     await open();
 
     const order = [...sheet().children].map((child) => child.classList[0]);
-    expect(order.indexOf('what')).toBeGreaterThan(order.indexOf('middle'));
-    expect(order.indexOf('what')).toBeLessThan(order.indexOf('options'));
+    expect(order.indexOf('line')).toBeGreaterThan(order.indexOf('middle'));
+    expect(order.indexOf('line')).toBeLessThan(order.indexOf('options'));
     // Or the keyboard of the phone would cover the keys on opening.
     expect(document.activeElement).not.toBe(what());
 
@@ -535,6 +535,65 @@ describe('EntrySheetComponent', () => {
     expect(save().disabled).toBe(true);
   });
 
+  describe('notes', () => {
+    const field = () => sheet().querySelector<HTMLTextAreaElement>('textarea');
+    const toggle = () => sheet().querySelector<HTMLButtonElement>('.noting')!;
+    const swap = async (): Promise<void> => {
+      toggle().click();
+      await stable();
+    };
+    const write = async (value: string): Promise<void> => {
+      field()!.value = value;
+      field()!.dispatchEvent(new Event('input'));
+      await stable();
+    };
+
+    it('takes the place of "O que foi?" and back, and the button says when there are some', async () => {
+      await open();
+      expect(field()).toBeNull();
+      expect(toggle().getAttribute('aria-label')).toBe('Observação');
+
+      await swap();
+      expect(sheet().querySelector('input.what')).toBeNull();
+      expect(toggle().getAttribute('aria-pressed')).toBe('true');
+      await write('With Bia\n\nand Ana');
+      await swap();
+
+      expect(field()).toBeNull();
+      expect(sheet().querySelector('input.what')).not.toBeNull();
+      expect(toggle().getAttribute('aria-label')).toBe('Observação, já escrita');
+      expect(toggle().classList).toContain('filled');
+    });
+
+    it.each([
+      ['With Bia\n\nand Ana', 'With Bia\n\nand Ana'],
+      [' \n ', null],
+    ])('writes a new one with the notes %j', async (written, sent) => {
+      await open();
+      await digits(['5']);
+      await swap();
+      await write(written);
+
+      save().click();
+
+      expect(expectSave().request.body.notes).toBe(sent);
+    });
+
+    it('waits with the draft, for the next time', async () => {
+      await open();
+      await swap();
+      await write('With Bia\nand Ana');
+
+      await tap('Fechar', '.top');
+      await vi.waitFor(() => expect(sheet()).toBeNull());
+
+      expect(draft()?.notes).toBe('With Bia\nand Ana');
+      await open();
+      await swap();
+      expect(field()!.value).toBe('With Bia\nand Ana');
+    });
+  });
+
   describe('correcting', () => {
     const market = {
       id: 't1',
@@ -575,6 +634,24 @@ describe('EntrySheetComponent', () => {
       await tap('Fechar', '.top');
       await vi.waitFor(() => expect(sheet()).toBeNull());
       expect(TestBed.inject(TransactionService).draft()).toBe(draft);
+    });
+
+    it.each([
+      ['With Bia\nand Ana\n', 'With Bia\nand Ana\n'],
+      ['', null],
+    ])('saves the notes changed to %j', async (written, sent) => {
+      await correct();
+      sheet().querySelector<HTMLButtonElement>('.noting')!.click();
+      await stable();
+      const field = sheet().querySelector('textarea')!;
+      // The line breaks of before, as a field of the browser shows them.
+      expect(field.value).toBe('With Bia\nand Ana');
+      field.value = written;
+      field.dispatchEvent(new Event('input'));
+
+      save().click();
+
+      expect(put().request.body).toEqual({ ...data, notes: sent });
     });
 
     it('sends the whole of it, notes included, and writes it back on "Desfazer"', async () => {

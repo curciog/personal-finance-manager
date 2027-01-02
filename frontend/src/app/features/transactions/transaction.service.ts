@@ -83,6 +83,7 @@ export class TransactionService {
     cents?: number;
     income?: boolean;
     description?: string;
+    notes?: string;
     // None for today.
     date?: string;
     categoryId?: string | null;

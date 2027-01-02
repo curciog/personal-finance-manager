@@ -71,6 +71,9 @@ export class EntrySheetComponent {
   readonly cents = signal(0);
   readonly income = signal(false);
   readonly description = signal('');
+  readonly notes = signal('');
+  // Whether the field of the notes is in the place of "O que foi?".
+  readonly noting = signal(false);
   readonly date = signal(today());
   // The part whose options are above the keys.
   readonly part = signal<Part>('category');
@@ -156,6 +159,7 @@ export class EntrySheetComponent {
       this.cents.set(draft.cents ?? 0);
       this.income.set(draft.income ?? false);
       this.description.set(draft.description ?? '');
+      this.notes.set(draft.notes ?? '');
       this.date.set(draft.date ?? today());
       this.pickedCategory.set(draft.categoryId ?? null);
       this.pickedAccount.set(draft.accountId ?? null);
@@ -189,6 +193,11 @@ export class EntrySheetComponent {
 
   describe(description: string): void {
     this.description.set(description);
+    this.failure.set('');
+  }
+
+  writeNotes(notes: string): void {
+    this.notes.set(notes);
     this.failure.set('');
   }
 
@@ -231,6 +240,7 @@ export class EntrySheetComponent {
     }
     const was = this.was;
     const description = this.description();
+    const notes = this.notes();
     const data: TransactionData = {
       accountId: this.account()!.id,
       categoryId: this.category()!.id,
@@ -242,8 +252,8 @@ export class EntrySheetComponent {
           : description.trim() || this.category()!.name,
       amount: was && this.cents() === toCents(was.amount) ? was.amount : this.cents() / 100,
       transactionDate: this.date(),
-      // The sheet has no field for them.
-      notes: was?.notes ?? null,
+      // As written, line breaks and all. Only blanks are none, unless they already were there.
+      notes: notes.trim() || notes === was?.notes ? notes : null,
     };
     if (
       was &&
@@ -305,6 +315,7 @@ export class EntrySheetComponent {
       cents: this.cents(),
       income: this.income(),
       description: this.description(),
+      notes: this.notes(),
       // "hoje" goes on being the day it is when the sheet opens again.
       date: this.date() === this.today ? undefined : this.date(),
       categoryId: this.pickedCategory(),
