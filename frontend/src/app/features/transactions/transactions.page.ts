@@ -89,7 +89,9 @@ interface OpenCell {
   value: string;
   // Of the account and of the category.
   options?: { id: string; name: string }[];
-  // Why what was written is not taken.
+  // What is in the field, once typed in, which its row drawn again keeps.
+  typed?: string;
+  // Why that is not taken.
   error?: string;
 }
 
@@ -398,6 +400,11 @@ export class TransactionsPage {
   }
 
   openCell(row: Row, field: CellField): void {
+    // What was not taken is not thrown away for another cell: it waits to be fixed, or for Esc.
+    if (this.cell()?.error) {
+      this.host.nativeElement.querySelector<HTMLElement>('input.edita')?.focus();
+      return;
+    }
     const value = {
       description: row.description,
       date: formatDate(row.transactionDate, 'dd/MM/yyyy', this.locale),
@@ -449,8 +456,9 @@ export class TransactionsPage {
     });
   }
 
-  clearError(): void {
-    this.cell.update((cell) => cell && { ...cell, error: undefined });
+  // Its reason goes with the next change.
+  typeInCell(typed: string): void {
+    this.cell.update((cell) => cell && { ...cell, typed, error: undefined });
   }
 
   // The list has its own keys: Enter chooses, Esc closes it with nothing changed, and Tab chooses
@@ -524,7 +532,7 @@ export class TransactionsPage {
     const text = written.trim();
     switch (field) {
       case 'description':
-        return text ? { description: text } : 'Escreva o que foi.';
+        return text ? { description: text } : 'Escreva uma descrição.';
       case 'amount':
         return AMOUNT_PATTERN.test(text) && toNumber(text) > 0
           ? { amount: toNumber(text) }
@@ -533,11 +541,8 @@ export class TransactionsPage {
         // "hoje" and "ontem" count from today, and a day without its year from the one it had.
         const from = /^(hoje|ontem)$/i.test(text) ? today() : row.transactionDate;
         const read = readPhrase(text, [], from);
-        if (!text || read.description || read.amount !== null) {
+        if (!text || read.description || read.amount !== null || read.date === null) {
           return 'Não entendi a data. Escreva como 15/01.';
-        }
-        if (read.date === null) {
-          return 'Essa data não existe. Confira o dia e o mês.';
         }
         return read.date < '1900-01-01'
           ? 'Use uma data de 1900 em diante.'

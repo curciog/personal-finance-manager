@@ -65,6 +65,11 @@
     0 0 0 4px color-mix(in srgb, var(--erro) 15%, transparent);
 }
 
+// Room for the reason under the last row, which the table would cut off.
+.table:has(tr:last-child .erro-cel) {
+  padding-bottom: 40px;
+}
+
 // Below its field, over the row that comes next.
 .erro-cel {
   position: absolute;

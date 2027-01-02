@@ -316,9 +316,9 @@
           [attr.aria-label]="label"
           [attr.aria-invalid]="!!cell()!.error"
           [attr.aria-describedby]="cell()!.error ? 'cell-error' : null"
-          [value]="cell()!.value"
+          [value]="cell()!.typed ?? cell()!.value"
           (keydown)="inputKey($event, row, input)"
-          (input)="clearError()"
+          (input)="typeInCell(input.value)"
           (blur)="leaveCell(row.id, field, input)"
         />
         @if (cell()!.error; as error) {

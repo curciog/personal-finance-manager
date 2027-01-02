@@ -382,11 +382,11 @@ describe('TransactionsPage', () => {
       ['valor', '', 'Não entendi o valor. Escreva como 1.250,00.'],
       ['valor', '1,6,0', 'Não entendi o valor. Escreva como 1.250,00.'],
       ['valor', '0', 'Não entendi o valor. Escreva como 1.250,00.'],
-      ['descrição', '   ', 'Escreva o que foi.'],
+      ['descrição', '   ', 'Escreva uma descrição.'],
       ['data', '', 'Não entendi a data. Escreva como 15/01.'],
       ['data', '15', 'Não entendi a data. Escreva como 15/01.'],
       ['data', 'amanhã', 'Não entendi a data. Escreva como 15/01.'],
-      ['data', '31/02', 'Essa data não existe. Confira o dia e o mês.'],
+      ['data', '31/02', 'Não entendi a data. Escreva como 15/01.'],
       ['data', '31/12/1899', 'Use uma data de 1900 em diante.'],
     ])('keeps the %s "%s" in the cell, with why, until changed', async (field, text, why) => {
       await open(`Editar ${field} de Lunch`);
@@ -403,6 +403,45 @@ describe('TransactionsPage', () => {
       write('1');
       await fixture.whenStable();
       expect(reason()).toBeUndefined();
+    });
+
+    it('does not trade what was refused for another cell', async () => {
+      const input = await open('Editar valor de Lunch');
+      write('0');
+      await clickOutside();
+
+      button('Editar data de December pay').click();
+      await fixture.whenStable();
+
+      expect(editor()).toBe(input);
+      expect(document.activeElement).toBe(input);
+      expect([input.value, reason()]).toEqual(['0', 'Não entendi o valor. Escreva como 1.250,00.']);
+      await press('Escape');
+      await open('Editar data de December pay');
+      expect(label()).toBe('Data de December pay');
+    });
+
+    it('still has what was typed when its row leaves the list and comes back', async () => {
+      await open('Editar valor de Lunch');
+      write('1,6,0');
+      await press('Enter');
+      const search = fixture.componentInstance;
+
+      search.setSearch('pay');
+      await fixture.whenStable();
+      search.setSearch('');
+      await fixture.whenStable();
+
+      expect([editor().value, reason()]).toEqual([
+        '1,6,0',
+        'Não entendi o valor. Escreva como 1.250,00.',
+      ]);
+    });
+
+    it('takes no more than 150 letters of description', async () => {
+      const input = await open('Editar descrição de Lunch');
+
+      expect(input.getAttribute('maxlength')).toBe('150');
     });
 
     it.each([
