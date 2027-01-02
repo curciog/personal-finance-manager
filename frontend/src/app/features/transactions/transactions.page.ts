@@ -296,12 +296,15 @@ export class TransactionsPage {
   );
   readonly monthEnd = computed(() => monthDays(this.month()).to);
   // What came in, was spent and is left up to today, as Resumo counts it: of the whole month,
-  // whatever is listed. Summed in whole cents, which add up exactly.
+  // whatever is listed. Only of what the API has, not of what is on its way or was not taken. Summed
+  // in whole cents, which add up exactly.
   readonly totals = computed(() => {
     const cents = { INCOME: 0, EXPENSE: 0 };
-    for (const { type, amount, ahead, unsaved, transactionDate } of this.rows()) {
-      // One not saved may be listed out of its month, whose totals it is not part of.
-      if (!ahead && !(unsaved && !transactionDate.startsWith(this.month()))) {
+    const now = today();
+    for (const { id, type, amount, transactionDate } of this.items()) {
+      // One corrected here may have been saved in another month.
+      const here = !this.redated.has(id) || transactionDate.startsWith(this.month());
+      if (here && transactionDate <= now) {
         cents[type] += Math.round(amount * 100);
       }
     }

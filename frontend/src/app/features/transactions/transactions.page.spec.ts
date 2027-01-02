@@ -1015,8 +1015,24 @@ describe('TransactionsPage', () => {
       ]);
     });
 
-    it('keeps listed what was not saved, out of the totals of another month', async () => {
-      const totals = (): string => fixture.nativeElement.querySelector('.totals').textContent;
+    const totals = (): string => fixture.nativeElement.querySelector('.totals').textContent;
+
+    it('counts in the totals only what was saved', async () => {
+      // December pay, the only one in the totals, is 1.234,50.
+      await correct('Editar valor de December pay', '2000');
+      const request = expectPut('t1');
+      expect(cells(1)[4]).toBe('+ 2.000,00');
+      expect(totals()).toContain('1.234,50');
+
+      await answer(request, [{ ...pay, amount: 2000 }]);
+      expect(totals()).toContain('2.000,00');
+
+      await correct('Editar valor de December pay', '3000');
+      await lose(expectPut('t1'));
+      expect(totals()).not.toContain('3.000,00');
+    });
+
+    it('keeps listed what was not saved, whatever its month and the search', async () => {
       await correct('Editar data de December pay', '02/11/2026');
       await lose(expectPut('t1'));
 
@@ -1025,6 +1041,14 @@ describe('TransactionsPage', () => {
 
       expect(button('Editar data de December pay')).not.toBeNull();
       expect(warning()).toBe('Ainda não foi salvo. Tentar de novo');
+      // Still of this month, for the API.
+      expect(totals()).toContain('1.234,50');
+    });
+
+    it('takes out of the totals what was saved in another month', async () => {
+      await correct('Editar data de December pay', '02/11/2026');
+      await answer(expectPut('t1'), [{ ...pay, transactionDate: '2026-11-02' }]);
+
       expect(totals()).not.toContain('1.234,50');
     });
 
