@@ -140,3 +140,51 @@ mat-select.edita {
     cursor: pointer;
   }
 }
+
+.actions {
+  width: 1%;
+  text-align: right;
+}
+
+// The trash can of a row, which shows with the mouse on the row or the keyboard on it. Only out of
+// sight meanwhile, and so still reached by Tab. .lixo of the Lazuri kit.
+.lixo {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  color: var(--tinta-2);
+  opacity: 0;
+  cursor: pointer;
+
+  &:hover {
+    background: color-mix(in srgb, var(--erro) 12%, transparent);
+    color: var(--erro);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--azul);
+    outline-offset: -2px;
+  }
+
+  &:disabled {
+    cursor: default;
+  }
+}
+
+.mat-mdc-row:hover .lixo,
+.lixo:focus-visible {
+  opacity: 1;
+}
+
+// Nothing to hover with on a touch screen.
+@media (hover: none) {
+  .lixo {
+    opacity: 1;
+  }
+}

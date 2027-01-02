@@ -134,10 +134,16 @@ describe('going from the transaction list to the form and back', () => {
     element.click();
     return Promise.resolve();
   };
-  // A computer has a button for it, and a phone takes a touch on the row.
+  // The list of a computer has no way to the form, which is still there by its address.
+  const byAddress = async (): Promise<void> => {
+    await TestBed.inject(Router).navigate(['/transactions', 't1', 'edit'], {
+      queryParamsHandling: 'preserve',
+    });
+  };
+  // A phone takes a touch on the row.
   const edit = async (table: boolean): Promise<void> => {
     if (table) {
-      await inPage('Editar');
+      await byAddress();
     } else {
       fixture.nativeElement.querySelector('.content li a').click();
     }
@@ -169,7 +175,7 @@ describe('going from the transaction list to the form and back', () => {
     'goes to the month of an edit moved to %s, keeping the search',
     async (transactionDate, url, from, to) => {
       await openList();
-      await inPage('Editar');
+      await byAddress();
       await receiveForm(true);
 
       await inPage('Salvar');
@@ -221,9 +227,9 @@ describe('going from the transaction list to the form and back', () => {
     expect(location.path()).toBe(november);
   });
 
-  it('keeps the month and the search on Cancel, after Editar', async () => {
+  it('keeps the month and the search on Cancel of the form', async () => {
     await openList();
-    await inPage('Editar');
+    await byAddress();
     await receiveForm(true);
 
     await inPage('Cancelar');
@@ -415,7 +421,7 @@ describe('going from the transaction list to the form and back', () => {
 
   it('opens the current month from the menu, on the form', async () => {
     await openList();
-    await inPage('Editar');
+    await byAddress();
     await receiveForm(true);
 
     await menu();

@@ -1178,13 +1178,19 @@ describe('TransactionsPage', () => {
     expect(count()).toBe('1 lançamento');
   });
 
-  it('links to the edit form of each row, and has no button to add above the field', async () => {
+  it('ends each row with a trash can, and has no button to add above the field', async () => {
     await receiveMonth([pay, lunch]);
 
-    const links = [...fixture.nativeElement.querySelectorAll('a')].map((link) =>
-      (link as HTMLAnchorElement).getAttribute('href'),
+    const actions = [...fixture.nativeElement.querySelectorAll('tbody .actions')].map(
+      (cell) => (cell as HTMLElement).querySelectorAll('a, button').length,
     );
-    expect(links).toEqual(['/transactions/t1/edit', '/transactions/t2/edit']);
+    expect(actions).toEqual([1, 1]);
+    expect(
+      fixture.nativeElement.querySelector('button[aria-label="Excluir Lunch"] app-icon'),
+    ).not.toBeNull();
+    // Said only to a screen reader.
+    const heading = fixture.nativeElement.querySelector('th:last-child .visually-hidden');
+    expect(heading.textContent).toBe('Ações');
     expect(fixture.nativeElement.querySelector('app-phrase-field input')).not.toBeNull();
   });
 

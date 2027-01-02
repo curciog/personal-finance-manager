@@ -14,7 +14,8 @@ export type IconName =
   | 'next'
   | 'search'
   | 'close'
-  | 'eye';
+  | 'eye'
+  | 'trash';
 
 // The drawings of the menu and the arrows, those of the prototype of the Lazuri kit. It has none for
 // the drawer and the way out: theirs are of the first kit, brought to the same grid of 24. They take
@@ -82,6 +83,9 @@ export type IconName =
         @case ('search') {
           <svg:path d="M10.5 4a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13zM15.5 15.5 20 20" />
         }
+        @case ('trash') {
+          <svg:path d="M5 7h14M10 7V4.5h4V7M7 7l1 12.5h8L17 7" />
+        }
         @case ('eye') {
           <svg:path
             d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12zM12 9.2a2.8 2.8 0 1 0 0 5.6 2.8 2.8 0 0 0 0-5.6z"
@@ -99,6 +103,7 @@ export type IconName =
 })
 export class IconComponent {
   readonly name = input.required<IconName>();
-  // 16 on a computer, 20 on a phone and on the menu, 27 on the button of the tabs.
-  readonly size = input<16 | 20 | 27>(16);
+  // 16 on a computer, 18 on the trash can of a row, 20 on a phone and on the menu, 27 on the button
+  // of the tabs.
+  readonly size = input<16 | 18 | 20 | 27>(16);
 }
