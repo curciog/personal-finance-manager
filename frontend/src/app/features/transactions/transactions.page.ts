@@ -288,8 +288,6 @@ export class TransactionsPage {
   // Of the list of categories: the same, without "Tudo".
   readonly categoryGroups = TYPES.slice(1);
   readonly columns = ['description', 'date', 'account', 'category', 'amount', 'actions'];
-  // As on the screens of the kit, what is ahead is listed without its category.
-  readonly aheadColumns = this.columns.filter((column) => column !== 'category');
 
   constructor() {
     inject(DestroyRef).onDestroy(() => {
@@ -436,14 +434,14 @@ export class TransactionsPage {
   }
 
   // Enter saves and stays on the cell, Tab saves and goes to its neighbor, and Esc gives up.
-  inputKey(event: KeyboardEvent, row: Row, input: HTMLInputElement): void {
+  inputKey(event: KeyboardEvent, input: HTMLInputElement): void {
     if (event.key === 'Escape') {
       this.cancelCell();
     } else if (event.key === 'Enter') {
       event.preventDefault();
       this.finish(input.value, 'stay');
     } else if (event.key === 'Tab') {
-      const next = this.neighbor(row, event.shiftKey ? -1 : 1);
+      const next = this.neighbor(event.shiftKey ? -1 : 1);
       // At either end of the row the focus goes on by itself, unless what was written is not taken.
       if (next) {
         event.preventDefault();
@@ -481,7 +479,7 @@ export class TransactionsPage {
   // However the list closes, what is chosen in it is saved.
   closeList(row: Row, field: CellField, chosen: string): void {
     if (this.isOpen(row.id, field)) {
-      const next = this.tabbed && this.neighbor(row, this.tabbed);
+      const next = this.tabbed && this.neighbor(this.tabbed);
       this.finish(chosen, next || 'stay');
     }
   }
@@ -493,11 +491,9 @@ export class TransactionsPage {
     this.focusCell(id, field);
   }
 
-  // The cell before or after the open one, in its row. What is ahead has no category column.
-  private neighbor(row: Row, by: 1 | -1): CellField | undefined {
-    const shown = (row.ahead ? this.aheadColumns : this.columns).filter(
-      (column): column is CellField => column in CELL_NAMES,
-    );
+  // The cell before or after the open one, in its row.
+  private neighbor(by: 1 | -1): CellField | undefined {
+    const shown = this.columns.filter((column): column is CellField => column in CELL_NAMES);
     return shown[shown.indexOf(this.cell()!.field) + by];
   }
 

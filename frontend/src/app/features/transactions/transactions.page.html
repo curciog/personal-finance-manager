@@ -138,11 +138,7 @@
         </div>
         <ng-container
           [ngTemplateOutlet]="sheet"
-          [ngTemplateOutletContext]="{
-            $implicit: upcoming(),
-            columns: aheadColumns,
-            label: 'Ainda a lápis',
-          }"
+          [ngTemplateOutletContext]="{ $implicit: upcoming(), label: 'Ainda a lápis' }"
         />
       </mat-card-content>
     </mat-card>
@@ -158,7 +154,7 @@
         </div>
         <ng-container
           [ngTemplateOutlet]="sheet"
-          [ngTemplateOutletContext]="{ $implicit: happened(), columns, label: 'Já aconteceu' }"
+          [ngTemplateOutletContext]="{ $implicit: happened(), label: 'Já aconteceu' }"
         />
       </mat-card-content>
     </mat-card>
@@ -166,7 +162,7 @@
 }
 
 <!-- The table of the two sheets. -->
-<ng-template #sheet let-rows let-shown="columns" let-label="label">
+<ng-template #sheet let-rows let-label="label">
   <div class="table">
     <table mat-table [dataSource]="rows" [trackBy]="byId" [attr.aria-label]="label">
       <ng-container matColumnDef="description">
@@ -245,8 +241,8 @@
         </td>
       </ng-container>
 
-      <tr mat-header-row *matHeaderRowDef="shown"></tr>
-      <tr mat-row *matRowDef="let row; columns: shown" [class.fresh]="row.id === fresh()"></tr>
+      <tr mat-header-row *matHeaderRowDef="columns"></tr>
+      <tr mat-row *matRowDef="let row; columns: columns" [class.fresh]="row.id === fresh()"></tr>
     </table>
   </div>
 </ng-template>
@@ -329,7 +325,7 @@
           [attr.aria-invalid]="!!cell()!.error"
           [attr.aria-describedby]="cell()!.error ? 'cell-error' : null"
           [value]="cell()!.typed ?? cell()!.value"
-          (keydown)="inputKey($event, row, input)"
+          (keydown)="inputKey($event, input)"
           (input)="typeInCell(input.value)"
           (blur)="leaveCell(row.id, field, input)"
         />

@@ -960,6 +960,30 @@ describe('TransactionsPage', () => {
       expect(inPencil).toEqual([true, true, false, false, false]);
     });
 
+    it('has the category too, to be changed there', async () => {
+      await receiveMonth(month);
+      const [aheadSheet, happenedSheet] = [...fixture.nativeElement.querySelectorAll('table')].map(
+        (table) =>
+          [...(table as HTMLElement).querySelectorAll('th')].map((name) =>
+            name.textContent!.trim(),
+          ),
+      );
+      expect(aheadSheet).toEqual(happenedSheet);
+      expect(aheadSheet).toContain('Categoria');
+
+      // Tab goes from the account to it, as in what happened.
+      fixture.nativeElement.querySelector('button[aria-label="Editar conta de Rent"]').click();
+      await fixture.whenStable();
+      fixture.nativeElement
+        .querySelector('.edita')
+        .dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', keyCode: 9, bubbles: true }));
+      await fixture.whenStable();
+
+      expect(fixture.nativeElement.querySelector('.edita').getAttribute('aria-label')).toBe(
+        'Categoria de Rent',
+      );
+    });
+
     it('has no sheet when nothing is ahead', async () => {
       await receiveMonth([pay, lunch]);
 
