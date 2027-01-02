@@ -84,8 +84,9 @@ type Row = Transaction & {
   warn: boolean;
 };
 
-// The columns corrected in the table itself, as the button of each cell says them.
-type CellField = 'description' | 'date' | 'account' | 'category' | 'amount';
+// What is corrected in the table itself: the columns, as the button of each cell says them, and the
+// notes, which have none.
+type CellField = 'description' | 'date' | 'account' | 'category' | 'amount' | 'notes';
 
 const CELL_NAMES: Record<CellField, string> = {
   description: 'descrição',
@@ -93,6 +94,7 @@ const CELL_NAMES: Record<CellField, string> = {
   account: 'conta',
   category: 'categoria',
   amount: 'valor',
+  notes: 'observação',
 };
 
 // The one open to be corrected.
@@ -480,7 +482,7 @@ export class TransactionsPage {
     // press and the release of the button loses the click. What is not taken is not thrown away: it
     // waits to be fixed, or for Esc.
     const open = this.cell();
-    const editor = this.host.nativeElement.querySelector<HTMLInputElement>('input.edita');
+    const editor = this.editor();
     if (open && editor) {
       // A cell of the same row is opened with what was just saved.
       const sameRow = open.id === row.id;
@@ -499,6 +501,8 @@ export class TransactionsPage {
       account: row.accountId,
       category: row.categoryId,
       amount: toAmountText(row.amount),
+      // As the field gives them back, not to take old line breaks for a change.
+      notes: (row.notes ?? '').replace(/\r\n?/g, '\n'),
     }[field];
     const options = this.cellOptions(row, field);
     this.cell.set({ id: row.id, at: row.at, field, value, options });
@@ -510,17 +514,31 @@ export class TransactionsPage {
         list.open();
         return;
       }
-      const input = this.host.nativeElement.querySelector<HTMLInputElement>('input.edita');
+      const input = this.editor();
       input?.focus();
-      input?.select();
+      if (field !== 'notes') {
+        input?.select();
+      } else {
+        // At the end of what there is, which a key would replace if selected.
+        input?.setSelectionRange(input.value.length, input.value.length);
+      }
     });
   }
 
-  // Enter saves and stays on the cell, Tab saves and goes to its neighbor, and Esc gives up.
-  inputKey(event: KeyboardEvent, input: HTMLInputElement): void {
+  // The field of the open cell, when it is not a list.
+  private editor(): HTMLInputElement | HTMLTextAreaElement | null {
+    return this.host.nativeElement.querySelector('input.edita, textarea.edita');
+  }
+
+  // Enter saves and stays on the cell, Tab saves and goes to its neighbor, and Esc gives up. In the
+  // notes, Shift and Enter break the line.
+  inputKey(event: KeyboardEvent, input: HTMLInputElement | HTMLTextAreaElement): void {
     if (event.key === 'Escape') {
       this.cancelCell();
     } else if (event.key === 'Enter') {
+      if (event.isComposing || (event.shiftKey && this.cell()!.field === 'notes')) {
+        return;
+      }
       event.preventDefault();
       this.finish(input.value, 'stay');
     } else if (event.key === 'Tab') {
@@ -538,7 +556,12 @@ export class TransactionsPage {
   // Clicking outside saves. Later, as a row moved by a reload loses the focus only until it is given
   // back, and the window left for another keeps it. Where the focus went, as by Tab out of the row,
   // may be in the row that now moves, which would take the focus away.
-  leaveCell(id: string, field: CellField, input: HTMLInputElement, to: EventTarget | null): void {
+  leaveCell(
+    id: string,
+    field: CellField,
+    input: HTMLInputElement | HTMLTextAreaElement,
+    to: EventTarget | null,
+  ): void {
     if (to instanceof HTMLElement) {
       this.afterRender(() => this.giveBackFocus(to));
     }
@@ -581,7 +604,9 @@ export class TransactionsPage {
   // The cell before or after the open one, in its row.
   private neighbor(by: 1 | -1): CellField | undefined {
     const shown = this.columns.filter((column): column is CellField => column in CELL_NAMES);
-    return shown[shown.indexOf(this.cell()!.field) + by];
+    // The notes have none.
+    const at = shown.indexOf(this.cell()!.field);
+    return at < 0 ? undefined : shown[at + by];
   }
 
   // Saves what the open cell holds, if it changed, closes it, and then focuses its button or opens
@@ -600,7 +625,7 @@ export class TransactionsPage {
         this.save({
           id: row.id,
           change,
-          written: chosen ?? written,
+          written: chosen ?? (written.trim() ? written : 'observação apagada'),
           description: row.description,
         });
       }
@@ -641,6 +666,9 @@ export class TransactionsPage {
         return { accountId: written };
       case 'category':
         return { categoryId: written };
+      case 'notes':
+        // As written, line breaks and all.
+        return { notes: text ? written : null };
     }
   }
 

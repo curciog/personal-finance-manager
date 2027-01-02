@@ -15,7 +15,8 @@ export type IconName =
   | 'search'
   | 'close'
   | 'eye'
-  | 'trash';
+  | 'trash'
+  | 'note';
 
 // The drawings of the menu and the arrows, those of the prototype of the Lazuri kit. It has none for
 // the drawer and the way out: theirs are of the first kit, brought to the same grid of 24. They take
@@ -85,6 +86,9 @@ export type IconName =
         }
         @case ('trash') {
           <svg:path d="M5 7h14M10 7V4.5h4V7M7 7l1 12.5h8L17 7" />
+        }
+        @case ('note') {
+          <svg:path d="M6 3.5h8.5L19 8v12.5H6zM14.5 3.5V8H19M9 12.5h7M9 16h5" />
         }
         @case ('eye') {
           <svg:path

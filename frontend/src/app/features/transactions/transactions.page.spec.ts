@@ -1072,6 +1072,74 @@ describe('TransactionsPage', () => {
       await fixture.whenStable();
     };
 
+    const noteButton = (): HTMLButtonElement =>
+      fixture.nativeElement.querySelector('tbody tr:nth-child(2) .row-action:not(.lixo)');
+    const withNotes = async (notes: string): Promise<void> => {
+      TestBed.inject(TransactionService).create(pay).subscribe();
+      api.expectOne({ method: 'POST', url: '/api/v1/transactions' }).flush(pay);
+      expectMonth().flush(pageOf([pay, { ...lunch, notes }]));
+      await fixture.whenStable();
+    };
+
+    it('says in its button whether a row has notes, and shows it all the time then', async () => {
+      expect(noteButton().getAttribute('aria-label')).toBe('Adicionar observação a Lunch');
+      expect(noteButton().classList).not.toContain('filled');
+
+      await withNotes('With Bia');
+
+      expect(noteButton().getAttribute('aria-label')).toBe('Editar observação de Lunch');
+      expect(noteButton().classList).toContain('filled');
+    });
+
+    it('writes notes below the description, which Enter saves', async () => {
+      await open('Adicionar observação a Lunch');
+
+      expect(editor().tagName).toBe('TEXTAREA');
+      expect(editor().getAttribute('maxlength')).toBe('500');
+      expect(editor().closest('td')!.textContent).toContain('Lunch');
+      expect(document.activeElement).toBe(editor());
+      write('With Bia\nand Ana');
+      expect((await press('Enter', true)).defaultPrevented).toBe(false);
+      expect(editor()).not.toBeNull();
+
+      await press('Enter');
+
+      expect(editor()).toBeNull();
+      expect(document.activeElement).toBe(noteButton());
+      const request = expectPut();
+      expect(request.request.body.notes).toBe('With Bia\nand Ana');
+      await answer(request, [{ ...lunch, notes: 'With Bia\nand Ana' }]);
+    });
+
+    it('cancels the notes with Esc', async () => {
+      await open('Adicionar observação a Lunch');
+      write('Never mind');
+
+      await press('Escape');
+
+      expect(editor()).toBeNull();
+      expect(document.activeElement).toBe(noteButton());
+    });
+
+    it('keeps the line breaks there are, sending nothing when unchanged', async () => {
+      await withNotes('One\r\nTwo\n\nThree');
+
+      await open('Editar observação de Lunch');
+      expect(editor().value).toBe('One\nTwo\n\nThree');
+      expect(editor().selectionStart).toBe(editor().value.length);
+      await press('Enter');
+    });
+
+    it('saves the notes on a click outside, and empties them with nothing', async () => {
+      await withNotes('With Bia');
+      await open('Editar observação de Lunch');
+      write('  ');
+
+      await clickOutside();
+
+      expect(expectPut().request.body.notes).toBeNull();
+    });
+
     it('warns of what was not saved on leaving the page', async () => {
       await correct('Editar descrição de Lunch', 'Dinner');
       await lose(expectPut());
@@ -1184,7 +1252,7 @@ describe('TransactionsPage', () => {
     const actions = [...fixture.nativeElement.querySelectorAll('tbody .actions')].map(
       (cell) => (cell as HTMLElement).querySelectorAll('a, button').length,
     );
-    expect(actions).toEqual([1, 1]);
+    expect(actions).toEqual([2, 2]);
     expect(
       fixture.nativeElement.querySelector('button[aria-label="Excluir Lunch"] app-icon'),
     ).not.toBeNull();
@@ -1802,7 +1870,7 @@ describe('TransactionsPage', () => {
 
   describe('delete', () => {
     const deleteButtons = (): HTMLButtonElement[] => [
-      ...fixture.nativeElement.querySelectorAll('tbody .actions button'),
+      ...fixture.nativeElement.querySelectorAll('tbody .lixo'),
     ];
     const remove1 = async (row: number): Promise<void> => {
       deleteButtons()[row].click();

@@ -143,12 +143,14 @@ mat-select.edita {
 
 .actions {
   width: 1%;
+  white-space: nowrap;
   text-align: right;
 }
 
-// The trash can of a row, which shows with the mouse on the row or the keyboard on it. Only out of
-// sight meanwhile, and so still reached by Tab. .lixo of the Lazuri kit.
-.lixo {
+// The notes of a row and its trash can, which show with the mouse on the row or the keyboard on one
+// of them; the notes also all the time when there are some. Only out of sight meanwhile, and so still
+// reached by Tab. .lixo of the Lazuri kit.
+.row-action {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -163,8 +165,8 @@ mat-select.edita {
   cursor: pointer;
 
   &:hover {
-    background: color-mix(in srgb, var(--erro) 12%, transparent);
-    color: var(--erro);
+    background: color-mix(in srgb, var(--azul) 12%, transparent);
+    color: var(--azul);
   }
 
   &:focus-visible {
@@ -172,19 +174,36 @@ mat-select.edita {
     outline-offset: -2px;
   }
 
-  &:disabled {
-    cursor: default;
+  &.filled {
+    opacity: 1;
+  }
+
+  &.lixo:hover {
+    background: color-mix(in srgb, var(--erro) 12%, transparent);
+    color: var(--erro);
   }
 }
 
-.mat-mdc-row:hover .lixo,
-.lixo:focus-visible {
+.mat-mdc-row:hover .row-action,
+.actions:has(:focus-visible) .row-action {
   opacity: 1;
 }
 
 // Nothing to hover with on a touch screen.
 @media (hover: none) {
-  .lixo {
+  .row-action {
     opacity: 1;
   }
+}
+
+// The notes, below the description, taking the height they need.
+textarea.edita {
+  position: static;
+  display: block;
+  height: auto;
+  margin-block: 4px;
+  padding: 8px;
+  font-weight: 500;
+  line-height: 20px;
+  resize: vertical;
 }
