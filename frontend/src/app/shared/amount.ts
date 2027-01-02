@@ -24,9 +24,3 @@ export function toAmountText(amount: number): string {
 export function validAmount({ value }: AbstractControl<string>): ValidationErrors | null {
   return !value || AMOUNT_PATTERN.test(value.trim()) ? null : { amount: true };
 }
-
-// Greater than zero.
-export function validPositiveAmount(control: AbstractControl<string>): ValidationErrors | null {
-  const { value } = control;
-  return validAmount(control) ?? (value && toNumber(value) <= 0 ? { amount: true } : null);
-}

@@ -17,8 +17,8 @@ import { fakeScreen } from '../../shared/screen.fake';
 import { AccountFormPage } from '../accounts/account-form.page';
 
 // The whole app, going to the account form for the account a transaction needs, and back: from the
-// window of a computer, from the sheet of a phone, and from the form that edits.
-describe('creating an account from the transaction form', () => {
+// window of a computer and from the sheet of a phone.
+describe('creating an account for a transaction', () => {
   let fixture: ComponentFixture<App>;
   let api: HttpTestingController;
   let location: Location;
@@ -32,18 +32,6 @@ describe('creating an account from the transaction form', () => {
     initialBalance: 0,
     currentBalance: 0,
     active: true,
-  };
-  const savings = { ...wallet, id: 'a2', name: 'Savings' };
-  const oldBank = { ...wallet, id: 'a3', name: 'Old bank', active: false };
-  const lunch = {
-    id: 't1',
-    accountId: 'a3',
-    categoryId: 'c1',
-    type: 'EXPENSE',
-    description: 'Lunch',
-    amount: 10.5,
-    transactionDate: '2026-12-24',
-    notes: null,
   };
 
   beforeEach(() => {
@@ -71,12 +59,6 @@ describe('creating an account from the transaction form', () => {
 
   // Waits, because the router loads the pages before they ask for anything.
   const request = (url: string): Promise<TestRequest> => vi.waitFor(() => api.expectOne(url));
-  const receiveNames = async (accounts: object[]): Promise<void> => {
-    (await request('/api/v1/accounts')).flush(accounts);
-    (await request('/api/v1/categories')).flush([]);
-    await fixture.whenStable();
-  };
-
   const open = async (url: string): Promise<void> => {
     location.go(url);
     fixture = TestBed.createComponent(App);
@@ -104,9 +86,6 @@ describe('creating an account from the transaction form', () => {
     await click('Salvar');
     (await request('/api/v1/accounts')).flush(wallet);
   };
-  const chosenAccount = (): string =>
-    fixture.nativeElement.querySelector('[formControlName=accountId]').textContent.trim();
-
   // Answers what is open over the list, and the list, once it is there.
   const answerOpened = async (accounts: object[]): Promise<void> => {
     await vi.waitFor(() => expect(document.querySelector('app-transactions-page')).not.toBeNull());
@@ -226,22 +205,6 @@ describe('creating an account from the transaction form', () => {
     expect(location.path()).toBe('/transactions');
     expect(dialog()!.textContent).toContain('Wallet');
     await closeDialogs();
-  });
-
-  it('puts the new account in the transaction being edited', async () => {
-    await open('/transactions/t1/edit');
-    await receiveNames([oldBank]);
-    (await request('/api/v1/transactions/t1')).flush(lunch);
-    await fixture.whenStable();
-
-    await click('Adicionar conta');
-    await saveAccount();
-    await receiveNames([oldBank, wallet]);
-    (await request('/api/v1/transactions/t1')).flush(lunch);
-    await fixture.whenStable();
-
-    expect(location.path()).toBe('/transactions/t1/edit');
-    expect(chosenAccount()).toBe('Wallet');
   });
 
   it('goes to the accounts when asked to return anywhere else', async () => {

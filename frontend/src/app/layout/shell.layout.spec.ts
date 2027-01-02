@@ -406,7 +406,6 @@ describe('ShellLayout', () => {
       ['/', 'Resumo'],
       ['/transactions', 'Extrato'],
       ['/transactions?month=2026-11&q=food', 'Extrato'],
-      ['/transactions/t1/edit', 'Extrato'],
     ])('marks on %s only the tab "%s"', async (url, tab) => {
       await open(url, 375);
 

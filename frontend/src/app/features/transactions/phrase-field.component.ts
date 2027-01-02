@@ -84,7 +84,7 @@ export class PhraseFieldComponent {
   );
   readonly accountId = computed(() => {
     const options = this.accountOptions();
-    // As on the form, the only account there is needs no choosing.
+    // The only account there is needs no choosing.
     const only = options.length === 1 ? options[0].id : null;
     return this.pickedAccount() ?? this.guess().accountId ?? only;
   });
@@ -96,7 +96,7 @@ export class PhraseFieldComponent {
       : this.guess().categoryId;
   });
 
-  // Empty when there is nothing wrong. The limits are those of the API and of the form.
+  // Empty when there is nothing wrong. The limits are those of the API.
   readonly descriptionProblem = computed(() => {
     const { length } = this.read().description;
     if (length === 0) {

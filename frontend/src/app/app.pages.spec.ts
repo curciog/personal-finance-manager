@@ -67,7 +67,8 @@ describe('identifying the pages', () => {
     ['/transactions', 'Lançamentos'],
     // On a computer, the list with "Anote numa frase" over it.
     ['/transactions/new', 'Lançamentos'],
-    ['/transactions/t1/edit', 'Editar lançamento'],
+    // An old link to the form of a transaction: the list.
+    ['/transactions/t1/edit', 'Lançamentos'],
     ['/settings', 'Ajustes'],
   ];
 

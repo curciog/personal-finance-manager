@@ -361,7 +361,7 @@ export class TransactionsPage {
         this.load();
       }
     });
-    // Whatever was saved or deleted, here or by a form left before the answer came.
+    // Whatever was saved or deleted, here or elsewhere.
     // But for what was corrected here, which the rows have already.
     this.accountService.balancesChanged
       .pipe(takeUntilDestroyed())

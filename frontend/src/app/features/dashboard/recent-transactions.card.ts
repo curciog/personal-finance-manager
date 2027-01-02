@@ -47,7 +47,7 @@ export class RecentTransactionsCard {
 
   constructor() {
     inject(DestroyRef).onDestroy(() => this.request?.unsubscribe());
-    // As on the stone: a transaction can be saved after its form is left.
+    // As on the stone: a transaction can be saved after the place that sent it is left.
     this.accountService.balancesChanged.pipe(takeUntilDestroyed()).subscribe(() => this.load());
     this.load();
   }

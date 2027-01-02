@@ -123,10 +123,6 @@ export class TransactionService {
     );
   }
 
-  get(id: string): Observable<Transaction> {
-    return this.http.get<Transaction>(`/api/v1/transactions/${id}`);
-  }
-
   create(data: TransactionData): Observable<Transaction> {
     return this.accounts.announcingBalanceChange(
       this.http.post<Transaction>('/api/v1/transactions', requestBody(data)),

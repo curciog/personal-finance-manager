@@ -398,6 +398,13 @@ describe('TransactionsPage', () => {
       ['valor', '', 'Não entendi o valor. Escreva como 1.250,00.'],
       ['valor', '1,6,0', 'Não entendi o valor. Escreva como 1.250,00.'],
       ['valor', '0', 'Não entendi o valor. Escreva como 1.250,00.'],
+      ['valor', '0,00', 'Não entendi o valor. Escreva como 1.250,00.'],
+      ['valor', '-1', 'Não entendi o valor. Escreva como 1.250,00.'],
+      ['valor', '10,505', 'Não entendi o valor. Escreva como 1.250,00.'],
+      ['valor', '1.00,00', 'Não entendi o valor. Escreva como 1.250,00.'],
+      ['valor', '1000000000000', 'Não entendi o valor. Escreva como 1.250,00.'],
+      ['valor', '1,234.56', 'Não entendi o valor. Escreva como 1.250,00.'],
+      ['valor', '1e3', 'Não entendi o valor. Escreva como 1.250,00.'],
       ['descrição', '   ', 'Escreva uma descrição.'],
       ['data', '', 'Não entendi a data. Escreva como 15/01.'],
       ['data', '15', 'Não entendi a data. Escreva como 15/01.'],
@@ -470,6 +477,8 @@ describe('TransactionsPage', () => {
       // These two are counted from today.
       ['hoje', '2026-12-28'],
       ['ontem', '2026-12-27'],
+      // The first day taken.
+      ['01/01/1900', '1900-01-01'],
     ])('takes the date "%s" as %s', async (text, date) => {
       await open('Editar data de Lunch');
       write(text);
@@ -479,6 +488,35 @@ describe('TransactionsPage', () => {
       const request = expectPut();
       expect(request.request.body.transactionDate).toBe(date);
       await answer(request, [pay, { ...lunch, transactionDate: date }]);
+    });
+
+    it.each([
+      ['1.250', 1250],
+      ['87,40', 87.4],
+      ['12.5', 12.5],
+      ['10', 10],
+      ['0,01', 0.01],
+      // The largest taken, which keeps its cents.
+      ['999999999999,99', 999999999999.99],
+    ])('takes the amount "%s" as %s', async (text, amount) => {
+      await open('Editar valor de Lunch');
+      write(text);
+
+      await press('Enter');
+
+      const request = expectPut();
+      expect(request.request.serializeBody()).toContain(`"amount":${amount},`);
+      await answer(request, [pay, { ...lunch, amount }]);
+    });
+
+    it('opens an amount the Brazilian way, which it takes back as the same', async () => {
+      const input = await open('Editar valor de December pay');
+      expect(input.value).toBe('1.234,50');
+
+      await press('Enter');
+
+      // verify() in afterEach fails on any request.
+      expect(editor()).toBeNull();
     });
 
     it('opens an old row with its year, and keeps it there when the day is corrected', async () => {

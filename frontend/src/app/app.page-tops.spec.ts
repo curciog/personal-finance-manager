@@ -9,7 +9,6 @@ import { App } from './app';
 import { openApp, request } from './app.fake';
 import { AccountFormPage } from './features/accounts/account-form.page';
 import { CategoryFormPage } from './features/categories/category-form.page';
-import { TransactionFormPage } from './features/transactions/transaction-form.page';
 import { fakeScreen } from './shared/screen.fake';
 
 // The top of each page, which on a phone stays while it scrolls.
@@ -361,8 +360,7 @@ describe('the top of the pages', () => {
     ['/accounts/a1/edit', 'Editar conta', '/accounts'],
     ['/categories/new', 'Nova categoria', '/categories'],
     ['/categories/c1/edit', 'Editar categoria', '/categories'],
-    ['/transactions/t1/edit', 'Editar lançamento', '/transactions'],
-    // Sent here by the form of a transaction, it goes back there, as "Cancelar" does.
+    // Sent here to add the account a transaction needs, it goes back there, as "Cancelar" does.
     ['/accounts/new?returnTo=%2Ftransactions%2Fnew', 'Nova conta', '/transactions'],
   ])('has on %s an arrow back', async (url, heading, list) => {
     await open(url);
@@ -378,7 +376,6 @@ describe('the top of the pages', () => {
   it.each([
     ['/accounts/a1/edit', '/api/v1/accounts/a1', 'A conta não carregou.'],
     ['/categories/c1/edit', '/api/v1/categories/c1', 'A categoria não carregou.'],
-    ['/transactions/t1/edit', '/api/v1/accounts', 'O formulário não carregou.'],
   ])('keeps the arrow back on %s when the form does not load', async (url, asked, said) => {
     await open(url);
     (await request(asked)).flush(null, { status: 500, statusText: 'Error' });
@@ -391,31 +388,9 @@ describe('the top of the pages', () => {
   it.each<[string, Type<unknown>, object]>([
     ['/accounts/new', AccountFormPage, { name: 'Wallet', type: 'CASH' }],
     ['/categories/new', CategoryFormPage, { name: 'Pets', type: 'EXPENSE', icon: 'pets' }],
-    [
-      '/transactions/t1/edit',
-      TransactionFormPage,
-      {
-        accountId: 'a1',
-        categoryId: 'c1',
-        description: 'Food',
-        amount: '10',
-        transactionDate: '2026-12-24',
-      },
-    ],
   ])('does not leave the form at %s while it saves', async (url, page, values) => {
     await open(url);
     await vi.waitFor(() => expect(back()).not.toBeNull());
-    if (page === TransactionFormPage) {
-      (await request('/api/v1/accounts')).flush([]);
-      (await request('/api/v1/categories')).flush([]);
-      (await request('/api/v1/transactions/t1')).flush({
-        id: 't1',
-        type: 'EXPENSE',
-        description: 'Food',
-        amount: 10,
-        transactionDate: '2026-12-24',
-      });
-    }
     await vi.waitFor(() => expect(find('main form')).not.toBeNull());
     const form: FormGroup = (
       fixture.debugElement.query(By.directive(page)).componentInstance as { form: FormGroup }

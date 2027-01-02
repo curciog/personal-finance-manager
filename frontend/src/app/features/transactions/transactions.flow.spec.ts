@@ -6,15 +6,14 @@ import {
   TestRequest,
 } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { MatSnackBar } from '@angular/material/snack-bar';
 import { provideRouter, Router } from '@angular/router';
 import { App } from '../../app';
 import { routes } from '../../app.routes';
 import { authInterceptor } from '../../core/http/auth.interceptor';
 import { fakeScreen } from '../../shared/screen.fake';
 
-// The whole app, going from the list to the form and back.
-describe('going from the transaction list to the form and back', () => {
+// The whole app, on the list of transactions and what opens over it.
+describe('the transaction list in the app', () => {
   let fixture: ComponentFixture<App>;
   let api: HttpTestingController;
   let location: Location;
@@ -81,7 +80,7 @@ describe('going from the transaction list to the form and back', () => {
 
   // Waits, because the router loads the pages before they ask for anything.
   const request = (url: string): Promise<TestRequest> => vi.waitFor(() => api.expectOne(url));
-  // The accounts and the categories, which the list and the form ask for to name things.
+  // The accounts and the categories, which name things.
   const receiveNames = async (): Promise<void> => {
     (await request('/api/v1/accounts')).flush([wallet]);
     (await request('/api/v1/categories')).flush([food]);
@@ -95,14 +94,6 @@ describe('going from the transaction list to the form and back', () => {
     await fixture.whenStable();
     return Object.fromEntries(new URL(list.request.urlWithParams, 'http://localhost').searchParams);
   };
-  const receiveForm = async (edited: boolean): Promise<void> => {
-    await receiveNames();
-    if (edited) {
-      (await request('/api/v1/transactions/t1')).flush(lunch);
-    }
-    await fixture.whenStable();
-  };
-
   const open = async (url: string): Promise<void> => {
     location.go(url);
     fixture = TestBed.createComponent(App);
@@ -127,58 +118,7 @@ describe('going from the transaction list to the form and back', () => {
     });
     found.click();
   };
-  const inPage = (label: string): Promise<void> => {
-    const element = [...fixture.nativeElement.querySelectorAll('.content a, .content button')].find(
-      (item: HTMLElement) => item.textContent!.trim() === label,
-    ) as HTMLElement;
-    element.click();
-    return Promise.resolve();
-  };
-  // The list has no way to the form, which is still there by its address.
-  const byAddress = async (): Promise<void> => {
-    await TestBed.inject(Router).navigate(['/transactions', 't1', 'edit'], {
-      queryParamsHandling: 'preserve',
-    });
-  };
   const menu = (): Promise<void> => click('Lançamentos', 'app-sidebar');
-  it.each([
-    ['a computer', 1280, true],
-    ['a phone', 390, false],
-  ])('keeps the month and the search after saving an edit on %s', async (_, width, table) => {
-    screen.resize(width);
-    await openList();
-    expect(fixture.nativeElement.querySelector('.content table') !== null).toBe(table);
-    await byAddress();
-    await receiveForm(true);
-
-    await inPage('Salvar');
-    (await request('/api/v1/transactions/t1')).flush({ ...lunch, transactionDate: '2026-11-10' });
-    await receiveNames();
-
-    expect(await receiveList()).toEqual(askedForNovember);
-    expect(location.path()).toBe(november);
-  });
-
-  // The current month is the one of the address without any.
-  it.each([
-    ['2026-10-05', '/transactions?month=2026-10&type=EXPENSE&q=lun', '2026-10-01', '2026-10-31'],
-    ['2026-12-05', '/transactions?type=EXPENSE&q=lun', '2026-12-01', '2026-12-31'],
-  ])(
-    'goes to the month of an edit moved to %s, keeping the search',
-    async (transactionDate, url, from, to) => {
-      await openList();
-      await byAddress();
-      await receiveForm(true);
-
-      await inPage('Salvar');
-      (await request('/api/v1/transactions/t1')).flush({ ...lunch, transactionDate });
-      await receiveNames();
-
-      expect(await receiveList()).toEqual(days(from, to));
-      expect(location.path()).toBe(url);
-    },
-  );
-
   const row = (): HTMLButtonElement => fixture.nativeElement.querySelector('.content li .row');
   const openSheet = async (part = '.name'): Promise<void> => {
     fixture.nativeElement.querySelector(`.content li ${part}`).click();
@@ -249,39 +189,13 @@ describe('going from the transaction list to the form and back', () => {
     expect(location.path()).toBe(november);
   });
 
-  it('deletes from the form of a phone and returns to the same list', async () => {
-    await openFormOnPhone();
-
-    await deleteLunch();
-    await receiveNames();
-
-    expect(await receiveList()).toEqual(askedForNovember);
-    expect(location.path()).toBe(november);
-  });
-
-  it('stays on the form of a phone when the deletion fails, and can try again', async () => {
-    await openFormOnPhone();
-    const notice = vi.spyOn(TestBed.inject(MatSnackBar), 'open');
-
-    (await askToDelete()).flush(null, { status: 500, statusText: 'Error' });
-    await fixture.whenStable();
-    expect(notice).toHaveBeenCalledWith('O lançamento não foi excluído. Tente de novo.', 'Fechar', {
-      duration: 5000,
-    });
-    expect(location.path()).toBe(form);
-
-    await deleteLunch();
-    await receiveNames();
-    expect(await receiveList()).toEqual(askedForNovember);
-    expect(location.path()).toBe(november);
-  });
-
-  it('keeps the month and the search on Cancel of the form', async () => {
-    await openList();
-    await byAddress();
-    await receiveForm(true);
-
-    await inPage('Cancelar');
+  // Old links to the form, which is gone.
+  it.each([
+    ['a computer', 1280],
+    ['a phone', 390],
+  ])('opens the list of the same month at the address of the old form, on %s', async (_, width) => {
+    screen.resize(width);
+    await open('/transactions/t9/edit?month=2026-11&type=EXPENSE&q=lun');
     await receiveNames();
 
     expect(await receiveList()).toEqual(askedForNovember);
@@ -296,8 +210,8 @@ describe('going from the transaction list to the form and back', () => {
     async (_, width, table) => {
       screen.resize(width);
       await openList();
-      await byAddress();
-      await receiveForm(true);
+      await TestBed.inject(Router).navigateByUrl('/accounts');
+      (await request('/api/v1/accounts')).flush([wallet]);
 
       location.back();
       await receiveNames();
@@ -314,68 +228,6 @@ describe('going from the transaction list to the form and back', () => {
       expect(location.path()).toBe(november);
     },
   );
-
-  it('opens the month of what was edited on a phone', async () => {
-    screen.resize(390);
-    await openList();
-    await byAddress();
-    await receiveForm(true);
-
-    await inPage('Salvar');
-    (await request('/api/v1/transactions/t1')).flush({ ...lunch, transactionDate: '2026-10-05' });
-    await receiveNames();
-
-    expect(await receiveList()).toEqual(days('2026-10-01', '2026-10-31'));
-    expect(location.path()).toBe('/transactions?month=2026-10&type=EXPENSE&q=lun');
-  });
-
-  it('still knows the list after the edit form is reloaded', async () => {
-    await open(form);
-    await receiveForm(true);
-
-    await inPage('Cancelar');
-    await receiveNames();
-
-    expect(await receiveList()).toEqual(askedForNovember);
-    expect(location.path()).toBe(november);
-  });
-
-  it('keeps the month and the search on the way back from a transaction that is gone', async () => {
-    await open('/transactions/t9/edit?month=2026-11&type=EXPENSE&q=lun');
-    await receiveNames();
-    (await request('/api/v1/transactions/t9')).flush(null, {
-      status: 404,
-      statusText: 'Not Found',
-    });
-    await fixture.whenStable();
-
-    await inPage('Voltar para os lançamentos');
-    await receiveNames();
-
-    expect(await receiveList()).toEqual(askedForNovember);
-    expect(location.path()).toBe(november);
-  });
-
-  // Excluir, on the row or on the form, and then on the confirmation. Gives back what it sends.
-  const askToDelete = async (): Promise<TestRequest> => {
-    await inPage('Excluir');
-    // The buttons of the dialog answer only once it is drawn.
-    await fixture.whenStable();
-    await click('Excluir', 'mat-dialog-container');
-    const deletion = await request('/api/v1/transactions/t1');
-    expect(deletion.request.method).toBe('DELETE');
-    return deletion;
-  };
-  // Deletes the only transaction on screen, which leaves the page where it was.
-  const deleteLunch = async (): Promise<void> => (await askToDelete()).flush(null);
-  // The form of its transaction, on a phone.
-  const openFormOnPhone = async (url = november): Promise<void> => {
-    screen.resize(390);
-    await openList(url);
-    await byAddress();
-    await receiveForm(true);
-  };
-  const form = '/transactions/t1/edit?month=2026-11&type=EXPENSE&q=lun';
 
   // Open with the focus on its field, and then closed by Esc, which leaves it on the button of the menu.
   const closePhraseWindow = async (): Promise<void> => {
@@ -462,18 +314,6 @@ describe('going from the transaction list to the form and back', () => {
     await openList();
 
     await menu();
-
-    expect(await receiveList()).toEqual(askedForDecember);
-    expect(location.path()).toBe('/transactions');
-  });
-
-  it('opens the current month from the menu, on the form', async () => {
-    await openList();
-    await byAddress();
-    await receiveForm(true);
-
-    await menu();
-    await receiveNames();
 
     expect(await receiveList()).toEqual(askedForDecember);
     expect(location.path()).toBe('/transactions');

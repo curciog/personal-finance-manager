@@ -253,6 +253,13 @@ describe('EntrySheetComponent', () => {
     field.dispatchEvent(new Event('change'));
     await stable();
     expect(sentence()).toContain('em 3 de novembro');
+
+    // Nor does it take a day before 1900, which would be in no month of the app.
+    expect(field.min).toBe('1900-01-01');
+    field.value = '1899-12-31';
+    field.dispatchEvent(new Event('change'));
+    await stable();
+    expect(sentence()).toContain('em 3 de novembro');
   });
 
   it('asks what nothing tells', async () => {
@@ -306,6 +313,7 @@ describe('EntrySheetComponent', () => {
     const order = [...sheet().children].map((child) => child.classList[0]);
     expect(order.indexOf('line')).toBeGreaterThan(order.indexOf('middle'));
     expect(order.indexOf('line')).toBeLessThan(order.indexOf('options'));
+    expect(what().getAttribute('maxlength')).toBe('150');
     // Or the keyboard of the phone would cover the keys on opening.
     expect(document.activeElement).not.toBe(what());
 
@@ -556,6 +564,7 @@ describe('EntrySheetComponent', () => {
       await swap();
       expect(sheet().querySelector('input.what')).toBeNull();
       expect(toggle().getAttribute('aria-pressed')).toBe('true');
+      expect(field()!.getAttribute('maxlength')).toBe('500');
       await write('With Bia\n\nand Ana');
       await swap();
 

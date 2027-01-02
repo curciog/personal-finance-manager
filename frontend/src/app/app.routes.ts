@@ -83,12 +83,9 @@ export const routes: Routes = [
         children: [],
       },
       {
+        // The form that was here is gone: old links open the list, with what their address says.
         path: 'transactions/:id/edit',
-        title: 'Editar lançamento',
-        loadComponent: () =>
-          import('./features/transactions/transaction-form.page').then(
-            (m) => m.TransactionFormPage,
-          ),
+        redirectTo: 'transactions',
       },
       {
         path: 'settings',

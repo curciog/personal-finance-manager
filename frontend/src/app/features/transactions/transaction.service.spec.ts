@@ -90,15 +90,6 @@ describe('TransactionService', () => {
     });
   });
 
-  it('gets one transaction by id', () => {
-    const received = vi.fn();
-    service.get('t1').subscribe(received);
-
-    api.expectOne({ method: 'GET', url: '/api/v1/transactions/t1' }).flush(saved);
-
-    expect(received).toHaveBeenCalledExactlyOnceWith(saved);
-  });
-
   it('creates a transaction', () => {
     service.create(data).subscribe();
 
