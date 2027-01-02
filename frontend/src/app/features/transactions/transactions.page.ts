@@ -57,6 +57,7 @@ import { shortDay, today } from '../../shared/today';
 import { Account, AccountService } from '../accounts/account.service';
 import { Category, CategoryService, CategoryType } from '../categories/category.service';
 import { DeleteTransactionDialog } from './delete-transaction.dialog';
+import { openEntrySheet } from './entry-sheet.component';
 import { PhraseFieldComponent } from './phrase-field.component';
 import { readPhrase } from './read-phrase';
 import { EntryService } from './entry.service';
@@ -470,6 +471,11 @@ export class TransactionsPage {
     });
   }
 
+  // A phone corrects on the sheet it writes with.
+  correctOnSheet(row: Row): void {
+    openEntrySheet(this.injector, { transaction: row, remove: () => this.confirmDelete(row) });
+  }
+
   cellName(field: CellField): string {
     return CELL_NAMES[field];
   }
@@ -829,14 +835,19 @@ export class TransactionsPage {
 
   // What the server did not take stays in the row, with what was written in it.
   private keep({ id, change, written, again }: Save): void {
-    this.correct(id, (correction) => ({
-      ...correction!,
-      sending: false,
-      changes: again
-        ? correction!.changes.filter((other) => other !== change)
-        : correction!.changes,
-      unsaved: again ? correction!.unsaved : [...(correction!.unsaved ?? []), written],
-    }));
+    // None when it was corrected meanwhile on the sheet.
+    this.correct(
+      id,
+      (correction) =>
+        correction && {
+          ...correction,
+          sending: false,
+          changes: again
+            ? correction.changes.filter((other) => other !== change)
+            : correction.changes,
+          unsaved: again ? correction.unsaved : [...(correction.unsaved ?? []), written],
+        },
+    );
   }
 
   // Takes the refused account or category out of what was sent. The rest that went along is kept,
@@ -849,8 +860,11 @@ export class TransactionsPage {
       ),
     );
     this.correct(id, (correction) => {
-      const { saved, unsaved = [] } = correction!;
-      const changes = correction!.changes.filter(
+      if (!correction) {
+        return undefined;
+      }
+      const { saved, unsaved = [] } = correction;
+      const changes = correction.changes.filter(
         (change) => !taken.includes(change) || Object.keys(change).length > 0,
       );
       const left = changes.some((change) => taken.includes(change));
@@ -878,9 +892,9 @@ export class TransactionsPage {
       this.items.update((items) => items.map((item) => (item.id === id ? saved : item)));
     }
     this.correct(id, (correction) => {
-      const changes = correction!.changes.filter((other) => !done.includes(other));
+      const changes = correction?.changes.filter((other) => !done.includes(other)) ?? [];
       // Saved, or refused on being sent again, none of those that failed is left.
-      const over = saved || correction!.sending;
+      const over = saved || correction?.sending;
       return changes.length === 0
         ? undefined
         : over
@@ -965,12 +979,13 @@ export class TransactionsPage {
       return;
     }
     // The focus takes a moment to reach the dialog, and until then a second Enter clicks
-    // the row button again.
-    if (this.dialog.openDialogs.length > 0) {
+    // the same button again.
+    if (this.dialog.getDialogById('delete')) {
       return;
     }
     this.dialog
       .open<DeleteTransactionDialog, Transaction, boolean>(DeleteTransactionDialog, {
+        id: 'delete',
         data: row,
         role: 'alertdialog',
       })
@@ -983,14 +998,18 @@ export class TransactionsPage {
   }
 
   // The row leaves at once, and the focus goes to the trash can of the next one, or of the one before
-  // the last. Sent in the turn of the row, after what was corrected in it.
+  // the last; on a phone, to the row itself. Sent in the turn of the row, after what was corrected
+  // in it.
   private delete(row: Row, final: boolean): void {
     if (this.deleting().has(row.id)) {
       return;
     }
-    const cans = [...this.host.nativeElement.querySelectorAll<HTMLElement>('.lixo')];
-    const at = cans.findIndex((can) => can.dataset['cell'] === `${row.id} delete`);
-    const next = (cans[at + 1] ?? cans[at - 1])?.dataset['cell'];
+    // The trash cans of a table, or the rows of a phone, which have none.
+    const all = [...this.host.nativeElement.querySelectorAll<HTMLElement>('.lixo, .items .row')];
+    const at = all.findIndex((other) => other.dataset['cell']?.startsWith(`${row.id} `));
+    const next = (all[at + 1] ?? all[at - 1])?.dataset['cell'];
+    // Deleted from the sheet, which has nothing left to show.
+    this.dialog.getDialogById('entry')?.close();
     this.deleting.update((ids) => new Set(ids).add(row.id));
     this.saves.next({ id: row.id, removed: row, final });
     this.afterRender(() =>

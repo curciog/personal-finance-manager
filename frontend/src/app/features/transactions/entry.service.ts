@@ -113,6 +113,19 @@ export class EntryService {
     this.offerUndo(`Excluído: ${description}.`, undo);
   }
 
+  // "Desfazer" of a correction made on the sheet, which writes the transaction as it was.
+  putBack(was: Transaction): void {
+    this.transactionService.update(was.id, was).subscribe({
+      next: () => this.notify(`Desfeito: ${was.description}.`),
+      // Stays until closed: the transaction is left as it was corrected.
+      error: (error: HttpErrorResponse) =>
+        this.snackBar.open(
+          `Não deu para desfazer “${was.description}”. ${saveFailure(error)}`,
+          'Fechar',
+        ),
+    });
+  }
+
   notify(message: string): void {
     this.snackBar.open(message, 'Fechar', { duration: 5000 });
   }

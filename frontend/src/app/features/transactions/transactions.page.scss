@@ -159,7 +159,7 @@
   box-shadow: var(--sombra);
 }
 
-// The link takes the whole row, from one side of the sheet to the other, to be an easy target.
+// The button takes the whole row, from one side of the sheet to the other, to be an easy target.
 .items > li + li {
   border-top: 1px solid var(--linha);
 }
@@ -169,11 +169,16 @@
   align-items: center;
   gap: 12px;
   min-height: 58px;
+  width: calc(100% + 32px);
   margin: 0 -16px;
   padding: 8px 16px;
+  border: 0;
+  background: none;
   color: inherit;
+  font: inherit;
   font-size: 1rem;
-  text-decoration: none;
+  text-align: left;
+  cursor: pointer;
 
   &:active {
     background: color-mix(in srgb, var(--tinta) 5%, transparent);

@@ -3,7 +3,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ApplicationRef, Injector } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { MatSnackBar } from '@angular/material/snack-bar';
+import { MatSnackBar, MatSnackBarRef } from '@angular/material/snack-bar';
 import { provideRouter } from '@angular/router';
 import { openEntrySheet } from './entry-sheet.component';
 import { TransactionService } from './transaction.service';
@@ -533,5 +533,113 @@ describe('EntrySheetComponent', () => {
       '/accounts/new?returnTo=%2Ftransactions%2Fnew',
     );
     expect(save().disabled).toBe(true);
+  });
+
+  describe('correcting', () => {
+    const market = {
+      id: 't1',
+      accountId: 'a2',
+      categoryId: 'c2',
+      type: 'EXPENSE' as const,
+      description: 'Mercado',
+      amount: 214.35,
+      transactionDate: '2026-12-09',
+      notes: 'With Bia\r\nand Ana',
+    };
+    const { id, type, ...data } = market;
+    const remove = vi.fn();
+    const put = () => api.expectOne({ method: 'PUT', url: '/api/v1/transactions/t1' });
+    const title = () => sheet().querySelector('h2')!.textContent!.trim();
+    const correct = async (transaction = market, accounts = [wallet, bank], kinds = categories) => {
+      openEntrySheet(TestBed.inject(Injector), { transaction, remove });
+      api.expectOne('/api/v1/accounts').flush(accounts);
+      api.expectOne('/api/v1/categories').flush(kinds);
+      api
+        .expectOne('/api/v1/transactions?page=0&size=100')
+        .flush({ items: recent, page: 0, size: 100, totalElements: 4, totalPages: 1 });
+      await stable();
+    };
+
+    it('opens filled in, with "Salvar" and "Excluir", and leaves the draft alone', async () => {
+      const draft = { userId: undefined, cents: 500 };
+      TestBed.inject(TransactionService).draft.set(draft);
+
+      await correct();
+
+      expect(title()).toBe('Corrigir Mercado');
+      expect(sentence()).toBe('Gastei R$ 214,35 com lazer em 9 de dezembro na Carteira');
+      expect(sheet().querySelector<HTMLInputElement>('.what')!.value).toBe('Mercado');
+      expect(save().textContent!.trim()).toBe('Salvar');
+      await tap('Excluir', '.top');
+      expect(remove).toHaveBeenCalledOnce();
+      await tap('Fechar', '.top');
+      await vi.waitFor(() => expect(sheet()).toBeNull());
+      expect(TestBed.inject(TransactionService).draft()).toBe(draft);
+    });
+
+    it('sends the whole of it, notes included, and writes it back on "Desfazer"', async () => {
+      const notice = vi.spyOn(TestBed.inject(MatSnackBar), 'open');
+      const service = TestBed.inject(TransactionService);
+      service.corrections.set(new Map([['t1', { saved: market, changes: [{ amount: 1 }] }]]));
+      await correct();
+      await digits(['Apagar']);
+
+      save().click();
+      const request = put();
+      expect(request.request.body).toEqual({ ...data, amount: 21.43 });
+      request.flush({ ...market, amount: 21.43 });
+      await stable();
+
+      expect(service.corrections().size).toBe(0);
+      expect(notice).toHaveBeenLastCalledWith('Corrigido: Mercado.', 'Desfazer', {
+        duration: 10000,
+      });
+      (notice.mock.results.at(-1)!.value as MatSnackBarRef<unknown>).dismissWithAction();
+      const back = put();
+      expect(back.request.body).toEqual(data);
+      back.flush(null, { status: 500, statusText: 'Error' });
+      // Stays until closed.
+      expect(notice).toHaveBeenLastCalledWith(
+        expect.stringContaining('Não deu para desfazer “Mercado”.'),
+        'Fechar',
+      );
+    });
+
+    it('sends nothing when nothing changed', async () => {
+      await correct();
+
+      save().click();
+
+      await vi.waitFor(() => expect(sheet()).toBeNull());
+    });
+
+    it('keeps an archived account and category, and says so', async () => {
+      await correct(
+        market,
+        [{ ...wallet, active: false }, bank],
+        categories.map((item) => (item.id === 'c2' ? { ...item, active: false } : item)),
+      );
+
+      expect(sentence()).toContain('com lazer');
+      expect(sentence()).toContain('na Carteira');
+      expect(options()).toContain('Lazer (arquivada)');
+      await part(3);
+      expect(options()).toContain('Carteira (arquivada)');
+    });
+
+    it('stays open with the reason when not saved, and closing gives the change up', async () => {
+      await correct();
+      await digits(['Apagar']);
+
+      save().click();
+      put().flush(null, { status: 500, statusText: 'Error' });
+      await stable();
+
+      expect(sheet().querySelector('[role=alert]')!.textContent).toContain('Não foi possível');
+      expect(sentence()).toContain('R$ 21,43');
+      await tap('Fechar', '.top');
+      await vi.waitFor(() => expect(sheet()).toBeNull());
+      expect(TestBed.inject(TransactionService).draft()).toBeNull();
+    });
   });
 });

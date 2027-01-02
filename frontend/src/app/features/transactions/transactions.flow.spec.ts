@@ -134,19 +134,11 @@ describe('going from the transaction list to the form and back', () => {
     element.click();
     return Promise.resolve();
   };
-  // The list of a computer has no way to the form, which is still there by its address.
+  // The list has no way to the form, which is still there by its address.
   const byAddress = async (): Promise<void> => {
     await TestBed.inject(Router).navigate(['/transactions', 't1', 'edit'], {
       queryParamsHandling: 'preserve',
     });
-  };
-  // A phone takes a touch on the row.
-  const edit = async (table: boolean): Promise<void> => {
-    if (table) {
-      await byAddress();
-    } else {
-      fixture.nativeElement.querySelector('.content li a').click();
-    }
   };
   const menu = (): Promise<void> => click('Lançamentos', 'app-sidebar');
   it.each([
@@ -156,7 +148,7 @@ describe('going from the transaction list to the form and back', () => {
     screen.resize(width);
     await openList();
     expect(fixture.nativeElement.querySelector('.content table') !== null).toBe(table);
-    await edit(table);
+    await byAddress();
     await receiveForm(true);
 
     await inPage('Salvar');
@@ -188,15 +180,20 @@ describe('going from the transaction list to the form and back', () => {
   );
 
   it.each(['.name', '.value', '.account'])(
-    'opens the form from a touch on the %s of a row, on a phone',
+    'opens the sheet from a touch on the %s of a row, and "back" closes it over the same list',
     async (part) => {
       screen.resize(390);
       await openList();
 
       fixture.nativeElement.querySelector(`.content li ${part}`).click();
-      await receiveForm(true);
+      await receiveNames();
+      await receiveList([]);
+      expect(document.querySelector('app-entry-sheet h2')!.textContent).toContain('Lunch');
 
-      expect(location.path()).toBe(form);
+      location.back();
+
+      await vi.waitFor(() => expect(document.querySelector('app-entry-sheet')).toBeNull());
+      expect(location.path()).toBe(november);
     },
   );
 
@@ -247,7 +244,7 @@ describe('going from the transaction list to the form and back', () => {
     async (_, width, table) => {
       screen.resize(width);
       await openList();
-      await edit(table);
+      await byAddress();
       await receiveForm(true);
 
       location.back();
@@ -266,11 +263,10 @@ describe('going from the transaction list to the form and back', () => {
     },
   );
 
-  // A phone has no button on the list: it edits from the row.
   it('opens the month of what was edited on a phone', async () => {
     screen.resize(390);
     await openList();
-    await edit(false);
+    await byAddress();
     await receiveForm(true);
 
     await inPage('Salvar');
@@ -320,11 +316,11 @@ describe('going from the transaction list to the form and back', () => {
   };
   // Deletes the only transaction on screen, which leaves the page where it was.
   const deleteLunch = async (): Promise<void> => (await askToDelete()).flush(null);
-  // On a phone, from the list to the form of its transaction.
+  // The form of its transaction, on a phone.
   const openFormOnPhone = async (url = november): Promise<void> => {
     screen.resize(390);
     await openList(url);
-    await edit(false);
+    await byAddress();
     await receiveForm(true);
   };
   const form = '/transactions/t1/edit?month=2026-11&type=EXPENSE&q=lun';

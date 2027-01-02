@@ -1,5 +1,18 @@
 <div class="top">
-  <h2 id="entry-title">Anotar</h2>
+  <h2 id="entry-title">
+    {{ correcting ? 'Corrigir ' + correcting.transaction.description : 'Anotar' }}
+  </h2>
+  @if (correcting) {
+    <button
+      mat-button
+      type="button"
+      class="remove"
+      [disabled]="saving()"
+      (click)="correcting.remove()"
+    >
+      Excluir
+    </button>
+  }
   <button mat-icon-button mat-dialog-close type="button" aria-label="Fechar" [disabled]="saving()">
     <app-icon name="close" [size]="20" />
   </button>
@@ -94,7 +107,7 @@
           [attr.aria-pressed]="option.id === category()?.id"
           (click)="pick('category', option.id)"
         >
-          {{ option.name }}
+          {{ option.name }}{{ option.active ? '' : ' (arquivada)' }}
         </button>
       }
     }
@@ -106,7 +119,7 @@
           [attr.aria-pressed]="option.id === account()?.id"
           (click)="pick('account', option.id)"
         >
-          {{ option.name }}
+          {{ option.name }}{{ option.active ? '' : ' (arquivada)' }}
         </button>
       }
     }
@@ -154,6 +167,10 @@
 
 <div class="bottom">
   <button mat-flat-button type="button" class="anota" [disabled]="!ready()" (click)="save()">
-    {{ saving() ? 'Anotando...' : 'Anotar' }}
+    @if (correcting) {
+      {{ saving() ? 'Salvando...' : 'Salvar' }}
+    } @else {
+      {{ saving() ? 'Anotando...' : 'Anotar' }}
+    }
   </button>
 </div>

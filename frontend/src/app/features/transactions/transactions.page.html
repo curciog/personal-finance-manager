@@ -376,8 +376,8 @@
   </div>
 </ng-template>
 
-<!-- The days of a phone, each with a card of its own. The whole row opens the form, which is where a
-     phone deletes. -->
+<!-- The days of a phone, each with a card of its own. The whole row opens the sheet, which is where
+     a phone corrects and deletes. -->
 <ng-template #cards let-days>
   @for (day of days; track day.date) {
     <h3 class="day">{{ day.label }}</h3>
@@ -385,10 +385,12 @@
     <ul class="items" role="list">
       @for (row of day.rows; track row.id) {
         <li [class.fresh]="row.id === fresh()">
-          <a
+          <button
+            type="button"
             class="row"
-            [routerLink]="['/transactions', row.id, 'edit']"
-            queryParamsHandling="preserve"
+            aria-haspopup="dialog"
+            [attr.data-cell]="row.id + ' row'"
+            (click)="correctOnSheet(row)"
           >
             <app-category-icon [category]="row.look" [pencil]="row.ahead" />
             <span class="what-and-where">
@@ -405,7 +407,7 @@
                 [ngTemplateOutletContext]="{ $implicit: row }"
               />
             </span>
-          </a>
+          </button>
         </li>
       }
     </ul>

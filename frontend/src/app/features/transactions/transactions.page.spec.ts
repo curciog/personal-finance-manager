@@ -5,6 +5,7 @@ import {
   TestRequest,
 } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { MatDialog } from '@angular/material/dialog';
 import { MatSnackBar, MatSnackBarRef } from '@angular/material/snack-bar';
 import { provideRouter } from '@angular/router';
 import { HiddenValues } from '../../core/hidden-values';
@@ -1895,15 +1896,87 @@ describe('TransactionsPage', () => {
       expect(days()).toEqual([['qui, 1 jan', ['Lunch', 'Coffee']]]);
     });
 
-    it('opens the edit form from anywhere on the row, which has no buttons', async () => {
+    it('is one button, the whole row, that opens a dialog', async () => {
       await receiveMonth([pay, lunch]);
 
       const row = items()[1].firstElementChild as HTMLElement;
-      expect(row.tagName).toBe('A');
-      expect(row.getAttribute('href')).toBe('/transactions/t2/edit');
-      // Everything the row shows is inside the link.
+      expect(row.tagName).toBe('BUTTON');
+      expect(row.getAttribute('aria-haspopup')).toBe('dialog');
+      // Everything the row shows is inside the button.
       expect(items()[1].children.length).toBe(1);
-      expect(items()[1].querySelectorAll('button').length).toBe(0);
+    });
+
+    describe('with a row tapped', () => {
+      const coffee: Transaction = {
+        ...lunch,
+        id: 't3',
+        accountId: 'a1',
+        categoryId: 'c3',
+        description: 'Coffee',
+      };
+      const sheet = (): HTMLElement | null => document.querySelector('app-entry-sheet');
+      const tap = async (row: number): Promise<void> => {
+        (items()[row].firstElementChild as HTMLElement).click();
+        api.expectOne('/api/v1/accounts').flush([wallet, oldBank]);
+        api.expectOne('/api/v1/categories').flush([food, otherExpense, salary]);
+        api.expectOne('/api/v1/transactions?page=0&size=100').flush(pageOf([]));
+        await fixture.whenStable();
+      };
+      const remove = async (): Promise<void> => {
+        sheet()!.querySelector<HTMLElement>('.remove')!.click();
+        await fixture.whenStable();
+      };
+
+      afterEach(async () => {
+        TestBed.inject(MatDialog).closeAll();
+        await vi.waitFor(() => expect(sheet()).toBeNull());
+      });
+
+      it('deletes at once from the sheet, and takes the focus to the next row', async () => {
+        await receiveMonth([pay, coffee, lunch]);
+        const notice = vi.spyOn(TestBed.inject(MatSnackBar), 'open');
+        await tap(1);
+        expect(sheet()!.querySelector('h2')!.textContent!.trim()).toBe('Corrigir Coffee');
+
+        await remove();
+
+        await vi.waitFor(() => expect(sheet()).toBeNull());
+        expect(text()).not.toContain('Coffee');
+        expect(document.activeElement?.textContent).toContain('Lunch');
+        api.expectOne({ method: 'DELETE', url: '/api/v1/transactions/t3' }).flush(null);
+        expect(notice).toHaveBeenLastCalledWith('Excluído: Coffee.', 'Desfazer', {
+          duration: 10000,
+        });
+        expectMonth().flush(pageOf([pay, lunch]));
+      });
+
+      const answer = async (label: 'Excluir' | 'Cancelar'): Promise<void> => {
+        const dialog = document.querySelector('app-delete-transaction-dialog')!;
+        [...dialog.querySelectorAll('button')]
+          .find((button) => button.textContent!.trim() === label)!
+          .click();
+        await vi.waitFor(() =>
+          expect(document.querySelector('app-delete-transaction-dialog')).toBeNull(),
+        );
+        await fixture.whenStable();
+      };
+
+      it('asks over the sheet with an archived account, and keeps it on "Cancelar"', async () => {
+        await receiveMonth([pay, lunch]);
+        await tap(1);
+
+        await remove();
+        await answer('Cancelar');
+
+        expect(sheet()).not.toBeNull();
+        api.expectNone((request) => request.method === 'DELETE');
+
+        await remove();
+        await answer('Excluir');
+
+        await vi.waitFor(() => expect(sheet()).toBeNull());
+        api.expectOne({ method: 'DELETE', url: '/api/v1/transactions/t2' });
+      });
     });
 
     it.each([

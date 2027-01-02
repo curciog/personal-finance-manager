@@ -11,7 +11,12 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
-import { MatDialog, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
+import {
+  MAT_DIALOG_DATA,
+  MatDialog,
+  MatDialogModule,
+  MatDialogRef,
+} from '@angular/material/dialog';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { NavigationEnd, NavigationSkipped, Router, RouterLink } from '@angular/router';
 import { filter, take, takeUntil } from 'rxjs';
@@ -22,14 +27,22 @@ import { today, yesterday } from '../../shared/today';
 import { EntryService, Lists } from './entry.service';
 import { saveFailure } from './save-failure';
 import { byUse } from './suggest';
-import { TransactionData, TransactionService } from './transaction.service';
+import { Transaction, TransactionData, TransactionService } from './transaction.service';
 
 // In cents: 99.999.999,99, which the sentence still has room for.
 const MAX_CENTS = 9_999_999_999;
 
 type Part = 'category' | 'date' | 'account';
 
-// The full screen where a phone writes a transaction, as a sentence whose parts are tapped to change.
+// A transaction of the list, to be corrected on the sheet.
+export interface Correcting {
+  transaction: Transaction;
+  // Deletes it as the list does, which closes the sheet.
+  remove: () => void;
+}
+
+// The full screen where a phone writes or corrects a transaction, as a sentence whose parts are
+// tapped to change.
 @Component({
   selector: 'app-entry-sheet',
   imports: [CurrencyPipe, IconComponent, MatButtonModule, MatDialogModule, RouterLink],
@@ -45,6 +58,10 @@ export class EntrySheetComponent {
   private readonly locale = inject(LOCALE_ID);
   private readonly userId = inject(AuthService).user()?.id;
   private gone = false;
+  // None while writing a new one.
+  readonly correcting = inject<Correcting | null>(MAT_DIALOG_DATA, { optional: true });
+  // As it was when the sheet opened.
+  private readonly was = this.correcting?.transaction;
 
   readonly keys = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '00', '0', '⌫'];
   readonly lists = signal<Lists | null>(null);
@@ -70,13 +87,18 @@ export class EntrySheetComponent {
   // The most used first.
   readonly categories = computed(() =>
     byUse(
-      (this.lists()?.categories ?? []).filter(({ active, type }) => active && type === this.type()),
+      // With the one it has, even if archived: or another would take its place unasked.
+      (this.lists()?.categories ?? []).filter(
+        ({ id, active, type }) => (active || id === this.was?.categoryId) && type === this.type(),
+      ),
       this.usedCategories(),
     ),
   );
   readonly accounts = computed(() =>
     byUse(
-      (this.lists()?.accounts ?? []).filter(({ active }) => active),
+      (this.lists()?.accounts ?? []).filter(
+        ({ id, active }) => active || id === this.was?.accountId,
+      ),
       this.usedAccounts(),
     ),
   );
@@ -119,7 +141,16 @@ export class EntrySheetComponent {
         this.keep();
       }
     });
-    const draft = this.transactionService.draft();
+    // What is being corrected, or else what was left unfinished.
+    const draft = this.was
+      ? {
+          ...this.was,
+          userId: this.userId,
+          cents: Math.round(this.was.amount * 100),
+          income: this.was.type === 'INCOME',
+          date: this.was.transactionDate,
+        }
+      : this.transactionService.draft();
     if (draft && draft.userId === this.userId) {
       this.cents.set(draft.cents ?? 0);
       this.income.set(draft.income ?? false);
@@ -128,7 +159,10 @@ export class EntrySheetComponent {
       this.pickedCategory.set(draft.categoryId ?? null);
       this.pickedAccount.set(draft.accountId ?? null);
     }
-    this.transactionService.draft.set(null);
+    // Correcting leaves the draft of "Anotar" as it is.
+    if (!this.was) {
+      this.transactionService.draft.set(null);
+    }
     this.load();
   }
 
@@ -200,15 +234,32 @@ export class EntrySheetComponent {
       description: this.description().trim() || this.category()!.name,
       amount: this.cents() / 100,
       transactionDate: this.date(),
-      notes: null,
+      // The sheet has no field for them.
+      notes: this.was?.notes ?? null,
     };
+    const was = this.was;
+    if (
+      was &&
+      Object.entries(data).every(([key, value]) => was[key as keyof typeof data] === value)
+    ) {
+      this.dialogRef.close();
+      return;
+    }
     const type = this.type();
     this.failure.set('');
     this.setSaving(true);
-    this.transactionService.create(data).subscribe({
+    const sent = was
+      ? this.transactionService.update(was.id, data)
+      : this.transactionService.create(data);
+    sent.subscribe({
       next: (saved) => {
         this.transactionService.written.set(saved.id);
-        this.entries.announce(saved.id, data, type);
+        if (was) {
+          this.forgetUnsaved(was.id);
+          this.entries.announceCorrection(saved, () => this.entries.putBack(was));
+        } else {
+          this.entries.announce(saved.id, data, type);
+        }
         this.dialogRef.close();
       },
       error: (error: HttpErrorResponse) => {
@@ -218,13 +269,30 @@ export class EntrySheetComponent {
         // Left meanwhile, by the back button: said in a notice, which stays.
         if (this.gone) {
           this.keep();
-          this.snackBar.open(`“${data.description}” não foi anotado. ${reason}`, 'Fechar');
+          const what = was
+            ? `A correção de ${was.description} não foi salva.`
+            : `“${data.description}” não foi anotado.`;
+          this.snackBar.open(`${what} ${reason}`, 'Fechar');
         }
       },
     });
   }
 
+  // What the table of a wider window had yet to save is in what was just sent, and would go on
+  // showing over it.
+  private forgetUnsaved(id: string): void {
+    this.transactionService.corrections.update((all) => {
+      const rest = new Map(all);
+      rest.delete(id);
+      return rest;
+    });
+  }
+
+  // A correction left unsaved is given up: the transaction is there as it was.
   private keep(): void {
+    if (this.was) {
+      return;
+    }
     this.transactionService.draft.set({
       userId: this.userId,
       cents: this.cents(),
@@ -258,16 +326,18 @@ function chosen<T extends { id: string }>(
   );
 }
 
-export function openEntrySheet(injector: Injector): void {
+export function openEntrySheet(injector: Injector, correcting?: Correcting): void {
   const dialog = injector.get(MatDialog);
   if (dialog.getDialogById('entry')) {
     return;
   }
-  const sheet = dialog.open<EntrySheetComponent, unknown, boolean>(EntrySheetComponent, {
+  const sheet = dialog.open<EntrySheetComponent, Correcting, boolean>(EntrySheetComponent, {
     id: 'entry',
+    data: correcting,
     ariaLabelledBy: 'entry-title',
     autoFocus: 'dialog',
-    restoreFocus: 'app-tabs .add',
+    // Back to the row that opened it, or to the button of the tabs.
+    restoreFocus: correcting ? true : 'app-tabs .add',
     width: '100vw',
     maxWidth: '100vw',
     height: '100dvh',
