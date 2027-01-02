@@ -668,6 +668,8 @@ describe('EntrySheetComponent', () => {
       const notice = vi.spyOn(TestBed.inject(MatSnackBar), 'open');
       const service = TestBed.inject(TransactionService);
       service.corrections.set(new Map([['t1', { saved: market, changes: [{ amount: 1 }] }]]));
+      const draft = { userId: undefined, cents: 500, description: 'Padaria' };
+      service.draft.set(draft);
       await correct();
       await digits(['Apagar']);
 
@@ -678,6 +680,7 @@ describe('EntrySheetComponent', () => {
       await stable();
 
       expect(service.corrections().size).toBe(0);
+      expect(service.draft()).toBe(draft);
       expect(notice).toHaveBeenLastCalledWith('Corrigido: Mercado.', 'Desfazer', {
         duration: 10000,
       });
@@ -754,6 +757,38 @@ describe('EntrySheetComponent', () => {
         expect.stringContaining('A correção de Mercado não foi salva.'),
         'Fechar',
       );
+    });
+
+    it('opens what came in filled with its type, category, date and account', async () => {
+      await correct({
+        ...market,
+        type: 'INCOME' as 'EXPENSE',
+        categoryId: 'c5',
+        accountId: 'a1',
+        amount: 1500,
+        transactionDate: '2026-12-15',
+        notes: '',
+      });
+
+      expect(sentence()).toBe('Recebi R$ 1.500,00 de salário hoje no Nubank');
+      expect(sheet().querySelector('.option[aria-pressed=true]')!.textContent!.trim()).toBe(
+        'Salário',
+      );
+      await part(2);
+      expect(sheet().querySelector<HTMLInputElement>('input[type=date]')!.value).toBe('2026-12-15');
+    });
+
+    it('keeps the archived category when something else is changed', async () => {
+      await correct(
+        market,
+        [wallet, bank],
+        categories.map((item) => (item.id === 'c2' ? { ...item, active: false } : item)),
+      );
+      await digits(['Apagar']);
+
+      save().click();
+
+      expect(put().request.body).toEqual({ ...data, amount: 21.43 });
     });
 
     // "api.verify" fails on anything sent.

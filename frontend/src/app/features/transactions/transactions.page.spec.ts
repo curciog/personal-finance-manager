@@ -1999,6 +1999,56 @@ describe('TransactionsPage', () => {
         await fixture.whenStable();
       };
 
+      it('writes it again on "Desfazer", with its notes, and leaves the draft alone', async () => {
+        const service = TestBed.inject(TransactionService);
+        const draft = { userId: undefined, cents: 500 };
+        service.draft.set(draft);
+        await receiveMonth([pay, { ...coffee, notes: 'With Bia\nand Ana' }]);
+        const notice = vi.spyOn(TestBed.inject(MatSnackBar), 'open');
+        await tap(1);
+        await remove();
+        await vi.waitFor(() => expect(sheet()).toBeNull());
+        api.expectOne({ method: 'DELETE', url: '/api/v1/transactions/t3' }).flush(null);
+        expectMonth().flush(pageOf([pay]));
+
+        (notice.mock.results.at(-1)!.value as MatSnackBarRef<unknown>).dismissWithAction();
+
+        const post = api.expectOne({ method: 'POST', url: '/api/v1/transactions' });
+        expect(post.request.body).toEqual({
+          accountId: 'a1',
+          categoryId: 'c3',
+          description: 'Coffee',
+          amount: 10.5,
+          transactionDate: '2026-01-01',
+          notes: 'With Bia\nand Ana',
+        });
+        post.flush({ ...coffee, id: 't4' });
+        expectMonth().flush(pageOf([pay, { ...coffee, id: 't4' }]));
+        expect(service.draft()).toBe(draft);
+      });
+
+      it('brings the row back when the deletion from the sheet fails', async () => {
+        await receiveMonth([pay, coffee]);
+        const notice = vi.spyOn(TestBed.inject(MatSnackBar), 'open');
+        await tap(1);
+        await remove();
+        await vi.waitFor(() => expect(sheet()).toBeNull());
+
+        api
+          .expectOne({ method: 'DELETE', url: '/api/v1/transactions/t3' })
+          .flush(null, { status: 500, statusText: 'Error' });
+        await fixture.whenStable();
+
+        expect(text()).toContain('Coffee');
+        expect(notice).toHaveBeenLastCalledWith(
+          'O lançamento não foi excluído. Tente de novo.',
+          'Fechar',
+          { duration: 5000 },
+        );
+        // A 5xx may have changed the balance, so the month is asked again.
+        expectMonth().flush(pageOf([pay, coffee]));
+      });
+
       it('asks over the sheet with an archived account, and keeps it on "Cancelar"', async () => {
         await receiveMonth([pay, lunch]);
         await tap(1);

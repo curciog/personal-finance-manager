@@ -312,6 +312,19 @@ body:has(app-tabs) .mat-mdc-snack-bar-container {
   margin-bottom: calc(var(--app-tabs-height) + var(--app-tabs-overhang) + 8px);
 }
 
+// Over the sheet of a phone they go to the top, below its × and "Excluir": at the bottom one that
+// arrives with the sheet open would lie over "Salvar".
+body:has(app-entry-sheet) .mat-mdc-snack-bar-container {
+  position: fixed;
+  top: 64px;
+  right: 0;
+  left: 0;
+  // Material gives a phone the width of the screen, which with the margins, and out of the flow,
+  // would go past the edge. Its rule is the more specific one.
+  width: auto !important;
+  margin-bottom: 0;
+}
+
 // A field that the browser filled in. Each browser paints it with a color of its own, which may leave
 // the text of the dark theme unreadable. Their background cannot be replaced, only covered, so this
 // paints over it, and gives the text a color to go with what is painted.
