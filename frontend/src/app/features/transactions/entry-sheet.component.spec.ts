@@ -605,26 +605,56 @@ describe('EntrySheetComponent', () => {
       );
     });
 
-    it('sends nothing when nothing changed', async () => {
-      await correct();
+    // "api.verify" fails on anything sent.
+    it.each([
+      ['as usual', {}],
+      ['a value above what the keys write', { amount: 1234567890.12 }],
+      ['a value past the precision of a number', { amount: 90071992547409.93 }],
+      ['a description ending in a no-break space', { description: 'Mercado\u00a0' }],
+    ])('sends nothing when nothing was touched: %s', async (_, other) => {
+      await correct({ ...market, ...other });
 
       save().click();
 
       await vi.waitFor(() => expect(sheet()).toBeNull());
     });
 
-    it('keeps an archived account and category, and says so', async () => {
+    it('goes on erasing a value above what the keys write, and adds nothing to it', async () => {
+      await correct({ ...market, amount: 1234567890.12 });
+
+      await digits(['5']);
+      expect(sentence()).toContain('R$ 1.234.567.890,12');
+      await digits(['Apagar']);
+      expect(sentence()).toContain('R$ 123.456.789,01');
+      await digits(['Apagar']);
+      expect(sentence()).toContain('R$ 12.345.678,90');
+    });
+
+    it('suggests no category after a swap of type, and has its own back after another', async () => {
+      await correct();
+
+      await part(0);
+
+      expect(sentence()).toContain('de qual categoria?');
+      expect(save().disabled).toBe(true);
+      await part(0);
+      expect(sentence()).toContain('com lazer');
+    });
+
+    it('keeps its archived account and category, says so, and lists no other archived', async () => {
       await correct(
         market,
-        [{ ...wallet, active: false }, bank],
-        categories.map((item) => (item.id === 'c2' ? { ...item, active: false } : item)),
+        [{ ...wallet, active: false }, bank, { ...account('a3', 'Antiga'), active: false }],
+        categories.map((item) =>
+          ['c1', 'c2'].includes(item.id) ? { ...item, active: false } : item,
+        ),
       );
 
       expect(sentence()).toContain('com lazer');
       expect(sentence()).toContain('na Carteira');
-      expect(options()).toContain('Lazer (arquivada)');
+      expect(options().sort()).toEqual(['Lazer (arquivada)', 'Transporte']);
       await part(3);
-      expect(options()).toContain('Carteira (arquivada)');
+      expect(options().sort()).toEqual(['Carteira (arquivada)', 'Nubank']);
     });
 
     it('stays open with the reason when not saved, and closing gives the change up', async () => {

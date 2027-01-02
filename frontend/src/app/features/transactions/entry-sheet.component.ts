@@ -102,11 +102,12 @@ export class EntrySheetComponent {
       this.usedAccounts(),
     ),
   );
+  // A correction is filled with what the transaction has, and suggests nothing.
   readonly category = computed(() =>
-    chosen(this.categories(), this.pickedCategory(), this.usedCategories()),
+    chosen(this.categories(), this.pickedCategory(), this.was ? [] : this.usedCategories()),
   );
   readonly account = computed(() =>
-    chosen(this.accounts(), this.pickedAccount(), this.usedAccounts()),
+    chosen(this.accounts(), this.pickedAccount(), this.was ? [] : this.usedAccounts()),
   );
   // "na Carteira", "no Nubank".
   readonly at = computed(() =>
@@ -146,7 +147,7 @@ export class EntrySheetComponent {
       ? {
           ...this.was,
           userId: this.userId,
-          cents: Math.round(this.was.amount * 100),
+          cents: toCents(this.was.amount),
           income: this.was.type === 'INCOME',
           date: this.was.transactionDate,
         }
@@ -179,7 +180,8 @@ export class EntrySheetComponent {
 
   press(key: string): void {
     const next = key === '⌫' ? Math.floor(this.cents() / 10) : Number(`${this.cents()}${key}`);
-    if (next <= MAX_CENTS) {
+    // A transaction may be above what the keys write: erasing goes on working.
+    if (key === '⌫' || next <= MAX_CENTS) {
       this.cents.set(next);
       this.failure.set('');
     }
@@ -227,17 +229,22 @@ export class EntrySheetComponent {
     if (!this.ready()) {
       return;
     }
+    const was = this.was;
+    const description = this.description();
     const data: TransactionData = {
       accountId: this.account()!.id,
       categoryId: this.category()!.id,
-      // With nothing written, the category says what it was.
-      description: this.description().trim() || this.category()!.name,
-      amount: this.cents() / 100,
+      // With nothing written, the category says what it was. What was left as it was goes as it
+      // was: trimmed, or back from cents, it might not be the same.
+      description:
+        description === was?.description
+          ? description
+          : description.trim() || this.category()!.name,
+      amount: was && this.cents() === toCents(was.amount) ? was.amount : this.cents() / 100,
       transactionDate: this.date(),
       // The sheet has no field for them.
-      notes: this.was?.notes ?? null,
+      notes: was?.notes ?? null,
     };
-    const was = this.was;
     if (
       was &&
       Object.entries(data).every(([key, value]) => was[key as keyof typeof data] === value)
@@ -310,6 +317,10 @@ export class EntrySheetComponent {
     this.saving.set(saving);
     this.dialogRef.disableClose = saving;
   }
+}
+
+function toCents(amount: number): number {
+  return Math.round(amount * 100);
 }
 
 // What was tapped, or else the most used one, or the only one there is. With none of these, it is
