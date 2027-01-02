@@ -179,23 +179,75 @@ describe('going from the transaction list to the form and back', () => {
     },
   );
 
+  const row = (): HTMLButtonElement => fixture.nativeElement.querySelector('.content li .row');
+  const openSheet = async (part = '.name'): Promise<void> => {
+    fixture.nativeElement.querySelector(`.content li ${part}`).click();
+    await receiveNames();
+    await receiveList([]);
+  };
+  // A click of the test, like a tap on an iPhone, leaves the row without the focus.
+  const onTheRow = (): Promise<void> =>
+    vi.waitFor(() => {
+      expect(document.querySelector('app-entry-sheet')).toBeNull();
+      expect(document.activeElement).toBe(row());
+    });
+
   it.each(['.name', '.value', '.account'])(
     'opens the sheet from a touch on the %s of a row, and "back" closes it over the same list',
     async (part) => {
       screen.resize(390);
       await openList();
 
-      fixture.nativeElement.querySelector(`.content li ${part}`).click();
-      await receiveNames();
-      await receiveList([]);
+      await openSheet(part);
       expect(document.querySelector('app-entry-sheet h2')!.textContent).toContain('Lunch');
 
       location.back();
 
-      await vi.waitFor(() => expect(document.querySelector('app-entry-sheet')).toBeNull());
+      await onTheRow();
       expect(location.path()).toBe(november);
     },
   );
+
+  it('gives the focus back to the row after "Salvar", also when the reload moves it', async () => {
+    screen.resize(390);
+    await openList();
+    await openSheet();
+    const key = document.querySelector<HTMLElement>('app-entry-sheet .keys button')!;
+    key.click();
+    await fixture.whenStable();
+
+    document.querySelector<HTMLElement>('app-entry-sheet .bottom button')!.click();
+    const moved = { ...lunch, amount: 105.01, transactionDate: '2026-11-03' };
+    (await request('/api/v1/transactions/t1')).flush(moved);
+    await onTheRow();
+    const before = row();
+    await receiveList([moved]);
+
+    // Drawn anew, under its new day.
+    expect(row()).not.toBe(before);
+    await onTheRow();
+    expect(location.path()).toBe(november);
+  });
+
+  it('closes the confirmation along with the sheet on "back", and deletes nothing', async () => {
+    screen.resize(390);
+    await open(november);
+    // Archived, which is what is asked about.
+    (await request('/api/v1/accounts')).flush([{ ...wallet, active: false }]);
+    (await request('/api/v1/categories')).flush([food]);
+    await receiveList();
+    await openSheet();
+    document.querySelector<HTMLElement>('app-entry-sheet .remove')!.click();
+    await vi.waitFor(() =>
+      expect(document.querySelector('app-delete-transaction-dialog')).not.toBeNull(),
+    );
+
+    location.back();
+
+    await vi.waitFor(() => expect(document.querySelector('mat-dialog-container')).toBeNull());
+    await vi.waitFor(() => expect(document.activeElement).toBe(row()));
+    expect(location.path()).toBe(november);
+  });
 
   it('deletes from the form of a phone and returns to the same list', async () => {
     await openFormOnPhone();

@@ -61,7 +61,7 @@ import { openEntrySheet } from './entry-sheet.component';
 import { PhraseFieldComponent } from './phrase-field.component';
 import { readPhrase } from './read-phrase';
 import { EntryService } from './entry.service';
-import { saveFailure } from './save-failure';
+import { saveFailure, UNUSABLE } from './save-failure';
 import {
   Correction,
   Transaction,
@@ -118,14 +118,6 @@ interface OpenCell {
 
 // What a cell changes in its transaction.
 type Change = Partial<TransactionData>;
-
-// What the API refuses for its account or category, which no second try would change.
-const UNUSABLE: Record<string, 'accountId' | 'categoryId'> = {
-  'Account not found': 'accountId',
-  'Account is inactive': 'accountId',
-  'Category not found': 'categoryId',
-  'Category is inactive': 'categoryId',
-};
 
 // A change to send, and how to say it should it fail.
 interface Save {
@@ -473,7 +465,11 @@ export class TransactionsPage {
 
   // A phone corrects on the sheet it writes with.
   correctOnSheet(row: Row): void {
-    openEntrySheet(this.injector, { transaction: row, remove: () => this.confirmDelete(row) });
+    openEntrySheet(this.injector, {
+      transaction: row,
+      remove: () => this.confirmDelete(row),
+      refused: () => this.reloadNames(),
+    });
   }
 
   cellName(field: CellField): string {
@@ -764,10 +760,8 @@ export class TransactionsPage {
               this.answered(id, again ? taken : [change]);
             }
           });
-          // For the lists to offer what there is now.
           if (field && !this.destroyRef.destroyed) {
-            this.staleNames = true;
-            this.load();
+            this.reloadNames();
           }
           // The row says it, when it is there to be seen.
           if (kept && !this.destroyRef.destroyed && this.onScreen(id)) {
@@ -784,6 +778,12 @@ export class TransactionsPage {
         }),
       );
     });
+  }
+
+  // For the lists to offer what there is now.
+  private reloadNames(): void {
+    this.staleNames = true;
+    this.load();
   }
 
   // While another month loads, or failed to, the rows are not on screen.
@@ -916,12 +916,15 @@ export class TransactionsPage {
     });
   }
 
-  // A row that changes place takes the focus off its cell, which is given back.
+  // A row that changes place takes the focus off its cell, or off itself on a phone, which is given
+  // back.
   private keepingFocus(change: () => void): void {
-    const focused = this.host.nativeElement.querySelector<HTMLElement>('.cell :focus');
+    const focused = this.host.nativeElement.querySelector<HTMLElement>(
+      '.cell :focus, .items .row:focus',
+    );
     change();
     if (focused) {
-      this.afterRender(() => focused.focus());
+      this.afterRender(() => this.giveBackFocus(focused));
     }
   }
 

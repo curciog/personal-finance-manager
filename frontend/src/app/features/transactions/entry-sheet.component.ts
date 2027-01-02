@@ -25,7 +25,7 @@ import { IconComponent } from '../../shared/icon.component';
 import { plain } from '../../shared/plain';
 import { today, yesterday } from '../../shared/today';
 import { EntryService, Lists } from './entry.service';
-import { saveFailure } from './save-failure';
+import { saveFailure, UNUSABLE } from './save-failure';
 import { byUse } from './suggest';
 import { Transaction, TransactionData, TransactionService } from './transaction.service';
 
@@ -39,6 +39,8 @@ export interface Correcting {
   transaction: Transaction;
   // Deletes it as the list does, which closes the sheet.
   remove: () => void;
+  // Its account or category turned out to be other than the list says.
+  refused: () => void;
 }
 
 // The full screen where a phone writes or corrects a transaction, as a sentence whose parts are
@@ -283,6 +285,11 @@ export class EntrySheetComponent {
         const reason = saveFailure(error);
         this.setSaving(false);
         this.failure.set(reason);
+        // Both ask again for what there is now, as the list of a computer does.
+        if (this.correcting && UNUSABLE[error.error?.detail]) {
+          this.load();
+          this.correcting.refused();
+        }
         // Left meanwhile, by the back button: said in a notice, which stays.
         if (this.gone) {
           this.keep();
@@ -358,8 +365,9 @@ export function openEntrySheet(injector: Injector, correcting?: Correcting): voi
     data: correcting,
     ariaLabelledBy: 'entry-title',
     autoFocus: 'dialog',
-    // Back to the row that opened it, or to the button of the tabs.
-    restoreFocus: correcting ? true : 'app-tabs .add',
+    // Back to the row that opened it, or to the button of the tabs. Named, as a tap does not give a
+    // button the focus on every phone.
+    restoreFocus: correcting ? `[data-cell="${correcting.transaction.id} row"]` : 'app-tabs .add',
     width: '100vw',
     maxWidth: '100vw',
     height: '100dvh',

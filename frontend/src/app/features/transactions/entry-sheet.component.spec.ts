@@ -607,10 +607,11 @@ describe('EntrySheetComponent', () => {
     };
     const { id, type, ...data } = market;
     const remove = vi.fn();
+    const refused = vi.fn();
     const put = () => api.expectOne({ method: 'PUT', url: '/api/v1/transactions/t1' });
     const title = () => sheet().querySelector('h2')!.textContent!.trim();
     const correct = async (transaction = market, accounts = [wallet, bank], kinds = categories) => {
-      openEntrySheet(TestBed.inject(Injector), { transaction, remove });
+      openEntrySheet(TestBed.inject(Injector), { transaction, remove, refused });
       api.expectOne('/api/v1/accounts').flush(accounts);
       api.expectOne('/api/v1/categories').flush(kinds);
       api
@@ -680,6 +681,25 @@ describe('EntrySheetComponent', () => {
         expect.stringContaining('Não deu para desfazer “Mercado”.'),
         'Fechar',
       );
+    });
+
+    it('asks again for what there is when the account was archived meanwhile', async () => {
+      await correct();
+      await part(3);
+      await tap('Nubank', '.options');
+
+      save().click();
+      put().flush({ detail: 'Account is inactive' }, { status: 409, statusText: 'Conflict' });
+      api.expectOne('/api/v1/accounts').flush([wallet, { ...bank, active: false }]);
+      api.expectOne('/api/v1/categories').flush(categories);
+      api
+        .expectOne('/api/v1/transactions?page=0&size=100')
+        .flush({ items: recent, page: 0, size: 100, totalElements: 4, totalPages: 1 });
+      await stable();
+
+      expect(sheet().querySelector('[role=alert]')!.textContent).toContain('foi arquivada');
+      expect(options()).toEqual(['Carteira']);
+      expect(refused).toHaveBeenCalledOnce();
     });
 
     // Or the next "Anotar" would open with an old transaction.

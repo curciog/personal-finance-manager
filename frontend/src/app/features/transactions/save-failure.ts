@@ -12,6 +12,14 @@ const API_MESSAGES: Record<string, string> = {
     'O lançamento mudou ao mesmo tempo. Recarregue a página e tente de novo.',
 };
 
+// What is refused for its account or category, which no second try would change.
+export const UNUSABLE: Record<string, 'accountId' | 'categoryId'> = {
+  'Account not found': 'accountId',
+  'Account is inactive': 'accountId',
+  'Category not found': 'categoryId',
+  'Category is inactive': 'categoryId',
+};
+
 export function saveFailure({ status, error }: HttpErrorResponse): string {
   if (status === 0 || status >= 500) {
     return 'Não foi possível falar com o serviço. Tente de novo daqui a pouco.';
