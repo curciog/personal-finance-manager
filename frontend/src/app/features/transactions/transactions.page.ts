@@ -405,9 +405,11 @@ export class TransactionsPage {
       this.host.nativeElement.querySelector<HTMLElement>('input.edita')?.focus();
       return;
     }
+    // The year is written only when it is not the current one.
+    const day = row.transactionDate.startsWith(today().slice(0, 4)) ? 'dd/MM' : 'dd/MM/yyyy';
     const value = {
       description: row.description,
-      date: formatDate(row.transactionDate, 'dd/MM/yyyy', this.locale),
+      date: formatDate(row.transactionDate, day, this.locale),
       account: row.accountId,
       category: row.categoryId,
       amount: toAmountText(row.amount),

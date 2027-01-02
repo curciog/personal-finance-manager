@@ -178,7 +178,7 @@ describe('TransactionsPage', () => {
 
     it.each([
       ['descrição', 'Descrição de Lunch', 'Lunch'],
-      ['data', 'Data de Lunch', '01/01/2026'],
+      ['data', 'Data de Lunch', '01/01'],
       ['valor', 'Valor de Lunch', '10,50'],
     ])('opens the %s with the focus and its text selected', async (name, label, written) => {
       const field = await open(`Editar ${name} de Lunch`);
@@ -445,10 +445,15 @@ describe('TransactionsPage', () => {
     });
 
     it.each([
-      // A day without its year is of the year it had.
+      // Without a year, the nearest to the date the row had, which is 1 January 2026.
       ['20/03', '2026-03-20'],
-      ['ontem', '2026-12-27'],
+      ['27/12', '2025-12-27'],
+      ['dia 27', '2025-12-27'],
       ['dia 5', '2026-01-05'],
+      ['27/12/26', '2026-12-27'],
+      // These two are counted from today.
+      ['hoje', '2026-12-28'],
+      ['ontem', '2026-12-27'],
     ])('takes the date "%s" as %s', async (text, date) => {
       await open('Editar data de Lunch');
       write(text);
@@ -458,6 +463,23 @@ describe('TransactionsPage', () => {
       const request = expectPut();
       expect(request.request.body.transactionDate).toBe(date);
       await answer(request, [pay, { ...lunch, transactionDate: date }]);
+    });
+
+    it('opens an old row with its year, and keeps it there when the day is corrected', async () => {
+      const old = { ...lunch, transactionDate: '2020-05-10' };
+      TestBed.inject(TransactionService).create(old).subscribe();
+      api.expectOne({ method: 'POST', url: '/api/v1/transactions' }).flush(old);
+      expectMonth().flush(pageOf([pay, old]));
+      await fixture.whenStable();
+
+      const input = await open('Editar data de Lunch');
+      expect(input.value).toBe('10/05/2020');
+      write('12/05');
+      await press('Enter');
+
+      const request = expectPut();
+      expect(request.request.body.transactionDate).toBe('2020-05-12');
+      await answer(request, [pay, { ...old, transactionDate: '2020-05-12' }]);
     });
 
     it('saves what is chosen in a list, and gives the focus back to the cell', async () => {
