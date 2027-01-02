@@ -152,8 +152,6 @@ describe('TransactionsPage', () => {
     };
     const optionsOf = async (label: string): Promise<string[]> => {
       const select = await open(label);
-      select.querySelector<HTMLElement>('.mat-mdc-select-trigger')!.click();
-      await fixture.whenStable();
       const names = [...document.querySelectorAll('mat-option')].map((option) =>
         option.textContent!.trim(),
       );
@@ -214,20 +212,6 @@ describe('TransactionsPage', () => {
       expect(document.activeElement).toBe(other);
     });
 
-    it('closes the list on the first Esc, and the cell on the second', async () => {
-      const select = await open('Editar categoria de Lunch');
-      select.querySelector<HTMLElement>('.mat-mdc-select-trigger')!.click();
-      await fixture.whenStable();
-
-      await escape(select);
-      expect(editors()).toEqual([select]);
-      expect(document.activeElement).toBe(select);
-
-      await escape(select);
-      expect(editors()).toEqual([]);
-      expect(document.activeElement).toBe(button('Editar categoria de Lunch'));
-    });
-
     it('closes on Esc, with the focus back on its button', async () => {
       const field = await open('Editar valor de Lunch');
 
@@ -245,6 +229,323 @@ describe('TransactionsPage', () => {
 
       expect(editors()).toEqual([]);
       expect(document.activeElement).toBe(button('Editar data de Lunch'));
+    });
+  });
+
+  describe('correcting in a cell', () => {
+    const codes: Record<string, number> = { Tab: 9, Enter: 13, Escape: 27, ArrowDown: 40 };
+    const button = (label: string): HTMLButtonElement =>
+      fixture.nativeElement.querySelector(`button[aria-label="${label}"]`);
+    const editor = (): HTMLInputElement => fixture.nativeElement.querySelector('.edita');
+    const label = (): string | null | undefined => editor()?.getAttribute('aria-label');
+    const reason = (): string | undefined =>
+      fixture.nativeElement.querySelector('.erro-cel')?.textContent.trim();
+    const open = async (name: string): Promise<HTMLInputElement> => {
+      button(name).click();
+      await fixture.whenStable();
+      return editor();
+    };
+    const write = (text: string): void => {
+      editor().value = text;
+      editor().dispatchEvent(new Event('input'));
+    };
+    const press = async (key: string, shiftKey = false): Promise<KeyboardEvent> => {
+      const event = new KeyboardEvent('keydown', {
+        key,
+        keyCode: codes[key],
+        shiftKey,
+        bubbles: true,
+        cancelable: true,
+      });
+      editor().dispatchEvent(event);
+      await fixture.whenStable();
+      return event;
+    };
+    const clickOutside = async (): Promise<void> => {
+      editor().blur();
+      await fixture.whenStable();
+    };
+    const option = (name: string): HTMLElement =>
+      [...document.querySelectorAll<HTMLElement>('mat-option')].find(
+        (item) => item.textContent!.trim() === name,
+      )!;
+    const expectPut = (id = 't2'): TestRequest =>
+      api.expectOne({ method: 'PUT', url: `/api/v1/transactions/${id}` });
+    // Answers a save, and the reload of the month that it causes.
+    const answer = async (request: TestRequest, items: Transaction[]): Promise<void> => {
+      request.flush(items.find(({ id }) => request.request.url.endsWith(id))!);
+      expectMonth().flush(pageOf(items));
+      await fixture.whenStable();
+    };
+    const sent = {
+      accountId: 'a2',
+      categoryId: 'c2',
+      description: 'Lunch',
+      amount: 10.5,
+      transactionDate: '2026-01-01',
+      notes: null,
+    };
+
+    beforeEach(() => receiveMonth([pay, lunch]));
+
+    it('saves with Enter, once, shows it at once and gives the focus back to the cell', async () => {
+      const input = await open('Editar valor de Lunch');
+      write('1.250,00');
+
+      await press('Enter');
+      input.dispatchEvent(new Event('blur'));
+      await fixture.whenStable();
+
+      const request = expectPut();
+      expect(request.request.body).toEqual({ ...sent, amount: 1250 });
+      expect(editor()).toBeNull();
+      expect(document.activeElement).toBe(button('Editar valor de Lunch'));
+      // Before the answer.
+      expect(cells(2)[4]).toBe('1.250,00');
+      await answer(request, [pay, { ...lunch, amount: 1250 }]);
+      expect(cells(2)[4]).toBe('1.250,00');
+      expect(document.activeElement).toBe(button('Editar valor de Lunch'));
+    });
+
+    it('saves with Tab and opens the next cell, and with Shift+Tab the one before', async () => {
+      await open('Editar descrição de Lunch');
+      write('  Dinner ');
+
+      await press('Tab');
+
+      expect(label()).toBe('Data de Dinner');
+      expect(document.activeElement).toBe(editor());
+      await answer(expectPut(), [pay, { ...lunch, description: 'Dinner' }]);
+      // The reload leaves the open cell as it was, with the focus.
+      expect(document.activeElement).toBe(editor());
+
+      write('02/01/2026');
+      await press('Tab', true);
+
+      expect(label()).toBe('Descrição de Dinner');
+      const request = expectPut();
+      expect(request.request.body.transactionDate).toBe('2026-01-02');
+      await answer(request, [
+        pay,
+        { ...lunch, description: 'Dinner', transactionDate: '2026-01-02' },
+      ]);
+    });
+
+    it.each([
+      ['Editar valor de Lunch', false],
+      ['Editar descrição de Lunch', true],
+    ])('lets Tab leave the row from "%s", with Shift: %s', async (name, shift) => {
+      await open(name);
+
+      const event = await press('Tab', shift);
+
+      expect(event.defaultPrevented).toBe(false);
+    });
+
+    it('cancels with Esc, and sends nothing', async () => {
+      await open('Editar valor de Lunch');
+      write('99');
+
+      await press('Escape');
+
+      expect(editor()).toBeNull();
+      expect(cells(2)[4]).toBe('10,50');
+      expect(document.activeElement).toBe(button('Editar valor de Lunch'));
+    });
+
+    it('saves on a click outside', async () => {
+      await open('Editar valor de Lunch');
+      write('20');
+
+      await clickOutside();
+
+      expect(editor()).toBeNull();
+      await answer(expectPut(), [pay, { ...lunch, amount: 20 }]);
+    });
+
+    it.each([
+      ['Editar valor de Lunch', '10,50'],
+      ['Editar valor de Lunch', ' 10.5 '],
+      ['Editar descrição de Lunch', 'Lunch '],
+      ['Editar data de Lunch', '1/1/26'],
+    ])('sends nothing when "%s" says the same, as "%s"', async (name, text) => {
+      await open(name);
+      write(text);
+
+      await press('Enter');
+
+      // verify() in afterEach fails on any request.
+      expect(editor()).toBeNull();
+    });
+
+    it.each([
+      ['valor', '', 'Não entendi o valor. Escreva como 1.250,00.'],
+      ['valor', '1,6,0', 'Não entendi o valor. Escreva como 1.250,00.'],
+      ['valor', '0', 'Não entendi o valor. Escreva como 1.250,00.'],
+      ['descrição', '   ', 'Escreva o que foi.'],
+      ['data', '', 'Não entendi a data. Escreva como 15/01.'],
+      ['data', '15', 'Não entendi a data. Escreva como 15/01.'],
+      ['data', 'amanhã', 'Não entendi a data. Escreva como 15/01.'],
+      ['data', '31/02', 'Essa data não existe. Confira o dia e o mês.'],
+      ['data', '31/12/1899', 'Use uma data de 1900 em diante.'],
+    ])('keeps the %s "%s" in the cell, with why, until changed', async (field, text, why) => {
+      await open(`Editar ${field} de Lunch`);
+      write(text);
+
+      for (const key of ['Enter', 'Tab']) {
+        expect((await press(key)).defaultPrevented).toBe(true);
+        expect([editor().value, reason()]).toEqual([text, why]);
+        expect(editor().getAttribute('aria-invalid')).toBe('true');
+      }
+      await clickOutside();
+      expect(reason()).toBe(why);
+
+      write('1');
+      await fixture.whenStable();
+      expect(reason()).toBeUndefined();
+    });
+
+    it.each([
+      // A day without its year is of the year it had.
+      ['20/03', '2026-03-20'],
+      ['ontem', '2026-12-27'],
+      ['dia 5', '2026-01-05'],
+    ])('takes the date "%s" as %s', async (text, date) => {
+      await open('Editar data de Lunch');
+      write(text);
+
+      await press('Enter');
+
+      const request = expectPut();
+      expect(request.request.body.transactionDate).toBe(date);
+      await answer(request, [pay, { ...lunch, transactionDate: date }]);
+    });
+
+    it('saves what is chosen in a list, and gives the focus back to the cell', async () => {
+      await open('Editar categoria de Lunch');
+
+      option('Other').click();
+      await fixture.whenStable();
+
+      const request = expectPut();
+      expect(request.request.body).toEqual({ ...sent, categoryId: 'c3' });
+      expect(cells(2)[3]).toBe('Other');
+      expect(document.activeElement).toBe(button('Editar categoria de Lunch'));
+      await answer(request, [pay, { ...lunch, categoryId: 'c3' }]);
+    });
+
+    it.each([
+      ['Enter', false, null],
+      ['Tab', false, 'Valor de Lunch'],
+      ['Tab', true, 'Conta de Lunch'],
+    ])('saves the one a list is on with %s, with Shift: %s', async (key, shift, next) => {
+      await open('Editar categoria de Lunch');
+      await press('ArrowDown');
+
+      await press(key, shift);
+
+      expect(label() ?? null).toBe(next);
+      const request = expectPut();
+      expect(request.request.body.categoryId).toBe('c3');
+      await answer(request, [pay, { ...lunch, categoryId: 'c3' }]);
+    });
+
+    it.each(['Escape', 'Enter'])('sends nothing when a list closes by %s alone', async (key) => {
+      await open('Editar categoria de Lunch');
+
+      await press(key);
+
+      expect(editor()).toBeNull();
+      expect(document.activeElement).toBe(button('Editar categoria de Lunch'));
+    });
+
+    it('sends one change at a time, each with the one before', async () => {
+      await open('Editar descrição de Lunch');
+      write('Dinner');
+      await press('Tab');
+      write('02/01/2026');
+      await press('Enter');
+
+      const first = expectPut();
+      expect(cells(2).slice(0, 2)).toEqual(['Dinner', 'sex, 2 jan']);
+      api.expectNone({ method: 'PUT', url: '/api/v1/transactions/t2' });
+      await answer(first, [pay, { ...lunch, description: 'Dinner' }]);
+      // Still shown, over what the reload brought.
+      expect(cells(2)[1]).toBe('sex, 2 jan');
+
+      const second = expectPut();
+      expect(second.request.body).toEqual({
+        ...sent,
+        description: 'Dinner',
+        transactionDate: '2026-01-02',
+      });
+      await answer(second, [
+        pay,
+        { ...lunch, description: 'Dinner', transactionDate: '2026-01-02' },
+      ]);
+    });
+
+    it('puts the row back and says what was not saved, and why', async () => {
+      const notice = vi.spyOn(TestBed.inject(MatSnackBar), 'open');
+      await open('Editar descrição de Lunch');
+      write('Dinner');
+      await press('Tab');
+      write('02/01/2026');
+      await press('Enter');
+
+      expectPut().flush(null, { status: 409, statusText: 'Conflict' });
+      await fixture.whenStable();
+
+      expect(notice).toHaveBeenLastCalledWith(
+        '“Dinner” não foi salvo em Lunch. O lançamento não foi salvo. Confira os dados e tente de novo.',
+        'Fechar',
+      );
+      expect(cells(2)[0]).toBe('Lunch');
+      // The next one goes without what failed.
+      const second = expectPut();
+      expect(second.request.body).toEqual({ ...sent, transactionDate: '2026-01-02' });
+      await answer(second, [pay, { ...lunch, transactionDate: '2026-01-02' }]);
+    });
+
+    it('does not show as saved what the connection lost', async () => {
+      await open('Editar valor de Lunch');
+      write('99');
+      await press('Enter');
+
+      expectPut().flush(null, { status: 0, statusText: 'Offline' });
+      expectMonth().flush(null, { status: 0, statusText: 'Offline' });
+      await fixture.whenStable();
+
+      expect(cells(2)[4]).toBe('10,50');
+    });
+
+    it('keeps the focus in the open cell when a reload moves its row', async () => {
+      const input = await open('Editar descrição de Lunch');
+      write('Half writ');
+
+      TestBed.inject(TransactionService).create(pay).subscribe();
+      api.expectOne({ method: 'POST', url: '/api/v1/transactions' }).flush(pay);
+      expectMonth().flush(pageOf([lunch, pay]));
+      await fixture.whenStable();
+
+      expect(editor()).toBe(input);
+      expect(document.activeElement).toBe(input);
+      expect(input.value).toBe('Half writ');
+      await press('Escape');
+    });
+
+    it('still sends after the page is left', async () => {
+      await open('Editar descrição de Lunch');
+      write('Dinner');
+      await press('Tab');
+      write('02/01/2026');
+      await press('Enter');
+      const first = expectPut();
+
+      fixture.destroy();
+      first.flush({ ...lunch, description: 'Dinner' });
+
+      expectPut().flush(lunch);
     });
   });
 

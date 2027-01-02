@@ -17,6 +17,7 @@ import {
   Injector,
   LOCALE_ID,
   signal,
+  viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
@@ -24,12 +25,23 @@ import { MatCardModule } from '@angular/material/card';
 import { MatDialog } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
-import { MatSelectModule } from '@angular/material/select';
+import { MatSelect, MatSelectModule } from '@angular/material/select';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { MatTableModule } from '@angular/material/table';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { forkJoin, of, Subscription } from 'rxjs';
-import { toAmountText } from '../../shared/amount';
+import {
+  catchError,
+  concatMap,
+  defer,
+  EMPTY,
+  forkJoin,
+  Observable,
+  of,
+  Subject,
+  Subscription,
+  tap,
+} from 'rxjs';
+import { AMOUNT_PATTERN, toAmountText, toNumber } from '../../shared/amount';
 import { CategoryIconComponent, categoryLook } from '../../shared/category-icon.component';
 import { IconComponent } from '../../shared/icon.component';
 import { LoadFailureComponent } from '../../shared/load-failure.component';
@@ -43,7 +55,9 @@ import { Account, AccountService } from '../accounts/account.service';
 import { Category, CategoryService, CategoryType } from '../categories/category.service';
 import { DeleteTransactionDialog } from './delete-transaction.dialog';
 import { PhraseFieldComponent } from './phrase-field.component';
-import { Transaction, TransactionService } from './transaction.service';
+import { readPhrase } from './read-phrase';
+import { saveFailure } from './save-failure';
+import { Transaction, TransactionData, TransactionService } from './transaction.service';
 import { TransactionsLoadingComponent } from './transactions-loading.component';
 
 // A transaction as its row shows it.
@@ -75,6 +89,25 @@ interface OpenCell {
   value: string;
   // Of the account and of the category.
   options?: { id: string; name: string }[];
+  // Why what was written is not taken.
+  error?: string;
+}
+
+// What a cell changes in its transaction.
+type Change = Partial<TransactionData>;
+
+// A transaction with changes on their way: as the API last had it, and what is to go over that.
+interface Pending {
+  saved: Transaction;
+  changes: Change[];
+}
+
+// A change to send, and how to say it should it fail.
+interface Save {
+  id: string;
+  change: Change;
+  written: string;
+  description: string;
 }
 
 // The buttons above the list. '' lists both types.
@@ -159,7 +192,33 @@ export class TransactionsPage {
   readonly status = signal<'loading' | 'error' | 'ready'>('loading');
   // The one of the address, like 2026-12.
   readonly month = signal('');
-  readonly rows = signal<Row[]>([]);
+  // Those of the month, as the API has them.
+  private readonly items = signal<Transaction[]>([]);
+  // What was corrected in the table and not yet answered, by transaction.
+  private readonly pending = signal<ReadonlyMap<string, Pending>>(new Map());
+  private readonly saves = new Subject<Save>();
+  // With what is on its way already in them.
+  readonly rows = computed<Row[]>(() => {
+    const accounts = nameById(this.lists?.accounts ?? []);
+    const categories = new Map(this.lists?.categories.map((category) => [category.id, category]));
+    const now = today();
+    return this.items().map((item) => {
+      const pending = this.pending().get(item.id);
+      const shown: Transaction = pending
+        ? Object.assign({}, pending.saved, ...pending.changes)
+        : item;
+      const category = categories.get(shown.categoryId);
+      return {
+        ...shown,
+        accountName: accounts.get(shown.accountId) ?? '—',
+        categoryName: category?.name ?? '—',
+        look: categoryLook(shown.type, category),
+        day: shortDay(shown.transactionDate, now, this.locale),
+        // Days like 2026-12-24 compare correctly as text.
+        ahead: shown.transactionDate > now,
+      };
+    });
+  });
   // The button and the search of the address.
   readonly type = signal<CategoryType | ''>('');
   readonly search = signal('');
@@ -212,6 +271,12 @@ export class TransactionsPage {
   readonly deleting = signal<ReadonlySet<string>>(new Set());
 
   readonly cell = signal<OpenCell | null>(null);
+  // The list of the open cell, when it is one.
+  private readonly list = viewChild(MatSelect);
+  // The Tab that closed it, which goes on to another cell.
+  private tabbed: 1 | -1 | null = null;
+  // Rows are told apart by id, so that a reload keeps their elements, and the focus in them.
+  readonly byId = (_: number, row: Row): string => row.id;
 
   readonly types = TYPES;
   readonly columns = ['description', 'date', 'account', 'category', 'amount', 'actions'];
@@ -231,12 +296,16 @@ export class TransactionsPage {
       // Only another month asks the API: the rest is looked for in what is already here.
       const month = readMonth(params.get('month'));
       if (month !== this.month()) {
+        this.cell.set(null);
         this.month.set(month);
         this.load();
       }
     });
     // Whatever was saved or deleted, here or by a form left before the answer came.
     this.accountService.balancesChanged.pipe(takeUntilDestroyed()).subscribe(() => this.load());
+    // One at a time, so that each takes the one before along. Not stopped with the page: what was
+    // corrected is still sent after leaving it.
+    this.saves.pipe(concatMap((save) => this.send(save))).subscribe();
   }
 
   load(): void {
@@ -258,28 +327,15 @@ export class TransactionsPage {
     }).subscribe({
       next: ({ items, lists }) => {
         this.lists = lists;
-        const accounts = nameById(lists.accounts);
-        const categories = new Map(lists.categories.map((category) => [category.id, category]));
-        const now = today();
-        this.rows.set(
-          items.map((item) => {
-            const category = categories.get(item.categoryId);
-            return {
-              ...item,
-              accountName: accounts.get(item.accountId) ?? '—',
-              categoryName: category?.name ?? '—',
-              look: categoryLook(item.type, category),
-              day: shortDay(item.transactionDate, now, this.locale),
-              // Days like 2026-12-24 compare correctly as text.
-              ahead: item.transactionDate > now,
-            };
-          }),
-        );
+        // A row that changes place takes the focus off its cell.
+        const focused = this.host.nativeElement.querySelector<HTMLElement>('.cell :focus');
+        this.items.set(items);
         this.shownMonth = month;
-        // The rows are drawn again.
-        this.cell.set(null);
         this.status.set('ready');
         this.highlight(items);
+        if (focused) {
+          this.afterRender(() => focused.focus());
+        }
       },
       // The error screen is only for a month with nothing to show: old rows are better than none.
       error: () =>
@@ -350,26 +406,199 @@ export class TransactionsPage {
       amount: toAmountText(row.amount),
     }[field];
     this.cell.set({ id: row.id, field, value, options: this.cellOptions(row, field) });
+    this.tabbed = null;
     this.afterRender(() => {
-      const editor = this.host.nativeElement.querySelector<HTMLElement>('.edita');
-      editor?.focus();
-      if (editor instanceof HTMLInputElement) {
-        editor.select();
+      const list = this.list();
+      if (list) {
+        list.focus();
+        list.open();
+        return;
+      }
+      const input = this.host.nativeElement.querySelector<HTMLInputElement>('input.edita');
+      input?.focus();
+      input?.select();
+    });
+  }
+
+  // Enter saves and stays on the cell, Tab saves and goes to its neighbor, and Esc gives up.
+  inputKey(event: KeyboardEvent, row: Row, input: HTMLInputElement): void {
+    if (event.key === 'Escape') {
+      this.cancelCell();
+    } else if (event.key === 'Enter') {
+      event.preventDefault();
+      this.finish(input.value, 'stay');
+    } else if (event.key === 'Tab') {
+      const next = this.neighbor(row, event.shiftKey ? -1 : 1);
+      // At either end of the row the focus goes on by itself, unless what was written is not taken.
+      if (next) {
+        event.preventDefault();
+        this.finish(input.value, next);
+      } else if (!this.finish(input.value)) {
+        event.preventDefault();
+      }
+    }
+  }
+
+  // Clicking outside saves. Later, as a row moved by a reload loses the focus only until it is given
+  // back, and the window left for another keeps it.
+  leaveCell(id: string, field: CellField, input: HTMLInputElement): void {
+    queueMicrotask(() => {
+      if (this.isOpen(id, field) && document.activeElement !== input) {
+        this.finish(input.value);
       }
     });
   }
 
-  // Only its own: a cell that gives its place to another one also loses the focus as it goes away.
-  leaveCell(id: string, field: CellField): void {
-    if (this.isOpen(id, field)) {
-      this.cell.set(null);
+  clearError(): void {
+    this.cell.update((cell) => cell && { ...cell, error: undefined });
+  }
+
+  // The list has its own keys: Enter chooses, Esc closes it with nothing changed, and Tab chooses
+  // the one it is on.
+  listKey(event: KeyboardEvent): void {
+    if (event.key === 'Tab') {
+      event.preventDefault();
+      this.tabbed = event.shiftKey ? -1 : 1;
+    }
+  }
+
+  // However the list closes, what is chosen in it is saved.
+  closeList(row: Row, field: CellField, chosen: string): void {
+    if (this.isOpen(row.id, field)) {
+      const next = this.tabbed && this.neighbor(row, this.tabbed);
+      this.finish(chosen, next || 'stay');
     }
   }
 
   // By Esc, which leaves the focus on the button it was opened from.
-  cancelCell(): void {
+  private cancelCell(): void {
     const { id, field } = this.cell()!;
     this.cell.set(null);
+    this.focusCell(id, field);
+  }
+
+  // The cell before or after the open one, in its row. What is ahead has no category column.
+  private neighbor(row: Row, by: 1 | -1): CellField | undefined {
+    const shown = (row.ahead ? this.aheadColumns : this.columns).filter(
+      (column): column is CellField => column in CELL_NAMES,
+    );
+    return shown[shown.indexOf(this.cell()!.field) + by];
+  }
+
+  // Saves what the open cell holds, if it changed, closes it, and then focuses its button or opens
+  // another cell of the row. false when what was written is not taken: it stays, with the reason.
+  private finish(written: string, then?: 'stay' | CellField): boolean {
+    const cell = this.cell()!;
+    const row = this.rows().find(({ id }) => id === cell.id);
+    if (row && written !== cell.value) {
+      const change = this.readCell(row, cell.field, written);
+      if (typeof change === 'string') {
+        this.cell.set({ ...cell, error: change });
+        return false;
+      }
+      if (Object.entries(change).some(([key, value]) => row[key as keyof Change] !== value)) {
+        const chosen = cell.options?.find(({ id }) => id === written)?.name;
+        this.save({
+          id: row.id,
+          change,
+          written: chosen ?? written,
+          description: row.description,
+        });
+      }
+    }
+    this.cell.set(null);
+    if (then === 'stay') {
+      this.focusCell(cell.id, cell.field);
+    } else if (then) {
+      // As it is now, with what was just saved.
+      this.openCell(
+        this.rows().find(({ id }) => id === cell.id)!,
+        then,
+      );
+    }
+    return true;
+  }
+
+  // The change that what was written asks for, or why it is not one.
+  private readCell(row: Row, field: CellField, written: string): Change | string {
+    const text = written.trim();
+    switch (field) {
+      case 'description':
+        return text ? { description: text } : 'Escreva o que foi.';
+      case 'amount':
+        return AMOUNT_PATTERN.test(text) && toNumber(text) > 0
+          ? { amount: toNumber(text) }
+          : 'Não entendi o valor. Escreva como 1.250,00.';
+      case 'date': {
+        // "hoje" and "ontem" count from today, and a day without its year from the one it had.
+        const from = /^(hoje|ontem)$/i.test(text) ? today() : row.transactionDate;
+        const read = readPhrase(text, [], from);
+        if (!text || read.description || read.amount !== null) {
+          return 'Não entendi a data. Escreva como 15/01.';
+        }
+        if (read.date === null) {
+          return 'Essa data não existe. Confira o dia e o mês.';
+        }
+        return read.date < '1900-01-01'
+          ? 'Use uma data de 1900 em diante.'
+          : { transactionDate: read.date };
+      }
+      case 'account':
+        return { accountId: written };
+      case 'category':
+        return { categoryId: written };
+    }
+  }
+
+  // Shows the change at once, and sends it in its turn.
+  private save(save: Save): void {
+    this.pending.update((all) => {
+      const pending = all.get(save.id) ?? {
+        saved: this.items().find(({ id }) => id === save.id)!,
+        changes: [],
+      };
+      return new Map(all).set(save.id, { ...pending, changes: [...pending.changes, save.change] });
+    });
+    this.saves.next(save);
+  }
+
+  // The API takes a whole transaction: as it last had it, with this change.
+  private send({ id, change, written, description }: Save): Observable<unknown> {
+    return defer(() =>
+      this.transactionService.update(id, { ...this.pending().get(id)!.saved, ...change }),
+    ).pipe(
+      tap((saved) => this.answered(id, change, saved)),
+      catchError((error: HttpErrorResponse) => {
+        this.answered(id, change);
+        // Stays until closed: it has what was typed, which the row no longer shows.
+        this.snackBar.open(
+          `“${written}” não foi salvo em ${description}. ${saveFailure(error)}`,
+          'Fechar',
+        );
+        return EMPTY;
+      }),
+    );
+  }
+
+  // A change that failed leaves the row, which goes back to what the API has.
+  private answered(id: string, change: Change, saved?: Transaction): void {
+    if (saved) {
+      this.items.update((items) => items.map((item) => (item.id === id ? saved : item)));
+    }
+    this.pending.update((all) => {
+      const pending = all.get(id)!;
+      const changes = pending.changes.filter((other) => other !== change);
+      const rest = new Map(all);
+      if (changes.length === 0) {
+        rest.delete(id);
+      } else {
+        rest.set(id, { saved: saved ?? pending.saved, changes });
+      }
+      return rest;
+    });
+  }
+
+  private focusCell(id: string, field: CellField): void {
     this.afterRender(() =>
       this.host.nativeElement.querySelector<HTMLElement>(`[data-cell="${id} ${field}"]`)?.focus(),
     );

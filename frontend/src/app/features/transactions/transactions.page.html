@@ -168,7 +168,7 @@
 <!-- The table of the two sheets. -->
 <ng-template #sheet let-rows let-shown="columns" let-label="label">
   <div class="table">
-    <table mat-table [dataSource]="rows" [attr.aria-label]="label">
+    <table mat-table [dataSource]="rows" [trackBy]="byId" [attr.aria-label]="label">
       <ng-container matColumnDef="description">
         <th mat-header-cell *matHeaderCellDef>Descrição</th>
         <td mat-cell *matCellDef="let row" class="grow">
@@ -293,16 +293,14 @@
     @if (isOpen(row.id, field)) {
       @let label = (cellName(field) | titlecase) + ' de ' + row.description;
       @if (cell()!.options; as options) {
-        <!-- Closing the list leaves the focus on the cell. Its Esc does not also close the cell. -->
         <mat-select
           #select
           class="edita"
           [aria-label]="label"
           [panelWidth]="null"
           [value]="cell()!.value"
-          (openedChange)="$event || select.focus()"
-          (blur)="select.panelOpen || leaveCell(row.id, field)"
-          (keydown.escape)="select.panelOpen || cancelCell()"
+          (keydown)="listKey($event)"
+          (openedChange)="$event || closeList(row, field, select.value)"
         >
           @for (option of options; track option.id) {
             <mat-option [value]="option.id">{{ option.name }}</mat-option>
@@ -310,14 +308,22 @@
         </mat-select>
       } @else {
         <input
+          #input
           class="edita"
           autocomplete="off"
           [attr.inputmode]="field === 'amount' ? 'decimal' : null"
+          [attr.maxlength]="field === 'description' ? 150 : null"
           [attr.aria-label]="label"
+          [attr.aria-invalid]="!!cell()!.error"
+          [attr.aria-describedby]="cell()!.error ? 'cell-error' : null"
           [value]="cell()!.value"
-          (blur)="leaveCell(row.id, field)"
-          (keydown.escape)="cancelCell()"
+          (keydown)="inputKey($event, row, input)"
+          (input)="clearError()"
+          (blur)="leaveCell(row.id, field, input)"
         />
+        @if (cell()!.error; as error) {
+          <span id="cell-error" class="erro-cel" role="alert">{{ error }}</span>
+        }
       }
     }
   </div>
