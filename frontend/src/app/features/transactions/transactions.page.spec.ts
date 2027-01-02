@@ -15,6 +15,19 @@ import { Category } from '../categories/category.service';
 import { PageResponse, Transaction, TransactionService } from './transaction.service';
 import { TransactionsPage } from './transactions.page';
 
+// A cell's name is what it edits, then what it shows: it is found by the first part.
+const cellButton = (root: ParentNode, label: string): HTMLButtonElement | null =>
+  [...root.querySelectorAll<HTMLButtonElement>('.celula')].find(
+    (button) => button.firstElementChild!.textContent!.trim() === `${label}:`,
+  ) ?? null;
+
+// The text a screen reader is given, which leaves out what is hidden from it.
+const readAloud = (element: Element): string => {
+  const copy = element.cloneNode(true) as Element;
+  copy.querySelectorAll('[aria-hidden=true]').forEach((part) => part.remove());
+  return copy.textContent!.replace(/\s+/g, ' ').trim();
+};
+
 describe('TransactionsPage', () => {
   let fixture: ComponentFixture<TransactionsPage>;
   let api: HttpTestingController;
@@ -89,10 +102,12 @@ describe('TransactionsPage', () => {
   };
 
   const text = (): string => fixture.nativeElement.textContent;
+  // What each one shows, without what is only read aloud before it.
   const cells = (row: number): string[] =>
-    [...fixture.nativeElement.querySelectorAll(`tbody tr:nth-child(${row}) td`)].map((cell) =>
-      cell.textContent.trim(),
-    );
+    [...fixture.nativeElement.querySelectorAll(`tbody tr:nth-child(${row}) td`)].map((cell) => {
+      const prefix = cell.querySelector('.celula > .visually-hidden')?.textContent ?? '';
+      return cell.textContent.replace(prefix, '').trim();
+    });
   const tryAgain = (): void => fixture.nativeElement.querySelector('[role=alert] button').click();
   const bars = (): HTMLElement | null =>
     fixture.nativeElement.querySelector('app-transactions-loading');
@@ -137,8 +152,7 @@ describe('TransactionsPage', () => {
   });
 
   describe('cells', () => {
-    const button = (label: string): HTMLButtonElement =>
-      fixture.nativeElement.querySelector(`button[aria-label="${label}"]`);
+    const button = (label: string): HTMLButtonElement => cellButton(fixture.nativeElement, label)!;
     const editors = (): HTMLElement[] => [...fixture.nativeElement.querySelectorAll('.edita')];
     const open = async (label: string): Promise<HTMLInputElement> => {
       button(label).click();
@@ -162,18 +176,24 @@ describe('TransactionsPage', () => {
 
     beforeEach(() => receiveMonth([pay, lunch]));
 
-    it('has a button in each, which says what it edits and still reads its value', () => {
+    it('has a button in each, named by what it edits and then by what it shows', () => {
       const buttons = [...fixture.nativeElement.querySelectorAll('tbody tr:nth-child(1) .celula')];
 
-      expect(buttons.map((item) => (item as HTMLElement).getAttribute('aria-label'))).toEqual([
-        'Editar descrição de December pay',
-        'Editar data de December pay',
-        'Editar conta de December pay',
-        'Editar categoria de December pay',
-        'Editar valor de December pay',
+      expect(buttons.map(readAloud)).toEqual([
+        'Editar descrição de December pay: December pay',
+        'Editar data de December pay: qui, 24 dez',
+        'Editar conta de December pay: Wallet',
+        'Editar categoria de December pay: Salary',
+        'Editar valor de December pay: + 1.234,50',
       ]);
-      const value = button('Editar valor de Lunch').getAttribute('aria-describedby')!;
-      expect(document.getElementById(value)!.textContent!.trim()).toBe('10,50');
+      // The name comes from what is inside: nothing else may replace it or repeat it.
+      expect(
+        buttons.filter((item) =>
+          ['aria-label', 'aria-labelledby', 'aria-describedby'].some((name) =>
+            (item as Element).hasAttribute(name),
+          ),
+        ),
+      ).toEqual([]);
       expect(editors()).toEqual([]);
     });
 
@@ -251,7 +271,9 @@ describe('TransactionsPage', () => {
 
   describe('correcting in a cell', () => {
     const codes: Record<string, number> = { Tab: 9, Enter: 13, Escape: 27, ArrowDown: 40 };
+    // A cell, or one of the other buttons of its row, which an aria-label names.
     const button = (label: string): HTMLButtonElement =>
+      cellButton(fixture.nativeElement, label) ??
       fixture.nativeElement.querySelector(`button[aria-label="${label}"]`);
     const editor = (): HTMLInputElement => fixture.nativeElement.querySelector('.edita');
     const label = (): string | null | undefined => editor()?.getAttribute('aria-label');
@@ -1642,6 +1664,14 @@ describe('TransactionsPage', () => {
       expect(text()).toContain('valor escondido');
       expect(text()).not.toMatch(/\d,\d\d/);
     });
+
+    it('keeps the value out of the name of its cell', async () => {
+      await receiveMonth([pay]);
+
+      expect(readAloud(cellButton(fixture.nativeElement, 'Editar valor de December pay')!)).toBe(
+        'Editar valor de December pay: valor escondido',
+      );
+    });
   });
 
   describe('still to come', () => {
@@ -1691,7 +1721,7 @@ describe('TransactionsPage', () => {
       expect(aheadSheet).toContain('Categoria');
 
       // Tab goes from the account to it, as in what happened.
-      fixture.nativeElement.querySelector('button[aria-label="Editar conta de Rent"]').click();
+      cellButton(fixture.nativeElement, 'Editar conta de Rent')!.click();
       await fixture.whenStable();
       fixture.nativeElement
         .querySelector('.edita')
@@ -2340,7 +2370,7 @@ describe('TransactionsPage', () => {
 
     it('deletes after what was being saved in the row', async () => {
       await receiveMonth([pay, coffee]);
-      fixture.nativeElement.querySelector('button[aria-label="Editar valor de Coffee"]').click();
+      cellButton(fixture.nativeElement, 'Editar valor de Coffee')!.click();
       await fixture.whenStable();
       const input: HTMLInputElement = fixture.nativeElement.querySelector('.edita');
       input.value = '20';
