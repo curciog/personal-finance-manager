@@ -88,7 +88,8 @@ interface OpenCell {
   // As written in its field, or the id chosen in its list.
   value: string;
   // Of the account and of the category.
-  options?: { id: string; name: string }[];
+  // The type tells a category's group.
+  options?: { id: string; name: string; type: string }[];
   // What is in the field, once typed in, which its row drawn again keeps.
   typed?: string;
   // Why that is not taken.
@@ -210,11 +211,14 @@ export class TransactionsPage {
         ? Object.assign({}, pending.saved, ...pending.changes)
         : item;
       const category = categories.get(shown.categoryId);
+      // It comes with the category, also with one just chosen and not yet answered.
+      const type = (pending && category?.type) || shown.type;
       return {
         ...shown,
+        type,
         accountName: accounts.get(shown.accountId) ?? '—',
         categoryName: category?.name ?? '—',
-        look: categoryLook(shown.type, category),
+        look: categoryLook(type, category),
         day: shortDay(shown.transactionDate, now, this.locale),
         // Days like 2026-12-24 compare correctly as text.
         ahead: shown.transactionDate > now,
@@ -281,6 +285,8 @@ export class TransactionsPage {
   readonly byId = (_: number, row: Row): string => row.id;
 
   readonly types = TYPES;
+  // Of the list of categories: the same, without "Tudo".
+  readonly categoryGroups = TYPES.slice(1);
   readonly columns = ['description', 'date', 'account', 'category', 'amount', 'actions'];
   // As on the screens of the kit, what is ahead is listed without its category.
   readonly aheadColumns = this.columns.filter((column) => column !== 'category');
@@ -615,19 +621,23 @@ export class TransactionsPage {
     afterNextRender(run, { injector: this.injector });
   }
 
-  // Those in use, and the one it already has, even if archived.
+  ofType(options: NonNullable<OpenCell['options']>, type: string): typeof options {
+    return options.filter((option) => option.type === type);
+  }
+
+  // Those in use, and the one it already has, even if archived. A category of the other type is
+  // there too, and changes the type with it.
   private cellOptions(row: Row, field: CellField): OpenCell['options'] {
     const { accounts, categories } = this.lists!;
     const options =
       field === 'account'
         ? accounts.filter(({ id, active }) => active || id === row.accountId)
         : field === 'category'
-          ? categories.filter(
-              ({ id, type, active }) => type === row.type && (active || id === row.categoryId),
-            )
+          ? categories.filter(({ id, active }) => active || id === row.categoryId)
           : undefined;
-    return options?.map(({ id, name, active }) => ({
+    return options?.map(({ id, name, type, active }) => ({
       id,
+      type,
       name: active ? name : `${name} (arquivada)`,
     }));
   }

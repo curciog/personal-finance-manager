@@ -200,8 +200,24 @@ describe('TransactionsPage', () => {
 
       expect(await optionsOf('Editar conta de Lunch')).toEqual(['Wallet', 'Old bank (arquivada)']);
       expect(await optionsOf('Editar conta de December pay')).toEqual(['Wallet']);
-      // Only the categories of its type.
-      expect(await optionsOf('Editar categoria de Lunch')).toEqual(['Food (arquivada)', 'Other']);
+    });
+
+    it.each([
+      // The archived one is listed only on the transaction that has it.
+      ['Lunch', ['Food (arquivada)', 'Other']],
+      ['December pay', ['Other']],
+    ])('lists the categories of %s in two groups, by type', async (description, expenses) => {
+      await open(`Editar categoria de ${description}`);
+
+      const groups = [...document.querySelectorAll('mat-optgroup')].map((group) => [
+        group.querySelector('.mat-mdc-optgroup-label')!.textContent!.trim(),
+        [...group.querySelectorAll('mat-option')].map((option) => option.textContent!.trim()),
+      ]);
+
+      expect(groups).toEqual([
+        ['Saídas', expenses],
+        ['Entradas', ['Other', 'Salary']],
+      ]);
     });
 
     it('keeps only one open', async () => {
@@ -493,6 +509,32 @@ describe('TransactionsPage', () => {
       expect(cells(2)[3]).toBe('Other');
       expect(document.activeElement).toBe(button('Editar categoria de Lunch'));
       await answer(request, [pay, { ...lunch, categoryId: 'c3' }]);
+    });
+
+    it.each([
+      ['Editar categoria de Lunch', 'Salary', 'c1', '+ 10,50', 'income'],
+      // The first of that name, which is of the expenses.
+      ['Editar categoria de December pay', 'Other', 'c3', '1.234,50', 'expense'],
+    ])('changes the type and the sign with "%s" as %s', async (name, chosen, id, value, type) => {
+      const [row, saved] = name.endsWith('Lunch') ? [2, lunch] : [1, pay];
+      await open(name);
+
+      option(chosen).click();
+      await fixture.whenStable();
+
+      const request = expectPut(saved.id);
+      expect(request.request.body.categoryId).toBe(id);
+      // Before the answer.
+      expect(cells(row)[4]).toBe(value);
+      expect(
+        fixture.nativeElement.querySelector(`tbody tr:nth-child(${row}) td:nth-child(5) .${type}`),
+      ).not.toBeNull();
+      const changed: Transaction = {
+        ...saved,
+        categoryId: id,
+        type: type === 'income' ? 'INCOME' : 'EXPENSE',
+      };
+      await answer(request, saved === lunch ? [pay, changed] : [changed, lunch]);
     });
 
     it.each([

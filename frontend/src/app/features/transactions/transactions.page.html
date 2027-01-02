@@ -302,8 +302,20 @@
           (keydown)="listKey($event)"
           (openedChange)="$event || closeList(row, field, select.value)"
         >
-          @for (option of options; track option.id) {
-            <mat-option [value]="option.id">{{ option.name }}</mat-option>
+          @if (field === 'category') {
+            @for (group of categoryGroups; track group.type) {
+              <mat-optgroup [label]="group.label">
+                <!-- Filtered here: with an @if around it, an option would land inside the name of the
+                     group. -->
+                @for (option of ofType(options, group.type); track option.id) {
+                  <mat-option [value]="option.id">{{ option.name }}</mat-option>
+                }
+              </mat-optgroup>
+            }
+          } @else {
+            @for (option of options; track option.id) {
+              <mat-option [value]="option.id">{{ option.name }}</mat-option>
+            }
           }
         </mat-select>
       } @else {
